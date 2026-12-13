@@ -1096,3 +1096,46 @@ body,
   background: var(--accent);
   color: var(--accent-ink);
 }
+
+/* 贴边收起：只露出 6px 细边。窗口大部分在屏幕外，细边是用户唯一能看到/碰到的地方。 */
+.companion-edge {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--accent), var(--accent-soft));
+}
+
+.companion[data-dock-edge='right'] .companion-edge {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+}
+
+.companion[data-dock-edge='left'] .companion-edge {
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+}
+
+.companion[data-dock-edge='top'] .companion-edge,
+.companion[data-dock-edge='bottom'] .companion-edge {
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-soft));
+}
+
+.companion[data-dock-edge='top'] .companion-edge {
+  bottom: 0;
+}
+
+.companion[data-dock-edge='bottom'] .companion-edge {
+  top: 0;
+}
+
+.companion-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

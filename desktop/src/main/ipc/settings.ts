@@ -46,6 +46,8 @@ import {
   settingsSnapshot
 } from '../settings';
 import { refreshDockIcon } from '../edgeDock';
+import { companionUndock } from '../companion';
+import { recordUsage, usageStatsSnapshot } from '../usageStats';
 import { setTrackerBlockingEnabled } from '../trackerBlock';
 import { bridgeStatus, restartBridge } from '../bridge';
 import {
@@ -67,6 +69,7 @@ import { fetchWebPage } from '../web/fetch';
 import { clearPlanCache } from '../web/service';
 import { clearSearchCache } from '../search';
 import { failure, type IpcContext } from './shared';
+import { showMainWindow } from '../mainWindowShow';
 import {
   applyPetSettings,
   beginPetDrag,
@@ -107,8 +110,7 @@ export function registerSettingsIpc(ctx: IpcContext): void {
     setPetAlwaysOnTop(enabled === true)
   );
   ipcMain.handle('app:focus-main', () => {
-    ctx.win.show();
-    ctx.win.focus();
+    showMainWindow();
   });
   ipcMain.handle('pet:blur', () => petBlur());
   ipcMain.handle('pet:begin-drag', () => {
@@ -142,9 +144,7 @@ export function registerSettingsIpc(ctx: IpcContext): void {
   });
 
   ipcMain.handle('app:open-settings', () => {
-    ctx.win.show();
-    ctx.win.focus();
-    ctx.send('ui:open-settings', null);
+    showMainWindow(() => ctx.send('ui:open-settings', null));
   });
 
   ipcMain.handle(
@@ -300,6 +300,13 @@ export function registerSettingsIpc(ctx: IpcContext): void {
         applyDictation(saved);
         applyPetSettings();
         await restartBridge(ctx.win);
+        if (saved.general.companionEdgeDock === false) companionUndock();
+        if (
+          before.general.startSurface !== saved.general.startSurface ||
+          before.general.companionEdgeDock !== saved.general.companionEdgeDock
+        ) {
+          recordUsage('profile.change');
+        }
         refreshDockIcon();
         const snapshot = settingsSnapshot();
         ctx.send('settings:changed', snapshot);
@@ -621,7 +628,8 @@ export function registerSettingsIpc(ctx: IpcContext): void {
           settingsPath: path.join(dataDir, 'settings.json'),
           dbPath: path.join(dataDir, 'library.db'),
           logs,
-          library: listLibrary().stats
+          library: listLibrary().stats,
+          localUsage: usageStatsSnapshot()
         }
       };
     } catch (error) {

@@ -23,6 +23,10 @@ export function DiagnosticsSection({
   bare = false
 }: DiagnosticsSectionProps) {
   const version = diagnostics?.version || fallbackVersion;
+  const local = diagnostics?.localUsage;
+  const localSummary = local
+    ? `启动 ${local.totals['app.launch'] || 0} · 主窗口 ${local.totals['main.open'] || 0} · 随身 ${local.totals['companion.open'] || 0} · 贴边 ${local.totals['companion.dock'] || 0}`
+    : '暂无（下次启动后开始记录）';
   return (
     <SettingsSection title="诊断与版本" defaultOpen={false} bare={bare}>
       <div className="settings-row">
@@ -54,6 +58,13 @@ export function DiagnosticsSection({
         </code>
       </div>
       <div className="settings-row">
+        <span>本机使用计数</span>
+        <code>{localSummary}</code>
+      </div>
+      <div className="settings-hint">
+        只统计启动面、主窗口、随身窗口和贴边的使用次数，保存在数据目录的 usage-counters.json，不上传；诊断包会带上它。
+      </div>
+      <div className="settings-row">
         <span>日志</span>
         <code>
           {diagnostics?.logs.length
@@ -73,7 +84,8 @@ export function DiagnosticsSection({
           `数据目录: ${diagnostics?.dataDir || fallbackDataDir}`,
           `设置: ${diagnostics?.settingsPath || ''}`,
           `数据库: ${diagnostics?.dbPath || ''}`,
-          `库: ${diagnostics?.library.videos || 0} 视频 / ${diagnostics?.library.segments || 0} 段`
+          `库: ${diagnostics?.library.videos || 0} 视频 / ${diagnostics?.library.segments || 0} 段`,
+          `本机使用: ${localSummary}`
         ].join('\n')}
       </pre>
       <div className="settings-inline">

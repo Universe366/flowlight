@@ -180,6 +180,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
     edgeDockIconOpacity: 0.55,
     edgeDockIconPeek: true,
     edgeDockDoubleClick: true,
+    startSurface: 'main',
+    companionEdgeDock: true,
+    companionDockEdge: 'right',
     selectionToolbar: true,
     petEnabled: false,
     petX: 0,
@@ -977,6 +980,11 @@ function normalize(input: unknown): AppSettings {
       : 0.55;
     base.general.edgeDockIconPeek = raw.general.edgeDockIconPeek !== false;
     base.general.edgeDockDoubleClick = raw.general.edgeDockDoubleClick !== false;
+    base.general.startSurface = raw.general.startSurface === 'companion' ? 'companion' : 'main';
+    base.general.companionEdgeDock = raw.general.companionEdgeDock !== false;
+    const dockEdge = raw.general.companionDockEdge;
+    base.general.companionDockEdge =
+      dockEdge === 'left' || dockEdge === 'top' || dockEdge === 'bottom' ? dockEdge : 'right';
     const companionBounds = raw.general.companionBounds;
     if (
       companionBounds &&

@@ -1,4 +1,9 @@
 import type { AppSettings } from '../../../../shared/types';
+import {
+  USAGE_PROFILES,
+  usageProfileOf,
+  usageProfilePatch
+} from '../../../../shared/usageProfile';
 import { SettingsSection } from './SettingsSection';
 
 interface Props {
@@ -6,14 +11,95 @@ interface Props {
   onChange: (patch: Partial<AppSettings['general']>) => void;
 }
 
-/** 贴边图标：一个常驻桌面的小交互层，不是一个开关。 */
+const EDGE_OPTIONS: Array<{ id: AppSettings['general']['companionDockEdge']; label: string }> = [
+  { id: 'left', label: '左边' },
+  { id: 'right', label: '右边' },
+  { id: 'top', label: '上边' },
+  { id: 'bottom', label: '下边' }
+];
+
+/** 随身窗口 + 贴边图标：同一时刻只出现一个边缘入口，用“使用方式”预设切换重心。 */
 export function EdgeDockSection({ value, onChange }: Props) {
   const enabled = value.edgeDock !== false && value.edgeDockIconVisible !== false;
+  const companionDock = value.companionEdgeDock !== false;
+  const profile = usageProfileOf(value);
+  const current = USAGE_PROFILES.find((item) => item.id === profile) || USAGE_PROFILES[2];
+
   return (
     <>
+      <SettingsSection title="使用方式" defaultOpen>
+        <div className="settings-group-desc">
+          先选一个重心：完整浏览器以主窗口为家，随身助手以贴边小窗口为家。两种模式共用同一套对话与设置。
+        </div>
+        <div className="settings-inline">
+          {USAGE_PROFILES.filter((item) => item.id !== 'custom').map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`mini-btn${profile === item.id ? ' primary' : ''}`}
+              onClick={() => onChange(usageProfilePatch(item.id))}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="settings-hint">{current.description}</div>
+      </SettingsSection>
+
+      <SettingsSection title="随身窗口" defaultOpen>
+        <div className="settings-group-desc">
+          贴边图标单击或按 Ctrl+Alt+C 打开；窗口大小和位置会记住，置顶在窗口标题栏切换。
+        </div>
+        <div className="settings-inline">
+          <button
+            className="mini-btn primary"
+            type="button"
+            onClick={() => void window.bsub.companionOpen?.()}
+          >
+            打开随身窗口
+          </button>
+        </div>
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={companionDock}
+            onChange={(event) => onChange({ companionEdgeDock: event.target.checked })}
+          />
+          贴边收起为细边
+        </label>
+        <div className="settings-hint">
+          打开后，把随身窗口拖到屏幕任意一边松手就会收起成一条细边；鼠标移到细边上滑出，移开自动收回。
+        </div>
+        <div className="settings-label">默认停靠边</div>
+        <div className="settings-inline">
+          <select
+            className="settings-input"
+            aria-label="随身窗口停靠边"
+            value={value.companionDockEdge}
+            disabled={!companionDock}
+            onChange={(event) =>
+              onChange({
+                companionDockEdge: event.target.value as AppSettings['general']['companionDockEdge']
+              })
+            }
+          >
+            {EDGE_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="settings-hint">
+          标题栏「贴边」和 Ctrl+Alt+C 按这条边收起；拖到别的边缘松手会贴过去，并记住新的边。
+          四边都支持，左右最顺手，上下建议在任务栏自动隐藏时使用。
+        </div>
+      </SettingsSection>
+
       <SettingsSection title="贴边图标" defaultOpen>
         <div className="settings-group-desc">
-          桌面边缘常驻的小图标：单击显示/隐藏主窗口，双击打开随身窗口，右键有更多操作。
+          桌面边缘常驻的小图标：单击打开随身窗口，双击展开主窗口，右键有更多操作。
+          随身窗口打开时图标自动让位。
         </div>
         <label className="settings-check">
           <input
@@ -29,7 +115,7 @@ export function EdgeDockSection({ value, onChange }: Props) {
           启用贴边图标
         </label>
         <div className="settings-hint">
-          关闭后会同时停用贴边功能和隐藏图标；右键菜单里的「隐藏贴边图标」也会关闭这里。
+          关闭后会同时停用贴边功能和隐藏图标；随身窗口关闭后，图标是再次打开它的入口。
         </div>
         <label className="settings-range">
           <span>闲置透明度</span>
@@ -59,35 +145,21 @@ export function EdgeDockSection({ value, onChange }: Props) {
             checked={value.edgeDockDoubleClick !== false}
             onChange={(event) => onChange({ edgeDockDoubleClick: event.target.checked })}
           />
-          双击图标打开随身窗口
+          双击图标展开主窗口
         </label>
         <div className="settings-hint">
-          关闭双击打开后，双击和单击都只显示/隐藏主窗口；拖拽图标可换位置，位置会自动记住。
-        </div>
-      </SettingsSection>
-
-      <SettingsSection title="随身窗口" defaultOpen>
-        <div className="settings-group-desc">
-          贴边图标双击或按 Ctrl+Alt+C 打开；窗口大小和位置会记住，置顶在窗口标题栏切换。
-        </div>
-        <div className="settings-inline">
-          <button
-            className="mini-btn primary"
-            type="button"
-            onClick={() => void window.bsub.companionOpen?.()}
-          >
-            打开随身窗口
-          </button>
+          关闭双击后，双击与单击都只打开随身窗口；拖拽图标可换位置，位置会自动记住。
         </div>
       </SettingsSection>
 
       <SettingsSection title="交互说明" defaultOpen={false}>
         <ul className="settings-hint">
-          <li>单击：显示或收起主窗口。</li>
-          <li>双击：打开随身窗口（可在上面关闭）。</li>
-          <li>右键：打开随身窗口、展开/收起主窗口、隐藏贴边图标。</li>
-          <li>拖动：沿屏幕边缘移动并吸附；位置自动保存。</li>
-          <li>悬停：图标恢复不透明；停靠边缘时可半隐藏。</li>
+          <li>图标单击：打开随身窗口（不再打开主窗口）。</li>
+          <li>图标双击：展开或收起主窗口（可在上面关闭）。</li>
+          <li>图标右键：打开随身窗口、展开/收起主窗口、隐藏贴边图标。</li>
+          <li>随身窗口贴边：拖动到屏幕边缘松手，或点标题栏「贴边」。</li>
+          <li>贴边收起后：鼠标移到细边呼出，移开收回；Ctrl+Alt+C 呼出/收起。</li>
+          <li>随身窗口关闭后，贴边图标会重新出现，作为再次打开的入口。</li>
         </ul>
       </SettingsSection>
     </>

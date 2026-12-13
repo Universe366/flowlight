@@ -1967,6 +1967,11 @@ export function ChatPanel({
         }}
         onFavorites={() => void openFavorites()}
         onHistory={() => setHistoryOpen((value) => !value)}
+        onCompanion={() => {
+          const id = conversationRef.current ?? conversationId;
+          if (id) void window.bsub.companionOpenConversation(id);
+          else void window.bsub.companionOpen();
+        }}
         onClear={clear}
         onStop={stop}
       />

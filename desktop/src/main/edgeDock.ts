@@ -10,8 +10,8 @@ export interface EdgeDockOptions {
   iconOpacity?: () => number;
   /** 停在边缘时半隐藏 */
   iconPeek?: () => boolean;
-  /** 双击图标是否打开随身窗口 */
-  doubleClickCompanion?: () => boolean;
+  /** 双击图标是否展开主窗口（单击固定打开随身窗口） */
+  doubleClickMain?: () => boolean;
   /** 是否显示常驻图标（默认 true）。 */
   iconVisible?: () => boolean;
   /** 品牌图标 data URL；为空时回退「拾」字。 */
@@ -60,8 +60,7 @@ export class EdgeDock {
   private docked = false;
   private savedBounds: Rectangle | null = null;
   private iconWin: BrowserWindow | null = null;
-  private previewWin: BrowserWindow | null = null;
-  private thumb = '';
+  private suppressed = false;
   private iconPos: IconPosition = { x: 0, y: 0 };
   private iconEdge: IconEdge = null;
   private offsets: IconPosition = { x: 0, y: 0 };
@@ -168,7 +167,22 @@ export class EdgeDock {
   }
 
   private iconVisible(): boolean {
-    return this.options.iconVisible?.() !== false;
+    return !this.suppressed && this.options.iconVisible?.() !== false;
+  }
+
+  /** 互斥用：随身窗口打开时把图标让出去，不销毁设置。 */
+  setSuppressed(value: boolean): void {
+    if (this.suppressed === value) return;
+    this.suppressed = value;
+    if (value) {
+      this.closeIcon();
+    } else if (this.iconVisible()) {
+      void this.ensureIcon();
+    }
+  }
+
+  isSuppressed(): boolean {
+    return this.suppressed;
   }
 
   private idleOpacity(): number {
@@ -188,6 +202,7 @@ export class EdgeDock {
   }
 
   private async ensureIcon(): Promise<void> {
+    if (this.suppressed) return;
     if (this.options.dockSurface) {
       await this.options.dockSurface.show(this.iconPos.x, this.iconPos.y, this.offsets);
       return;
@@ -265,14 +280,12 @@ export class EdgeDock {
     // 不论主窗口是否收起，贴边半隐藏的图标都要在 hover 时回到屏内。
     this.offsets = { x: 0, y: 0 };
     this.sendOffset();
-    if (this.docked) this.showPreview();
   };
 
   private readonly handleLeave = (event: Electron.IpcMainEvent): void => {
     if (!this.fromIcon(event)) return;
     setTimeout(() => {
       if (this.dragTimer) return;
-      if (this.docked) this.closePreview();
       this.offsets = this.idleOffsets();
       this.sendOffset();
     }, 180);
@@ -328,11 +341,11 @@ export class EdgeDock {
   private activate(): void {
     const now = Date.now();
     if (now - this.lastClickAt < 320) {
-      // 双击：打开随身小窗口。
+      // 双击：展开主窗口（低频动作放在双击，避免单击误触主窗口）。
       this.lastClickAt = 0;
       if (this.clickTimer) clearTimeout(this.clickTimer);
       this.clickTimer = null;
-      if (this.options.doubleClickCompanion?.() !== false) this.options.onActivate?.();
+      if (this.options.doubleClickMain?.() !== false) this.toggleMain();
       return;
     }
     this.lastClickAt = now;
@@ -340,7 +353,7 @@ export class EdgeDock {
     this.clickTimer = setTimeout(() => {
       this.clickTimer = null;
       this.lastClickAt = 0;
-      this.toggleMain();
+      this.options.onActivate?.();
     }, 240);
   }
 
@@ -359,68 +372,8 @@ export class EdgeDock {
     this.restore();
   }
 
-  private showPreview(): void {
-    const display = screen.getDisplayMatching({
-      x: this.iconPos.x,
-      y: this.iconPos.y,
-      width: ICON_SIZE,
-      height: ICON_SIZE
-    });
-    const width = 360;
-    const height = 220;
-    let x = this.iconPos.x + ICON_SIZE + 10;
-    if (x + width > display.workArea.x + display.workArea.width) {
-      x = this.iconPos.x - width - 10;
-    }
-    x = Math.max(display.workArea.x + 8, x);
-    const y = Math.round(
-      Math.max(
-        display.workArea.y + 8,
-        Math.min(
-          display.workArea.y + display.workArea.height - height - 8,
-          this.iconPos.y + ICON_SIZE / 2 - height / 2
-        )
-      )
-    );
-    if (this.previewWin && !this.previewWin.isDestroyed()) {
-      this.previewWin.setBounds({ x, y, width, height });
-      this.previewWin.showInactive();
-      return;
-    }
-    const preview = new BrowserWindow({
-      x,
-      y,
-      width,
-      height,
-      frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
-      resizable: false,
-      movable: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      focusable: false,
-      hasShadow: false,
-      show: false,
-      webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
-    });
-    this.previewWin = preview;
-    preview.setAlwaysOnTop(true, 'floating');
-    void preview.loadURL(this.previewHtml()).catch(() => undefined);
-    preview.once('ready-to-show', () => preview.showInactive());
-    preview.on('closed', () => {
-      if (this.previewWin === preview) this.previewWin = null;
-    });
-  }
-
-  private closePreview(): void {
-    if (this.previewWin && !this.previewWin.isDestroyed()) this.previewWin.destroy();
-    this.previewWin = null;
-  }
-
   private readonly handlePointerDown = (event: Electron.IpcMainEvent): void => {
     if (!this.fromIcon(event) || !this.iconWin) return;
-    this.closePreview();
     this.offsets = { x: 0, y: 0 };
     this.sendOffset();
     const cursor = screen.getCursorScreenPoint();
@@ -477,7 +430,6 @@ export class EdgeDock {
   private restore(): void {
     if (!this.docked) return;
     const win = this.options.win;
-    this.closePreview();
     this.docked = false;
     if (this.savedBounds) win.setBounds(this.savedBounds);
     win.setOpacity(0);
@@ -535,21 +487,6 @@ export class EdgeDock {
     return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
   }
 
-  private previewHtml(): string {
-    const body = this.thumb
-      ? `<img src="${this.thumb}" alt="">`
-      : `<div class="empty">拾字</div>`;
-    const html = `<!doctype html><meta charset="utf-8"><style>
-      html,body{margin:0;height:100%;background:transparent;overflow:hidden}
-      .card{width:100%;height:100%;border-radius:10px;overflow:hidden;
-        background:#101114;box-shadow:0 10px 26px rgba(0,0,0,.35);
-        border:1px solid rgba(255,255,255,.10)}
-      img{width:100%;height:100%;object-fit:cover;display:block}
-      .empty{width:100%;height:100%;display:grid;place-items:center;color:#8b90a0;font:600 15px 'Microsoft YaHei'}
-      </style><div class="card">${body}</div>`;
-    return 'data:text/html;charset=utf-8,' + encodeURIComponent(html);
-  }
-
   dispose(): void {
     active = null;
     this.options.win.removeListener('show', this.onShow);
@@ -563,7 +500,6 @@ export class EdgeDock {
     if (this.dragTimer) clearInterval(this.dragTimer);
     if (this.fadeTimer) clearInterval(this.fadeTimer);
     if (this.clickTimer) clearTimeout(this.clickTimer);
-    this.closePreview();
     this.closeIcon();
   }
 }

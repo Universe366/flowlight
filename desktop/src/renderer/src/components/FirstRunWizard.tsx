@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ChevronRight, KeyRound, Play, Sparkles, X } from 'lucide-react';
+import { ChevronRight, KeyRound, PanelRight, Play, Sparkles, X } from 'lucide-react';
 import type { SettingsSnapshot } from '../../../shared/types';
+import { USAGE_PROFILES, type UsageProfile } from '../../../shared/usageProfile';
 import { APP_NAME, APP_TAGLINE } from '../../../shared/brand';
 
 export function FirstRunWizard({
@@ -8,9 +9,10 @@ export function FirstRunWizard({
   onFinish
 }: {
   snapshot: SettingsSnapshot;
-  onFinish: (openSettings: boolean) => void;
+  onFinish: (openSettings: boolean, profile?: UsageProfile) => void;
 }) {
   const [step, setStep] = useState(0);
+  const [profile, setProfile] = useState<UsageProfile>('full');
   const settings = snapshot.settings;
   const platform =
     settings.ai.platforms.find((item) => item.id === settings.ai.activeId) ||
@@ -32,6 +34,28 @@ export function FirstRunWizard({
             <li>任何网页都可以总结、翻译、划词提问（Ctrl+Shift+S）；</li>
             <li>字幕、总结与笔记会存进本地 SQLite 库，可全文搜索。</li>
           </ul>
+        </>
+      )
+    },
+    {
+      icon: <PanelRight size={22} />,
+      title: '你主要怎么用拾字？',
+      body: (
+        <>
+          <p>选一个重心，之后随时可以在设置里改。</p>
+          <div className="wizard-modes">
+            {USAGE_PROFILES.filter((item) => item.id !== 'custom').map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`wizard-mode${profile === item.id ? ' active' : ''}`}
+                onClick={() => setProfile(item.id)}
+              >
+                <b>{item.label}</b>
+                <span>{item.description}</span>
+              </button>
+            ))}
+          </div>
         </>
       )
     },
@@ -90,28 +114,28 @@ export function FirstRunWizard({
         </div>
 
         <div className="wizard-actions">
-          {step === 0 ? (
-            <button className="primary-btn" onClick={() => setStep(1)}>
+          {step < 2 ? (
+            <button className="primary-btn" onClick={() => setStep(step + 1)}>
               下一步 <ChevronRight size={13} />
             </button>
-          ) : step === 1 ? (
+          ) : step === 2 ? (
             <>
-              <button className="mini-btn" onClick={() => setStep(2)}>
+              <button className="mini-btn" onClick={() => setStep(3)}>
                 稍后配置
               </button>
-              <button className="primary-btn" onClick={() => onFinish(true)}>
+              <button className="primary-btn" onClick={() => onFinish(true, profile)}>
                 去设置填写
               </button>
             </>
           ) : (
-            <button className="primary-btn" onClick={() => onFinish(false)}>
+            <button className="primary-btn" onClick={() => onFinish(false, profile)}>
               开始使用
             </button>
           )}
         </div>
 
         {step < steps.length - 1 && (
-          <button className="wizard-skip" onClick={() => onFinish(false)}>
+          <button className="wizard-skip" onClick={() => onFinish(false, profile)}>
             跳过引导
           </button>
         )}

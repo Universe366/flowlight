@@ -108,6 +108,23 @@ export function GeneralGroup({ value, onChange }: Props) {
           <option value="url">打开指定网页</option>
         </select>
       </div>
+      <div className="settings-label">启动后先打开</div>
+      <div className="settings-inline">
+        <select
+          className="settings-input"
+          aria-label="启动后先打开"
+          value={value.startSurface === 'companion' ? 'companion' : 'main'}
+          onChange={(event) =>
+            onChange({ startSurface: event.target.value === 'companion' ? 'companion' : 'main' })
+          }
+        >
+          <option value="main">主窗口</option>
+          <option value="companion">随身窗口</option>
+        </select>
+      </div>
+      <div className="settings-hint">
+        选「随身窗口」时主窗口不在启动时加载，第一次展开主窗口才恢复会话；桥、更新与 Agent 仍在后台运行。
+      </div>
       {value.startupMode === 'url' && (
         <>
           <div className="settings-label">启动网址</div>

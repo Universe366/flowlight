@@ -16,6 +16,7 @@ import { Sidebar } from './components/Sidebar';
 import { BrowserStage } from './components/BrowserStage';
 import { SpeechBar } from './components/SpeechBar';
 import { FirstRunWizard } from './components/FirstRunWizard';
+import { usageProfilePatch, type UsageProfile } from '../../shared/usageProfile';
 import { GlobalSearch } from './components/GlobalSearch';
 import { BrowserHub, type HubSection } from './components/BrowserHub';
 import { BookmarkDialog } from './components/BookmarkDialog';
@@ -693,10 +694,19 @@ export default function App() {
     await window.bsub.saveSettings(settings);
   };
 
-  const finishWizard = (openSettings: boolean) => {
+  const finishWizard = (openSettings: boolean, profile?: UsageProfile) => {
+    const snapshot = wizard;
     setWizard(null);
     if (openSettings) setSettingsOpen(true);
-    void window.bsub.finishWizard();
+    void (async () => {
+      if (profile && snapshot) {
+        await window.bsub.saveSettings({
+          ...snapshot.settings,
+          general: { ...snapshot.settings.general, ...usageProfilePatch(profile) }
+        });
+      }
+      await window.bsub.finishWizard();
+    })();
   };
 
   const openStartPage = () => {
@@ -797,6 +807,18 @@ export default function App() {
     { id: 'reader', label: '打开阅读模式', hint: 'Alt+R', run: () => setReaderOpen(true) },
     { id: 'search', label: '全局搜索', hint: 'Ctrl+K', run: () => setSearchOpen(true) },
     { id: 'print', label: '打印页面', hint: 'Ctrl+P', run: () => void window.bsub.printPage?.() },
+    {
+      id: 'send-to-companion',
+      label: '收进随身：当前网页',
+      hint: '贴到屏幕边缘，鼠标移上去呼出',
+      run: () => {
+        if (active && /^https?:\/\//i.test(active.url)) {
+          void window.bsub.companionSendPage?.(active.url);
+        } else {
+          void window.bsub.companionOpen?.();
+        }
+      }
+    },
     {
       id: 'open-window',
       label: '在独立窗口打开当前页面',

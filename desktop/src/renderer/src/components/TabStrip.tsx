@@ -1525,6 +1525,17 @@ export function TabStrip({
             >
               关闭左侧
             </button>
+            {/^https?:\/\//i.test(menu.tab.url) && (
+              <button
+                className="tab-menu-item"
+                onClick={() => {
+                  void window.bsub.companionSendPage?.(canonicalUrl(menu.tab.url));
+                  setMenu(null);
+                }}
+              >
+                收进随身
+              </button>
+            )}
             <button
               className="tab-menu-item"
               onClick={() => {

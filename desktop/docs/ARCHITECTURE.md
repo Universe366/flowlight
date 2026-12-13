@@ -778,3 +778,21 @@ SettingsPage.tsx            左导航 8 组、页头、TOC
 - 权限闸门把应用自己的所有 `BrowserWindow`（含桌宠、截图覆盖层）视为可信，
   否则 `getUserMedia` 会被直接拒绝；
 - Electron 32+ 移除了 `File.path`，拖入文件必须走 preload 的 `webUtils.getPathForFile`。
+
+### 13.21 随身窗口贴边（companionDock）
+
+- 纯计算在 `companionDockMath.ts`：最近边、工作区夹取、收起位置、细边命中区；单测覆盖四边与多屏边界；
+- `companionDock.ts` 只负责窗口几何与显隐：160ms 轮询光标，隐藏态命中细边即呼出；
+  展开态光标离开窗口后延时收起（无焦点 550ms，有焦点 1600ms 且要求最近 1200ms 无键盘/点击）；
+  收起完成再藏 `WebContentsView`、暂停网页媒体并 `blur()`，避免看不见的窗口继续接收键盘；
+- 位置动画分 9 步、每步 12ms；贴边期间 `setResizable(false)` + `setSkipTaskbar(true)`，取消贴边恢复；
+- 窗口 `moved` 后 220ms 判断离边距离 ≤8px 自动贴边；程序自身动画/恢复期间用 `moving` / `restoring` 防重入；
+- 渲染层通过 `companion:dock-state` 拿到 `{docked, hidden, edge}`，收起时只画 6px 强调色细边；
+- 贴边图标与随身窗口互斥：主进程 `setCompanionPresenceHandler` 驱动 `EdgeDock.setSuppressed()`，
+  图标窗口在随身窗口打开期间不创建；
+- 单击图标固定打开随身窗口，双击才展开主窗口；图标悬停预览浮窗已删除（占位卡片，无内容）；
+- 启动面 `startSurface='companion'` 时主窗口只创建不加载，`mainWindowShow.ts` 负责按需加载并排队动作。
+
+- 「收进随身」：`companion:send-page` 校验 http(s) 后在主进程排队，等随身窗口渲染进程就绪再
+  创建 `WebContentsView` 加载；随后按设置贴边收起。`companion:open-conversation` 同理，
+  通过 `companion:open-conversation` 事件让随身窗口加载指定对话；两者都不会新建第二套聊天逻辑。

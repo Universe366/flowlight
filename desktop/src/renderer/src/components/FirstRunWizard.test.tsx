@@ -24,6 +24,11 @@ function snapshot(overrides: { apiKey?: string; baseUrl?: string; name?: string 
   } as unknown as SettingsSnapshot;
 }
 
+function toKeyStep() {
+  fireEvent.click(screen.getByText('下一步'));
+  fireEvent.click(screen.getByText('下一步'));
+}
+
 describe('FirstRunWizard', () => {
   afterEach(cleanup);
 
@@ -32,16 +37,23 @@ describe('FirstRunWizard', () => {
     expect(screen.getByText(/欢迎使用/)).toBeTruthy();
   });
 
-  it('未配置 Key 时提示，下一步显示平台状态', () => {
+  it('第二步选择使用方式，默认完整浏览器', () => {
     render(<FirstRunWizard snapshot={snapshot()} onFinish={() => {}} />);
     fireEvent.click(screen.getByText('下一步'));
+    expect(screen.getByText('完整浏览器')).toBeTruthy();
+    expect(screen.getByText('随身助手')).toBeTruthy();
+  });
+
+  it('未配置 Key 时提示，下一步显示平台状态', () => {
+    render(<FirstRunWizard snapshot={snapshot()} onFinish={() => {}} />);
+    toKeyStep();
     expect(screen.getByText(/还没有填 Key/)).toBeTruthy();
     expect(screen.getByText(/DeepSeek/)).toBeTruthy();
   });
 
   it('已配置 Key 时提示已配置', () => {
     render(<FirstRunWizard snapshot={snapshot({ apiKey: 'sk-real' })} onFinish={() => {}} />);
-    fireEvent.click(screen.getByText('下一步'));
+    toKeyStep();
     expect(screen.getByText(/Key 已配置/)).toBeTruthy();
   });
 
@@ -49,22 +61,24 @@ describe('FirstRunWizard', () => {
     render(
       <FirstRunWizard snapshot={snapshot({ baseUrl: 'http://127.0.0.1:11434/v1' })} onFinish={() => {}} />
     );
-    fireEvent.click(screen.getByText('下一步'));
+    toKeyStep();
     expect(screen.getByText(/本地端点，无需 Key/)).toBeTruthy();
   });
 
-  it('走完全部步骤后以「去设置」结束', () => {
+  it('走完全部步骤后以「去设置」结束，并带上使用方式', () => {
     const onFinish = vi.fn();
     render(<FirstRunWizard snapshot={snapshot()} onFinish={onFinish} />);
     fireEvent.click(screen.getByText('下一步'));
+    fireEvent.click(screen.getByRole('button', { name: /随身助手/ }));
+    fireEvent.click(screen.getByText('下一步'));
     fireEvent.click(screen.getByText('去设置填写'));
-    expect(onFinish).toHaveBeenCalledWith(true);
+    expect(onFinish).toHaveBeenCalledWith(true, 'companion');
   });
 
   it('跳过直接结束', () => {
     const onFinish = vi.fn();
     render(<FirstRunWizard snapshot={snapshot()} onFinish={onFinish} />);
     fireEvent.click(screen.getByText('跳过引导'));
-    expect(onFinish).toHaveBeenCalledWith(false);
+    expect(onFinish).toHaveBeenCalledWith(false, 'full');
   });
 });

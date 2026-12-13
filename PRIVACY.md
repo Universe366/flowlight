@@ -71,3 +71,10 @@ https://github.com/Universe366/shizi/issues
 This extension stores settings, API keys, subtitle caches, history and temporary audio chunks locally in your browser. It sends only the data required for a feature you trigger (Bilibili video metadata/subtitles/audio, and prompts/subtitles/evidence to the AI/ASR/search provider you configure). The developer operates no server that receives user data, and does not collect, sell or share personal data. API keys never leave your device except when sent directly to the provider you selected. A user-initiated settings backup (which contains API keys in plain text) is downloaded locally and is never uploaded by the extension. You can delete all local data by clearing caches in the settings or uninstalling the extension.
 
 Contact: https://github.com/Universe366/shizi/issues
+
+## 6. 桌面端补充
+
+- 桌面端不收集遥测，也不向开发者上传使用数据；
+- 本机使用计数（启动面、主窗口/随身窗口打开次数、贴边次数、收进随身次数）只写入
+  `%APPDATA%\shizi\usage-counters.json`，用于本机诊断与后续默认值决策；
+- 只有你主动导出诊断包时，该计数才会随诊断包写入本地文件，不会自动发送。

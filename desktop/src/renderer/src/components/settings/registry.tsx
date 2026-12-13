@@ -102,10 +102,10 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   },
   {
     id: 'edgeDock',
-    label: '贴边图标',
-    description: '常驻图标、停靠、透明度与随身窗口',
+    label: '随身与贴边',
+    description: '使用方式、随身窗口、贴边收起与常驻图标',
     navGroup: '桌面与扩展',
-    tips: ['贴边图标不是开关：单击、双击、右键、拖拽各有行为。', '隐藏图标和停用功能是两件事。'],
+    tips: ['先用「使用方式」选重心：完整浏览器或随身助手。', '随身窗口贴边后只留一条细边，鼠标移上去才出来。'],
     icon: PanelRight
   },
   {

@@ -737,6 +737,29 @@ export interface BsubApi {
   companionOpenUrl(url: string): Promise<import('./types').Result<boolean>>;
   companionOpenPage(pageId: string): Promise<import('./types').Result<boolean>>;
   companionClosePage(): Promise<import('./types').Result<boolean>>;
+  companionDock(edge?: 'left' | 'right' | 'top' | 'bottom'): Promise<import('./types').Result<boolean>>;
+  companionUndock(): Promise<import('./types').Result<boolean>>;
+  companionToggleDock(edge?: 'left' | 'right' | 'top' | 'bottom'): Promise<import('./types').Result<boolean>>;
+  companionActivity(): void;
+  companionReady(): void;
+  companionSendPage(url: string): Promise<import('./types').Result<boolean>>;
+  companionOpenConversation(id: number): Promise<import('./types').Result<boolean>>;
+  onCompanionOpenConversation(cb: (id: number) => void): () => void;
+  onCompanionShowWeb(cb: () => void): () => void;
+  companionDockState(): Promise<
+    import('./types').Result<{
+      docked: boolean;
+      hidden: boolean;
+      edge: 'left' | 'right' | 'top' | 'bottom';
+    }>
+  >;
+  onCompanionDockState(
+    cb: (state: {
+      docked: boolean;
+      hidden: boolean;
+      edge: 'left' | 'right' | 'top' | 'bottom';
+    }) => void
+  ): () => void;
   openInWindow(url: string): Promise<import('./types').Result<boolean>>;
   backupData(): Promise<Result<{ canceled: boolean; path?: string }>>;
   restoreData(): Promise<Result<{ canceled: boolean; restored?: boolean }>>;

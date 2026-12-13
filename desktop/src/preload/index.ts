@@ -921,6 +921,36 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:open-page', pageId) as Promise<Result<boolean>>,
   companionClosePage: () =>
     ipcRenderer.invoke('companion:close-page') as Promise<Result<boolean>>,
+  companionDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>
+    ipcRenderer.invoke('companion:dock', edge) as Promise<Result<boolean>>,
+  companionUndock: () =>
+    ipcRenderer.invoke('companion:undock') as Promise<Result<boolean>>,
+  companionToggleDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>
+    ipcRenderer.invoke('companion:toggle-dock', edge) as Promise<Result<boolean>>,
+  companionActivity: () => ipcRenderer.send('companion:activity'),
+  companionReady: () => ipcRenderer.send('companion:ready'),
+  companionSendPage: (url: string) =>
+    ipcRenderer.invoke('companion:send-page', url) as Promise<Result<boolean>>,
+  companionOpenConversation: (id: number) =>
+    ipcRenderer.invoke('companion:open-conversation', id) as Promise<Result<boolean>>,
+  onCompanionOpenConversation: (cb: (id: number) => void) =>
+    on<number>('companion:open-conversation', cb),
+  onCompanionShowWeb: (cb: () => void) => on<null>('companion:show-web', () => cb()),
+  companionDockState: () =>
+    ipcRenderer.invoke('companion:dock-state') as Promise<
+      Result<{ docked: boolean; hidden: boolean; edge: 'left' | 'right' | 'top' | 'bottom' }>
+    >,
+  onCompanionDockState: (
+    cb: (state: {
+      docked: boolean;
+      hidden: boolean;
+      edge: 'left' | 'right' | 'top' | 'bottom';
+    }) => void
+  ) =>
+    on<{ docked: boolean; hidden: boolean; edge: 'left' | 'right' | 'top' | 'bottom' }>(
+      'companion:dock-state',
+      cb
+    ),
   openInWindow: (url: string) =>
     ipcRenderer.invoke('window:open-url', url) as Promise<Result<boolean>>,
   backupData: () =>

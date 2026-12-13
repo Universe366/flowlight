@@ -10,7 +10,7 @@
 | Git 跟踪文件 | 879 |
 | 当前树体积 | 约 30 MB（FFmpeg.wasm 占 28.7 MB） |
 | 安装包 | **109 MB**（`win-unpacked` 354 MB；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载） |
-| 桌面单测 | 198 个文件 / 1082 个用例（1 跳过；含扩展宿主、插件宿主与市场、Agent 网关、面板布局、深色主题、缩放浮窗、默认浏览器登记，以及本地 ASR、AI 协议与用量、本地模型、对话库/分支、MCP、TTS/OCR、成片流水线等） |
+| 桌面单测 | 202 个文件 / 1103 个用例（1 跳过；含扩展宿主、插件宿主与市场、Agent 网关、面板布局、深色主题、缩放浮窗、默认浏览器登记，以及本地 ASR、AI 协议与用量、本地模型、对话库/分支、MCP、TTS/OCR、成片流水线等） |
 | 插件测试 | 478 项（panel-test；真实浏览器 13 项） |
 | ESLint | **0 error / 0 warning** |
 | 桌面冒烟 | `npm run smoke`（真实 Electron + CDP，20 条 E2E，含设置页/起始页、桌宠窗口与框选截图） |
@@ -18,6 +18,7 @@
 
 本次已经做掉的：
 
+- 随身窗口贴边收起（四边细边、悬停呼出、图标互斥、随身模式按需主窗口）；
 - 安装包 207MB → 109MB：语言包/ARM64/DirectML/旧 pdf.js/katex/sourcemap 排除，FFmpeg/onnxruntime/yt-dlp 改按需下载，插件 FFmpeg.wasm core 用 wasm-opt 压到 28.7MB；
 - 移除 31 个历史发布 zip（约 320MB）和逐版本 release-notes；
 - 删除 `desktop/spike/`，mock 服务归位到 `desktop/scripts/mocks/`；

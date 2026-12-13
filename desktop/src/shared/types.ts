@@ -394,6 +394,27 @@ export interface DiagnosticsLog {
   modified: number;
 }
 
+export type LocalUsageEvent =
+  | 'app.launch'
+  | 'main.open'
+  | 'companion.open'
+  | 'companion.dock'
+  | 'companion.reveal'
+  | 'companion.hide'
+  | 'companion.send-page'
+  | 'companion.send-chat'
+  | 'icon.click'
+  | 'profile.change';
+
+export interface LocalUsageStats {
+  firstSeenAt: string;
+  updatedAt: string;
+  totals: Partial<Record<LocalUsageEvent, number>>;
+  /** 最近 30 天，按日期倒序。 */
+  days: Array<{ day: string; totals: Partial<Record<LocalUsageEvent, number>> }>;
+  meta: { startSurface: 'main' | 'companion'; packaged: boolean };
+}
+
 export interface DiagnosticsInfo {
   version: string;
   electron: string;
@@ -406,6 +427,7 @@ export interface DiagnosticsInfo {
   dbPath: string;
   logs: DiagnosticsLog[];
   library: LibraryStats;
+  localUsage?: LocalUsageStats;
 }
 
 export interface LibraryList {
@@ -1380,12 +1402,18 @@ export interface AppSettings {
     edgeDockIconOpacity?: number;
     /** 停在屏幕边缘时半隐藏 */
     edgeDockIconPeek?: boolean;
-    /** 双击图标打开随身窗口 */
+    /** 双击图标展开主窗口（单击始终打开随身窗口） */
     edgeDockDoubleClick?: boolean;
     /** 贴边图标的最后一次位置（屏幕坐标） */
     edgeDockIcon?: { x: number; y: number };
-    /** 随身窗口最后一次位置与大小 */
+    /** 随身窗口最后一次位置与大小（贴边收起时记的是呼出位置） */
     companionBounds?: { x: number; y: number; width: number; height: number };
+    /** 启动后先打开哪个窗口：主窗口 / 随身窗口 */
+    startSurface: 'main' | 'companion';
+    /** 随身窗口贴边收起为一条细边，悬停呼出 */
+    companionEdgeDock: boolean;
+    /** 随身窗口记住的停靠边 */
+    companionDockEdge: 'left' | 'right' | 'top' | 'bottom';
     /** 网页内选中文字时显示解释/翻译/总结工具条 */
     selectionToolbar: boolean;
     /** 桌面宠物悬浮窗 */

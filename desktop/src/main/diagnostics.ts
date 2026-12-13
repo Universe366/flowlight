@@ -5,6 +5,7 @@ import { librarySchemaVersion, listLibrary } from './library';
 import { permissionSummary } from './permissions';
 import { settingsForExport } from './settings';
 import { logDirectory } from './logger';
+import { usageStatsSnapshot } from './usageStats';
 
 function stamp(): string {
   const now = new Date();
@@ -71,6 +72,7 @@ export async function exportDiagnostics(): Promise<{ canceled: boolean; path?: s
       stats
     },
     settings: settingsForExport(),
+    localUsage: usageStatsSnapshot(),
     permissions: permissionSummary(),
     logs: [] as string[]
   };

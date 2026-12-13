@@ -2,6 +2,13 @@ import { ipcMain } from 'electron';
 import type { Result } from '../../shared/types';
 import { loadSettings } from '../settings';
 import {
+  companionDockSnapshot,
+  companionDockTo,
+  companionToggleDock,
+  companionUndock,
+  markCompanionRendererReady,
+  openCompanionConversation,
+  sendPageToCompanion,
   closeCompanionWindow,
   companionAlwaysOnTop,
   companionWebZoom,
@@ -15,6 +22,7 @@ import {
   restoreFromCompanion,
   setCompanionClosedHandler
 } from '../companion';
+import { noteCompanionActivity } from '../companionDock';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -96,6 +104,31 @@ export function registerCompanionIpc(): void {
     companionWebClose();
     return ok(true);
   });
+
+  ipcMain.handle('companion:dock', (_event, edge?: 'left' | 'right' | 'top' | 'bottom') => {
+    return ok(companionDockTo(edge));
+  });
+
+  ipcMain.handle('companion:undock', () => ok(companionUndock()));
+
+  ipcMain.handle('companion:toggle-dock', (_event, edge?: 'left' | 'right' | 'top' | 'bottom') => {
+    return ok(companionToggleDock(edge));
+  });
+
+  ipcMain.handle('companion:dock-state', () => ok(companionDockSnapshot()));
+
+  ipcMain.on('companion:activity', () => noteCompanionActivity());
+  ipcMain.on('companion:ready', (event) => {
+    if (event.sender === getCompanionWindow()?.webContents) markCompanionRendererReady();
+  });
+
+  ipcMain.handle('companion:send-page', (_event, url: string) =>
+    ok(sendPageToCompanion(String(url || '')))
+  );
+
+  ipcMain.handle('companion:open-conversation', (_event, id: number) =>
+    ok(openCompanionConversation(Number(id)))
+  );
 
   setCompanionClosedHandler(() => {
     companionWebClose();

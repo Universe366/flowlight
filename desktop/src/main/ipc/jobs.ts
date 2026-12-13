@@ -3,6 +3,7 @@ import type { JobRecord, Result } from '../../shared/types';
 import { clearFinishedJobs, getJob, listJobs, setJobsListener, updateJob } from '../library';
 import { startBatchSummary, startUrlBatch } from './media';
 import { failure, findAbortController, trackJob, type IpcContext } from './shared';
+import { showMainWindow } from '../mainWindowShow';
 
 /** 任务中心：jobs:* 通道与“任务完成”系统通知。 */
 export function registerJobsIpc(ctx: IpcContext): void {
@@ -22,11 +23,7 @@ export function registerJobsIpc(ctx: IpcContext): void {
         silent: false
       });
       notification.on('click', () => {
-        if (ctx.win.isDestroyed()) return;
-        if (ctx.win.isMinimized()) ctx.win.restore();
-        ctx.win.show();
-        ctx.win.focus();
-        ctx.send('app:tasks', null);
+        showMainWindow(() => ctx.send('app:tasks', null));
       });
       notification.show();
       console.log('[jobs] notified', job.id, job.status);

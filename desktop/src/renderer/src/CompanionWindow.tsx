@@ -12,6 +12,8 @@ import {
   Maximize2,
   MessageSquare,
   Minus,
+  PanelRight,
+  PanelRightClose,
   Pin,
   PinOff,
   Plus,
@@ -100,6 +102,12 @@ export function CompanionWindow() {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [fontScale, setFontScale] = useState(1);
+  const [dockState, setDockState] = useState<{
+    docked: boolean;
+    hidden: boolean;
+    edge: 'left' | 'right' | 'top' | 'bottom';
+  }>({ docked: false, hidden: false, edge: 'right' });
+  const [dockEnabled, setDockEnabled] = useState(true);
   const [addPageOpen, setAddPageOpen] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState('');
   const [newPageUrl, setNewPageUrl] = useState('');
@@ -113,6 +121,7 @@ export function CompanionWindow() {
   const [modelQuery, setModelQuery] = useState('');
   const [override, setOverride] = useState<{ platformId: string; model: string } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const openConversationRef = useRef<((id: number) => void) | null>(null);
   const conversationRef = useRef<number | null>(null);
   const requestRef = useRef('');
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -142,6 +151,7 @@ export function CompanionWindow() {
     void window.bsub.getSettings?.().then((result) => {
       if (alive && result?.ok) {
         applyAppearance(result.data.settings.general);
+        setDockEnabled(result.data.settings.general.companionEdgeDock !== false);
         setFontScale(result.data.settings.general.sidebarFontScale || 1);
         setPages(result.data.settings.general.sidebarPages || []);
         setShortcuts(result.data.settings.general.startShortcuts || []);
@@ -206,9 +216,36 @@ export function CompanionWindow() {
     []
   );
 
+  useEffect(() => window.bsub.onCompanionDockState?.((state) => setDockState(state)), []);
+
+  useEffect(() => {
+    window.bsub.companionReady?.();
+  }, []);
+
+  useEffect(() => {
+    void window.bsub.companionDockState?.().then((result) => {
+      if (result?.ok) setDockState(result.data);
+    });
+  }, []);
+
+  useEffect(() => {
+    const ping = () => window.bsub.companionActivity?.();
+    window.addEventListener('keydown', ping, true);
+    window.addEventListener('mousedown', ping, true);
+    return () => {
+      window.removeEventListener('keydown', ping, true);
+      window.removeEventListener('mousedown', ping, true);
+    };
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') void window.bsub.companionClose?.();
+      if (event.key !== 'Escape') return;
+      if (dockState.docked) {
+        void window.bsub.companionToggleDock?.();
+        return;
+      }
+      void window.bsub.companionClose?.();
     };
     window.addEventListener('keydown', onKey);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 120);
@@ -216,7 +253,7 @@ export function CompanionWindow() {
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [dockState.docked]);
 
   useEffect(() => {
     const node = listRef.current;
@@ -271,6 +308,22 @@ export function CompanionWindow() {
       );
     }
   };
+
+  useEffect(() => {
+    openConversationRef.current = openConversation;
+  });
+
+  useEffect(
+    () =>
+      window.bsub.onCompanionOpenConversation?.((id) => {
+        void window.bsub.companionClosePage?.();
+        setTab('chat');
+        void openConversationRef.current?.(id);
+      }),
+    []
+  );
+
+  useEffect(() => window.bsub.onCompanionShowWeb?.(() => setTab('web')), []);
 
   const newChat = async () => {
     if (requestRef.current) void window.bsub.cancelChat(requestRef.current);
@@ -418,7 +471,13 @@ export function CompanionWindow() {
     .slice(0, 8);
 
   return (
-    <div className="companion" style={{ ['--companion-scale' as string]: String(fontScale) }}>
+    <div
+      className="companion"
+      data-dock-edge={dockState.edge}
+      data-dock-hidden={dockState.hidden ? 'true' : 'false'}
+      style={{ ['--companion-scale' as string]: String(fontScale) }}
+    >
+      {dockState.hidden ? <div className="companion-edge" aria-hidden /> : null}
       <header className="companion-bar">
         <span className="companion-title">拾字 · 随身</span>
         <div className="companion-tabs">
@@ -461,6 +520,24 @@ export function CompanionWindow() {
           }}
         >
           {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+        </button>
+        <button
+          className={`companion-action${dockState.docked ? ' is-active' : ''}`}
+          disabled={!dockEnabled}
+          title={
+            !dockEnabled
+              ? '设置里已关闭「贴边收起」'
+              : dockState.docked
+                ? '取消贴边，恢复为普通窗口'
+                : '贴边收起：贴到屏幕边缘，鼠标移到细边呼出'
+          }
+          onClick={() => {
+            if (dockState.docked) void window.bsub.companionUndock?.();
+            else void window.bsub.companionDock?.();
+          }}
+        >
+          {dockState.docked ? <PanelRight size={14} /> : <PanelRightClose size={14} />}
+          {dockState.docked ? '取消贴边' : '贴边'}
         </button>
         <button className="companion-action" title="展开主窗口" onClick={() => void window.bsub.companionRestoreMain?.()}>
           <Maximize2 size={14} /> 展开

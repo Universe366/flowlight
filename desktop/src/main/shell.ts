@@ -13,6 +13,7 @@ export interface TrayOptions {
   tooltip: string;
   onShow: () => void;
   onHide?: () => void;
+  onCompanion?: () => void;
   onQuit: () => void;
   onStart?: () => void;
   onLibrary?: () => void;
@@ -27,6 +28,7 @@ export function createTray(options: TrayOptions): Tray | null {
     tooltip,
     onShow,
     onHide,
+    onCompanion,
     onQuit,
     onStart,
     onLibrary,
@@ -42,7 +44,9 @@ export function createTray(options: TrayOptions): Tray | null {
     const image = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
     const tray = new Tray(image);
     tray.setToolTip(tooltip);
-    const template: MenuItemConstructorOptions[] = [
+    const template: MenuItemConstructorOptions[] = [];
+    if (onCompanion) template.push({ label: '打开随身窗口', click: onCompanion });
+    template.push(
       {
         label: '显示 / 隐藏主窗口',
         click: () => {
@@ -50,7 +54,7 @@ export function createTray(options: TrayOptions): Tray | null {
           else onShow();
         }
       }
-    ];
+    );
     if (onStart) template.push({ label: '起始页', click: onStart });
     if (onLibrary) template.push({ label: '工作台', click: onLibrary });
     if (onSettings) template.push({ label: '设置', click: onSettings });

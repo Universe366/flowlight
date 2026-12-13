@@ -3,8 +3,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { TabManager } from './tabs';
 import { EdgeDock } from './edgeDock';
-import { openCompanionWindow, setCompanionRestore } from './companion';
+import {
+  companionToggleDock,
+  getCompanionWindow,
+  openCompanionWindow,
+  setCompanionPresenceHandler,
+  setCompanionRestore,
+  companionDockSnapshot,
+  companionDockTo
+} from './companion';
 import { registerIpc } from './ipc';
+import { setMainWindowShower } from './mainWindowShow';
+import { flushUsageStats, initUsageStats, recordUsage } from './usageStats';
 import { hydrateMetrics } from './web';
 import { applyAutoStart } from './autoStart';
 import { applyProxy } from './proxy';
@@ -102,6 +112,12 @@ let tabManager: TabManager | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let closingChoicePending = false;
+/** 主窗口是否已发起加载 / 页面是否就绪（随身模式下主窗口按需加载）。 */
+let mainLoaded = false;
+let mainReady = false;
+/** 主窗口首次显示由 showWindow 触发，避免延迟加载时白屏。 */
+let pendingShow = false;
+let pendingMainTasks: Array<() => void> = [];
 
 // 双开会共用 library.db 和桥端口，第二个实例启动时还会把第一个实例的
 // running 任务标成「应用退出」——必须只允许一个实例。
@@ -110,9 +126,13 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    showWindow();
     const url = argv.find((arg) => /^https?:\/\//i.test(arg));
-    if (url && tabManager) void tabManager.create(url);
+    if (url) {
+      runWhenMainReady(() => {
+        if (url && tabManager) void tabManager.create(url);
+      });
+    }
+    showWindow();
   });
 }
 
@@ -131,15 +151,70 @@ function resolveResource(name: string): string | null {
   return null;
 }
 
+function flushMainTasks(): void {
+  const tasks = pendingMainTasks;
+  pendingMainTasks = [];
+  for (const task of tasks) {
+    try {
+      task();
+    } catch (error) {
+      console.warn('[main] pending task failed', (error as Error).message);
+    }
+  }
+}
+
+function runWhenMainReady(task: () => void): void {
+  if (mainReady) task();
+  else pendingMainTasks.push(task);
+}
+
+/** 主窗口按需显示：随身模式下第一次打开才加载渲染进程。 */
 function showWindow(): void {
-  if (!mainWindow) {
-    createWindow();
-    if (mainWindow) void startBridge(mainWindow);
+  if (!mainWindow) createWindow();
+  if (!mainWindow) return;
+  if (!mainLoaded) loadMainWindow();
+  if (mainReady) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
     return;
   }
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
+  pendingShow = true;
+}
+
+setMainWindowShower((task) => {
+  showWindow();
+  if (task) runWhenMainReady(task);
+});
+
+let mainServicesStarted = false;
+
+/** 桥 / 更新 / Agent 都依赖主窗口：等主窗口第一次真正加载时再启动。 */
+function startMainServices(): void {
+  if (mainServicesStarted || !mainWindow || !tabManager) return;
+  mainServicesStarted = true;
+  void startBridge(mainWindow);
+  initUpdater(mainWindow);
+  void startAgent(mainWindow, tabManager);
+}
+
+/** 真正加载主窗口渲染进程；随身模式启动时不调用，省下主界面与标签页内存。 */
+function loadMainWindow(): void {
+  if (!mainWindow || mainLoaded) return;
+  mainLoaded = true;
+  const rendererUrl = process.env.ELECTRON_RENDERER_URL;
+  const section = process.env.BSUB_START_SECTION;
+  if (rendererUrl) {
+    void mainWindow.loadURL(
+      section ? `${rendererUrl}?section=${encodeURIComponent(section)}` : rendererUrl
+    );
+  } else {
+    void mainWindow.loadFile(
+      path.join(__dirname, '../renderer/index.html'),
+      section ? { query: { section } } : undefined
+    );
+  }
+  startMainServices();
 }
 
 const sessionPersister = createSessionPersister(() => tabManager);
@@ -148,7 +223,11 @@ function createTray(): void {
   if (tray) return;
   const sendTrayAction = (action: string) => {
     showWindow();
-    mainWindow?.webContents.send('tray:action', action);
+    runWhenMainReady(() => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('tray:action', action);
+      }
+    });
   };
   tray = createTrayShell({
     iconPath: resolveResource('tray.png'),
@@ -156,6 +235,7 @@ function createTray(): void {
     getVisible: () => Boolean(mainWindow?.isVisible()),
     onShow: () => showWindow(),
     onHide: () => mainWindow?.hide(),
+    onCompanion: () => openCompanionWindow(),
     onStart: () => sendTrayAction('start'),
     onLibrary: () => sendTrayAction('library'),
     onSettings: () => sendTrayAction('settings'),
@@ -166,7 +246,10 @@ function createTray(): void {
   });
 }
 
-function createWindow(): void {
+function createWindow(options: { deferLoad?: boolean } = {}): void {
+  mainLoaded = false;
+  mainReady = false;
+  pendingShow = false;
   const dark = nativeTheme.shouldUseDarkColors;
   mainWindow = new BrowserWindow({
     ...windowFrameOptions({
@@ -179,7 +262,14 @@ function createWindow(): void {
   // 置顶状态在重启后保留；窗口重建（activate/二开）时也要恢复。
   mainWindow.setAlwaysOnTop(loadSettings().general.alwaysOnTop === true);
 
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  mainWindow.on('show', () => recordUsage('main.open'));
+  mainWindow.once('ready-to-show', () => {
+    // 延迟加载时不要自动弹出来：等第一次 showWindow / 展开主窗口。
+    if (!options.deferLoad || pendingShow) {
+      pendingShow = false;
+      mainWindow?.show();
+    }
+  });
 
   if (mainWindow) {
     edgeDock?.dispose();
@@ -194,7 +284,7 @@ function createWindow(): void {
       iconVisible: () => loadSettings().general.edgeDockIconVisible !== false,
       iconOpacity: () => loadSettings().general.edgeDockIconOpacity ?? 0.55,
       iconPeek: () => loadSettings().general.edgeDockIconPeek !== false,
-      doubleClickCompanion: () => loadSettings().general.edgeDockDoubleClick !== false,
+      doubleClickMain: () => loadSettings().general.edgeDockDoubleClick !== false,
       iconDataUrl: dockIconDataUrl,
       loadIconPosition: () => loadSettings().general.edgeDockIcon ?? null,
       saveIconPosition: (position) => {
@@ -202,7 +292,10 @@ function createWindow(): void {
         settings.general.edgeDockIcon = position;
         saveSettings(settings);
       },
-      onActivate: () => openCompanionWindow(),
+      onActivate: () => {
+        recordUsage('icon.click');
+        openCompanionWindow();
+      },
       onHideIcon: () => {
         const settings = loadSettings();
         settings.general.edgeDock = false;
@@ -212,11 +305,30 @@ function createWindow(): void {
         edgeDock = null;
       }
     });
-    setCompanionRestore(() => edgeDock?.restoreToMain());
+    setCompanionRestore(() => {
+      showWindow();
+      runWhenMainReady(() => edgeDock?.restoreToMain());
+    });
     setTimeout(() => edgeDock?.showIconNow(), 600);
     setTimeout(() => edgeDock?.showIconNow(), 2000);
     try {
-      const okC = globalShortcut.register('Control+Alt+C', () => openCompanionWindow());
+      const okC = globalShortcut.register('Control+Alt+C', () => {
+        if (!getCompanionWindow()) {
+          openCompanionWindow();
+          return;
+        }
+        const dockState = companionDockSnapshot();
+        if (dockState.docked) {
+          companionToggleDock();
+          return;
+        }
+        const comp = getCompanionWindow();
+        if (comp?.isVisible() && comp.isFocused()) {
+          companionDockTo();
+          return;
+        }
+        openCompanionWindow();
+      });
       const okH = globalShortcut.register('Control+Alt+H', () => {
         if (!edgeDock || !mainWindow) return;
         if (mainWindow.isVisible()) void edgeDock.dock();
@@ -322,7 +434,14 @@ function createWindow(): void {
         const { runDevHooks } = await import('./devHooks');
         runDevHooks(mainWindow, tabManager);
       }
-    });
+    })
+      .catch((error: Error) => {
+        console.warn('[bootstrap] 失败', error?.message || error);
+      })
+      .finally(() => {
+        mainReady = true;
+        flushMainTasks();
+      });
   });
 
   mainWindow.webContents.on('console-message', (_event, level, message) => {
@@ -348,18 +467,7 @@ function createWindow(): void {
     }, 7000);
   }
 
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL;
-  const section = process.env.BSUB_START_SECTION;
-  if (rendererUrl) {
-    void mainWindow.loadURL(
-      section ? `${rendererUrl}?section=${encodeURIComponent(section)}` : rendererUrl
-    );
-  } else {
-    void mainWindow.loadFile(
-      path.join(__dirname, '../renderer/index.html'),
-      section ? { query: { section } } : undefined
-    );
-  }
+  if (!options.deferLoad) loadMainWindow();
 
   const askCloseFromRenderer = (): Promise<
     { choice: 'tray' | 'quit' | 'cancel'; remember: boolean } | null
@@ -450,6 +558,10 @@ function createWindow(): void {
     tabManager?.dispose();
     tabManager = null;
     mainWindow = null;
+    mainLoaded = false;
+    mainReady = false;
+    mainServicesStarted = false;
+    pendingMainTasks = [];
   });
 }
 
@@ -461,6 +573,9 @@ app
     writeLog('startup.log', 'ready');
     migrateSettingsSecrets();
     nativeTheme.themeSource = loadSettings().general.theme;
+    initUsageStats({
+      startSurface: loadSettings().general.startSurface === 'companion' ? 'companion' : 'main'
+    });
     restoreMcpSubscriptions(loadSettings().mcp.servers);
     applyAutoStart(loadSettings().general.autoStart === true);
     void applyProxy(loadSettings());
@@ -519,22 +634,18 @@ app
     );
     installCsp(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null));
     installPluginProtocol();
-    createWindow();
-    writeLog('startup.log', 'window created');
+    // 随身模式：启动只开随身窗口，主窗口延迟到第一次真正需要时再加载。
+    const companionFirst = loadSettings().general.startSurface === 'companion';
+    setCompanionPresenceHandler((open) => edgeDock?.setSuppressed(open));
+    createWindow({ deferLoad: companionFirst });
+    writeLog('startup.log', `window created companionFirst=${companionFirst}`);
     createTray();
-      if (mainWindow) {
-      void startBridge(mainWindow);
-      initUpdater(mainWindow);
-      if (tabManager) void startAgent(mainWindow, tabManager);
-    }
+    // 桥 / 更新 / Agent 不依赖主界面是否已渲染，先启动；渲染进程仍按需加载。
+    startMainServices();
+    if (companionFirst) openCompanionWindow();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow();
-        if (mainWindow) void startBridge(mainWindow);
-      } else {
-        showWindow();
-      }
+      showWindow();
     });
   })
   .catch((error) => {
@@ -555,6 +666,7 @@ app.on('before-quit', () => {
   // 退出时视频还在播的话，恢复会话会“接着响”；先暂停所有标签的媒体。
   tabManager?.pauseAllMedia();
   sessionPersister.persist();
+  flushUsageStats();
   unregisterPetShortcuts();
   disposeUpdater();
   stopBridge();

@@ -1,4 +1,4 @@
-import { History, List, Plus, Search, Square, Star } from 'lucide-react';
+import { History, List, PanelRight, Plus, Search, Square, Star } from 'lucide-react';
 
 interface Props {
   activeTab: boolean;
@@ -13,6 +13,7 @@ interface Props {
   onCrossSearch: () => void;
   onFavorites: () => void;
   onHistory: () => void;
+  onCompanion: () => void;
   onClear: () => void;
   onStop: () => void;
 }
@@ -31,6 +32,7 @@ export function ChatToolbar({
   onCrossSearch,
   onFavorites,
   onHistory,
+  onCompanion,
   onClear,
   onStop
 }: Props) {
@@ -83,6 +85,14 @@ export function ChatToolbar({
         </button>
         <button className="mini-btn" onClick={onFavorites} title="收藏的消息">
           <Star size={12} /> 收藏
+        </button>
+        <button
+          className="mini-btn"
+          disabled={streaming}
+          onClick={onCompanion}
+          title="把这段对话送到随身窗口继续（不打断当前窗口）"
+        >
+          <PanelRight size={12} /> 随身
         </button>
         <button
           className="mini-btn"
