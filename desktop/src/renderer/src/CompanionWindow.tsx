@@ -19,7 +19,6 @@ import {
   Minus,
   MoreHorizontal,
   PanelRight,
-  PanelRightClose,
   Pin,
   PinOff,
   Plus,
@@ -144,7 +143,6 @@ export function CompanionWindow() {
     hidden: boolean;
     edge: 'left' | 'right' | 'top' | 'bottom';
   }>({ docked: false, hidden: false, edge: 'right' });
-  const [dockEnabled, setDockEnabled] = useState(true);
   const [addPageOpen, setAddPageOpen] = useState(false);
   const [newPageTitle, setNewPageTitle] = useState('');
   const [newPageUrl, setNewPageUrl] = useState('');
@@ -206,7 +204,6 @@ export function CompanionWindow() {
     void window.bsub.getSettings?.().then((result) => {
       if (alive && result?.ok) {
         applyAppearance(result.data.settings.general);
-        setDockEnabled(result.data.settings.general.companionEdgeDock !== false);
         setViewOrder(result.data.settings.general.companionViewOrder || DEFAULT_VIEW_ORDER);
         setHiddenViews(result.data.settings.general.companionHiddenViews || []);
         setFontScale(result.data.settings.general.sidebarFontScale || 1);
@@ -345,7 +342,6 @@ export function CompanionWindow() {
       window.bsub.onSettingsChanged?.((snapshot) => {
         const general = snapshot.settings.general;
         applyAppearance(general);
-        setDockEnabled(general.companionEdgeDock !== false);
         setFontScale(general.sidebarFontScale || 1);
         setViewOrder(general.companionViewOrder || DEFAULT_VIEW_ORDER);
         setHiddenViews(general.companionHiddenViews || []);
@@ -946,27 +942,29 @@ export function CompanionWindow() {
         >
           {pinned ? <PinOff size={14} /> : <Pin size={14} />}
         </button>
+          {dockState.docked ? (
+            <button
+              className="companion-action is-active"
+              title="取消贴边，恢复普通窗口"
+              onClick={() => void window.bsub.companionUndock?.()}
+            >
+              <PanelRight size={14} />
+              <span className="companion-action-label">取消贴边</span>
+            </button>
+          ) : null}
           <button
-            className={`companion-action${dockState.docked ? ' is-active' : ''}`}
-            disabled={!dockEnabled}
-            title={
-              !dockEnabled
-                ? '设置里已关闭「贴边收起」'
-                : '选择贴边方向；右上角关闭按钮会把窗口收进屏幕边缘'
-            }
-            onClick={() => void window.bsub.companionDockMenu?.()}
+            className="companion-action"
+            title="更多（主窗口 / 快捷键 / 退出）"
+            onClick={() => void window.bsub.companionMenu?.()}
           >
-            {dockState.docked ? <PanelRight size={14} /> : <PanelRightClose size={14} />}
-            <span className="companion-action-label">停靠</span>
+            <MoreHorizontal size={14} />
           </button>
-        <button
-          className="companion-action"
-          title="更多（主窗口 / 快捷键 / 贴边 / 退出）"
-          onClick={() => void window.bsub.companionMenu?.()}
-        >
-          <MoreHorizontal size={14} />
-        </button>
-        <button className="companion-close" title="收进屏幕边缘（Ctrl+Alt+C 或悬停细边回来）" onClick={() => void window.bsub.companionClose?.()}>
+          <button
+            className="companion-close"
+            title="贴边隐藏（Ctrl+Alt+C 或悬停细边回来）"
+            aria-label="贴边隐藏"
+            onClick={() => void window.bsub.companionClose?.()}
+          >
           <X size={14} />
         </button>
       </header>
@@ -1272,9 +1270,13 @@ export function CompanionWindow() {
       ) : tab === 'web' ? (
         <div className="companion-web">
           <div className="companion-web-head" ref={headRef}>
-            <div className={`companion-tabbar${tabs.length > 3 ? ' is-many' : ''}`}>
-            <div
-              className="companion-tablist"
+            <div className="companion-tabbar">
+              <div
+                className="companion-tablist"
+                onWheel={(event) => {
+                  if (event.deltaY === 0) return;
+                  event.currentTarget.scrollLeft += event.deltaY;
+                }}
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();

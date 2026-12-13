@@ -292,34 +292,6 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:dock-state', () => ok(companionDockSnapshot()));
 
-  ipcMain.handle('companion:dock-menu', () => {
-    const win = getCompanionWindow();
-    const state = companionDockSnapshot();
-    const edges: Array<{ edge: 'left' | 'right' | 'top' | 'bottom'; label: string }> = [
-      { edge: 'left', label: '贴到左边' },
-      { edge: 'right', label: '贴到右边' },
-      { edge: 'top', label: '贴到上边' },
-      { edge: 'bottom', label: '贴到下边' }
-    ];
-    const menu = Menu.buildFromTemplate([
-      { label: '贴边方向', enabled: false },
-      ...edges.map((item) => ({
-        label: item.label,
-        type: 'radio' as const,
-        checked: state.docked && state.edge === item.edge,
-        click: () => companionDockTo(item.edge)
-      })),
-      { type: 'separator' as const },
-      {
-        label: '取消贴边，恢复普通窗口',
-        enabled: state.docked,
-        click: () => companionUndock()
-      }
-    ]);
-    menu.popup({ window: win || undefined });
-    return ok(true);
-  });
-
   ipcMain.on('companion:activity', () => noteCompanionActivity());
   ipcMain.on('companion:ready', (event) => {
     if (event.sender === getCompanionWindow()?.webContents) markCompanionRendererReady();

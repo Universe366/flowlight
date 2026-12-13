@@ -95,7 +95,6 @@
   "companion:close",
   "companion:close-page",
   "companion:dock",
-  "companion:dock-menu",
   "companion:dock-state",
   "companion:find",
   "companion:find-stop",

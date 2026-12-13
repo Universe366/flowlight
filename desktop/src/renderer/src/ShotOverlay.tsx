@@ -207,7 +207,11 @@ export function ShotOverlay() {
     if (drawing) paintShape(ctx, drawing, imageRef.current || undefined, 1);
   }, [shapes, drawing, selection, image]);
 
-  const toolbarSize = { width: mode === 'transfer' ? 300 : 520, height: 46 };
+  // 「保存到中转站」比普通动作长，宽度不够时文字会溢出按钮背景。
+  const toolbarSize = {
+    width: mode === 'transfer' ? Math.min(430, Math.max(360, window.innerWidth - 16)) : 520,
+    height: 46
+  };
   const toolbar = selection
     ? toolbarPosition(selection, { width: bounds.width, height: bounds.height }, toolbarSize)
     : null;

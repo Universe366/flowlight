@@ -1009,8 +1009,6 @@ const api: BsubApi = {
   companionTabVisible: (visible: boolean) => ipcRenderer.send('companion:tab-visible', visible),
   companionDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>
     ipcRenderer.invoke('companion:dock', edge) as Promise<Result<boolean>>,
-  companionDockMenu: () =>
-    ipcRenderer.invoke('companion:dock-menu') as Promise<Result<boolean>>,
   companionUndock: () =>
     ipcRenderer.invoke('companion:undock') as Promise<Result<boolean>>,
   companionToggleDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>

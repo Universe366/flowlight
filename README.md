@@ -29,7 +29,7 @@
 
 > 非官方项目，与哔哩哔哩无关联。自有代码 MIT；内置 FFmpeg core 按 GPL 分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前版本：**桌面 0.228.1 / 插件 2.20.16**。
+当前版本：**桌面 0.228.2 / 插件 2.20.16**。
 
 ## 为什么做这个
 
@@ -45,8 +45,8 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 ### 桌面端（推荐）
 
 1. 从 [Releases](https://github.com/Universe366/shizi/releases) 下载：
-   - 安装版 `shizi-setup-0.228.1.exe`
-   - 绿色版 `shizi-0.228.1-win-x64-green.zip`
+   - 安装版 `shizi-setup-0.228.2.exe`
+   - 绿色版 `shizi-0.228.2-win-x64-green.zip`
 2. 打开「设置 → AI 与模型」：选择平台、填写 Base URL、模型和 API Key，点「测试连接」。
 3. 打开 B 站视频，在侧栏抓字幕、总结、对话；没有字幕就点「转写」。
 
@@ -257,7 +257,7 @@ shizi-extension/
 
 ## 版本
 
-- 桌面端：**0.228.1**（2026-12-14）
+- 桌面端：**0.228.2**（2026-12-14）
 - 插件：**2.20.16**
 - 变更记录：[desktop/CHANGELOG.md](desktop/CHANGELOG.md)、[shizi-extension/CHANGELOG.md](shizi-extension/CHANGELOG.md)
 

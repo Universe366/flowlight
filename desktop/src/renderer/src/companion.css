@@ -1420,39 +1420,22 @@ body,
   opacity: 0.55;
 }
 
-/* 标签多时换行，不再挤在一行里横向滚动；头部高度由渲染层实测后上报。 */
+/* 标签保持单行横向滚动；窄窗口把工具栏放到第二行，避免按标签数量堆高。 */
 .companion-tabbar {
   height: auto;
   min-height: 32px;
   align-items: flex-start;
 }
 
-/* 标签多时让标签独占一整行，工具栏换到下一行，避免标签被挤成窄列。 */
-.companion-tabbar.is-many {
-  flex-wrap: wrap;
-}
-
-.companion-tabbar.is-many .companion-tablist {
-  flex: 1 0 100%;
-}
-
-.companion-tabbar.is-many .companion-web-tools {
-  flex: 1 0 100%;
-  justify-content: flex-end;
-}
-
 .companion-tablist {
-  flex-wrap: wrap;
-  overflow-x: hidden;
-  overflow-y: auto;
-  max-height: 96px;
-  padding-bottom: 2px;
-  scrollbar-width: thin;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
 
 .companion-tablist::-webkit-scrollbar {
-  display: block;
-  width: 6px;
+  display: none;
 }
 
 .companion-web-tools {
@@ -1478,6 +1461,22 @@ body,
 .companion-tab-list:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* 窄窗口：标签独占一行横向滚动，工具栏换到下一行；不按标签数量堆行。 */
+@media (max-width: 560px) {
+  .companion-tabbar {
+    flex-wrap: wrap;
+  }
+
+  .companion-tablist {
+    flex: 1 0 100%;
+  }
+
+  .companion-web-tools {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
 }
 
 /* 紧凑头部：标签栏 + 地址栏，速率/缩放收进标签栏右侧，不再占一整行状态栏。 */

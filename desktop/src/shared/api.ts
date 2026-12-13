@@ -763,8 +763,6 @@ export interface BsubApi extends TransferApi {
   companionOpenPage(pageId: string): Promise<import('./types').Result<boolean>>;
   companionClosePage(): Promise<import('./types').Result<boolean>>;
   companionDock(edge?: 'left' | 'right' | 'top' | 'bottom'): Promise<import('./types').Result<boolean>>;
-  /** 打开贴边方向菜单（替代原来重复的“贴边”直接动作）。 */
-  companionDockMenu(): Promise<import('./types').Result<boolean>>;
   companionUndock(): Promise<import('./types').Result<boolean>>;
   companionToggleDock(edge?: 'left' | 'right' | 'top' | 'bottom'): Promise<import('./types').Result<boolean>>;
   companionActivity(): void;
