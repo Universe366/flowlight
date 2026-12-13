@@ -32,6 +32,7 @@ import {
   isSearchEngineId,
   type SearchEngineId
 } from '../../shared/searchEngines';
+import { formatMediaRate } from '../../shared/media';
 import { faviconOf, hostOf, originOf } from './components/start/model';
 import { Markdown } from './components/Markdown';
 import { ChatHistoryPanel } from './components/ChatHistoryPanel';
@@ -89,7 +90,6 @@ export function CompanionWindow() {
   const [tabs, setTabs] = useState<CompanionTabInfo[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const [addressDraft, setAddressDraft] = useState('');
-  const [rateMenuOpen, setRateMenuOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [findState, setFindState] = useState<{ matches: number; active: number }>({
@@ -132,6 +132,7 @@ export function CompanionWindow() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const addressRef = useRef<HTMLInputElement | null>(null);
   const findRef = useRef<HTMLInputElement | null>(null);
+  const headRef = useRef<HTMLDivElement | null>(null);
   const findQueryRef = useRef('');
   const openConversationRef = useRef<((id: number) => void) | null>(null);
   const conversationRef = useRef<number | null>(null);
@@ -237,12 +238,29 @@ export function CompanionWindow() {
   }, []);
 
   useEffect(() => {
-    window.bsub.companionTabVisible?.(tab === 'web');
-  }, [tab]);
+    window.bsub.companionTabVisible?.(tab === 'web' && !webSettingsOpen);
+  }, [tab, webSettingsOpen]);
 
   const activeTab = tabs.find((item) => item.id === activeTabId) || null;
   const zoom = activeTab?.zoom ?? 1;
   const rate = activeTab?.rate ?? 1;
+
+  useEffect(() => {
+    const node = headRef.current;
+    if (!node) return;
+    const send = () => {
+      const bottom = node.getBoundingClientRect().bottom;
+      window.bsub.companionWebTop?.(Math.round(bottom));
+    };
+    send();
+    const observer = new ResizeObserver(send);
+    observer.observe(node);
+    window.addEventListener('resize', send);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', send);
+    };
+  }, [tab, findOpen, webSettingsOpen, activeTab?.error, activeTab?.loading]);
 
   useEffect(() => {
     setAddressDraft(activeTab?.url || '');
@@ -914,6 +932,7 @@ export function CompanionWindow() {
         </div>
       ) : (
         <div className="companion-web">
+          <div className="companion-web-head" ref={headRef}>
           <div className="companion-tabbar">
             <div
               className="companion-tablist"
@@ -992,14 +1011,51 @@ export function CompanionWindow() {
                 </div>
               ))}
             </div>
-            <button
-              type="button"
-              className="companion-tab-new"
-              title="新标签页"
-              onClick={() => void window.bsub.companionTabNew?.()}
-            >
-              <Plus size={12} />
-            </button>
+            <div className="companion-web-tools">
+              <button
+                type="button"
+                className="companion-rate-btn"
+                disabled={!activeTab?.url}
+                title="播放倍速（Shift+←/→ 也可调）"
+                onClick={() => void window.bsub.companionRateMenu?.()}
+              >
+                {formatMediaRate(rate)}
+              </button>
+              <span className="companion-zoom">
+                <button
+                  type="button"
+                  title="缩小（Ctrl+-）"
+                  disabled={!activeTab?.url}
+                  onClick={() => void window.bsub.companionTabZoom?.('out')}
+                >
+                  <Minus size={12} />
+                </button>
+                <button
+                  type="button"
+                  title="缩放（Ctrl+0 重置）"
+                  disabled={!activeTab?.url}
+                  onClick={() => void window.bsub.companionZoomMenu?.()}
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  title="放大（Ctrl++）"
+                  disabled={!activeTab?.url}
+                  onClick={() => void window.bsub.companionTabZoom?.('in')}
+                >
+                  <Plus size={12} />
+                </button>
+              </span>
+              <button
+                type="button"
+                className="companion-tab-new"
+                title="新标签页"
+                onClick={() => void window.bsub.companionTabNew?.()}
+              >
+                <Plus size={12} />
+              </button>
+            </div>
           </div>
           {findOpen ? (
             <form
@@ -1112,6 +1168,8 @@ export function CompanionWindow() {
           </form>
           )}
           {webSettingsOpen && (
+            <>
+            <div className="companion-settings-backdrop" onClick={() => setWebSettingsOpen(false)} />
             <div className="companion-web-settings">
               <div className="companion-web-settings-head">
                 <strong>搜索设置</strong>
@@ -1156,52 +1214,18 @@ export function CompanionWindow() {
                 选择「自定义」时使用，模板必须包含 <code>{'{q}'}</code>；引擎列表与主窗口共用。
               </div>
             </div>
+            </>
           )}
-          {activeTab?.url && (
-          <div className="companion-web-status">
-            <span className={`companion-web-title${activeTab.error ? ' is-error' : ''}`}>
-              {activeTab.error ? activeTab.error : activeTab.loading ? '加载中…' : activeTab.title || hostOf(activeTab.url)}
-            </span>
-            <span className="companion-rate">
-              <button
-                type="button"
-                title="播放倍速（Shift+←/→ 也可调）"
-                onClick={() => setRateMenuOpen((value) => !value)}
-              >
-                {rate}x
+          {activeTab?.error && (
+            <div className="companion-error-strip">
+              <span>{activeTab.error}</span>
+              <button type="button" onClick={() => void window.bsub.companionTabNavigate?.('reload')}>
+                重试
               </button>
-              {rateMenuOpen && (
-                <>
-                <div className="companion-rate-backdrop" onClick={() => setRateMenuOpen(false)} />
-                <span className="companion-rate-menu">
-                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={rate === value ? 'is-active' : ''}
-                      onClick={() => {
-                        setRateMenuOpen(false);
-                        void window.bsub.companionTabRate?.(value);
-                      }}
-                    >
-                      {value}x
-                    </button>
-                  ))}
-                </span>
-                </>
-              )}
-            </span>
-            <span className="companion-zoom">
-              <button type="button" title="缩小（Ctrl+-）" onClick={() => void window.bsub.companionTabZoom?.('out')}>
-                <Minus size={12} />
-              </button>
-              <button type="button" title="重置缩放（Ctrl+0）" onClick={() => void window.bsub.companionTabZoom?.('reset')}>{Math.round(zoom * 100)}%</button>
-              <button type="button" title="放大（Ctrl++）" onClick={() => void window.bsub.companionTabZoom?.('in')}>
-                <Plus size={12} />
-              </button>
-            </span>
+            </div>
+          )}
+          {activeTab?.loading && <span className="companion-loadline" aria-hidden />}
           </div>
-          )}
           {(!activeTab || !activeTab.url) && <div className="companion-start">
             {startShortcuts.length > 0 && (
               <section className="companion-start-section">

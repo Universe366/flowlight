@@ -754,6 +754,10 @@ export interface BsubApi {
   companionTabMute(id?: string): Promise<import('./types').Result<boolean>>;
   companionTabMove(id: string, beforeId: string | null): Promise<import('./types').Result<boolean>>;
   companionTabReopen(): Promise<import('./types').Result<boolean>>;
+  companionTabZoomValue(value: number): Promise<import('./types').Result<number>>;
+  companionRateMenu(): Promise<import('./types').Result<boolean>>;
+  companionZoomMenu(): Promise<import('./types').Result<boolean>>;
+  companionWebTop(value: number): void;
   companionMenu(): Promise<import('./types').Result<boolean>>;
   companionFind(text: string, forward?: boolean): Promise<import('./types').Result<boolean>>;
   companionFindStop(): Promise<import('./types').Result<boolean>>;

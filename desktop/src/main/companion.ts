@@ -18,7 +18,9 @@ import {
   openCompanionTab,
   pauseActiveCompanionTab,
   setCompanionTabZoom,
+  setCompanionTabZoomValue,
   setCompanionTabsHidden,
+  setCompanionWebTop,
   setCompanionChatPrefillHandler,
   setCompanionOpenInMainHandler as setOpenInMainHandler,
   setCompanionTabsVisible,
@@ -95,6 +97,15 @@ export function companionFindStop(): void {
 
 export function companionTabMute(id?: string): boolean {
   return toggleMuteCompanionTab(id);
+}
+
+export function companionTabZoomValue(value: number): number {
+  const tab = activeTab();
+  return tab ? setCompanionTabZoomValue(tab.id, value) : 1;
+}
+
+export function companionSetWebTop(value: number): void {
+  setCompanionWebTop(value);
 }
 
 export function companionTabMove(id: string, beforeId: string | null): boolean {

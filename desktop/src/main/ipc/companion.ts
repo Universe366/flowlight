@@ -1,4 +1,5 @@
 import { app, dialog, ipcMain, Menu } from 'electron';
+import { formatMediaRate, MEDIA_RATE_PRESETS } from '../../shared/media';
 import type { Result } from '../../shared/types';
 import { loadSettings } from '../settings';
 import {
@@ -11,10 +12,12 @@ import {
   companionFindStop,
   companionTabMenu,
   companionTabMove,
+  companionTabRate,
+  companionTabZoomValue,
+  companionSetWebTop,
   companionTabMute,
   companionTabReopen,
   companionTabNew,
-  companionTabRate,
   companionTabSetVisible,
   companionTabsSnapshot,
   companionToggleDock,
@@ -131,6 +134,12 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:tab-reopen', () => ok(companionTabReopen()));
 
+  ipcMain.handle('companion:tab-zoom-value', (_event, value: number) =>
+    ok(companionTabZoomValue(Number(value)))
+  );
+
+  ipcMain.on('companion:web-top', (_event, value: number) => companionSetWebTop(Number(value)));
+
   ipcMain.handle('companion:tab-move', (_event, id: string, beforeId: string | null) =>
     ok(companionTabMove(String(id), beforeId ? String(beforeId) : null))
   );
@@ -185,6 +194,45 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:tab-menu', (_event, id: string) => {
     companionTabMenu(String(id));
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:rate-menu', () => {
+    const win = getCompanionWindow();
+    const state = companionTabsSnapshot();
+    const tab = state.tabs.find((item) => item.id === state.activeId);
+    if (!tab) return ok(false);
+    const menu = Menu.buildFromTemplate(
+      MEDIA_RATE_PRESETS.map((value) => ({
+        label: formatMediaRate(value),
+        type: 'radio' as const,
+        checked: Math.abs(tab.rate - value) < 0.001,
+        click: () => companionTabRate(value)
+      }))
+    );
+    menu.popup({ window: win || undefined });
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:zoom-menu', () => {
+    const win = getCompanionWindow();
+    const state = companionTabsSnapshot();
+    const tab = state.tabs.find((item) => item.id === state.activeId);
+    if (!tab) return ok(false);
+    const presets = [0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 2, 3];
+    const menu = Menu.buildFromTemplate([
+      { label: '放大', click: () => companionWebZoom('in') },
+      { label: '缩小', click: () => companionWebZoom('out') },
+      { label: '重置为 100%', click: () => companionWebZoom('reset') },
+      { type: 'separator' },
+      ...presets.map((value) => ({
+        label: `${Math.round(value * 100)}%`,
+        type: 'radio' as const,
+        checked: Math.abs(tab.zoom - value) < 0.001,
+        click: () => companionTabZoomValue(value)
+      }))
+    ]);
+    menu.popup({ window: win || undefined });
     return ok(true);
   });
 

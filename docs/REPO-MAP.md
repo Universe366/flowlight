@@ -1,6 +1,6 @@
 # 仓库地图（给人看的）
 
-> 当前产品名：**拾字 / Shizi**。桌面端 0.224.0，插件 2.20.16。
+> 当前产品名：**拾字 / Shizi**。桌面端 0.224.1，插件 2.20.16。
 > 先看这一页，再决定去读哪份文档，不要从 5 万行历史记录开始。
 
 ## 顶层目录
@@ -68,6 +68,7 @@ shizi-extension/
 | 怎么安装/使用 | 根 `README.md`、`shizi-extension/README.md` |
 | 桌面端怎么分层、有哪些坑 | `desktop/docs/ARCHITECTURE.md` |
 | 平台化子系统（扩展/插件/市场/Agent） | `desktop/docs/PLATFORM.md` |
+| 随身窗口 / 贴边怎么改 | `desktop/docs/COMPANION.md` |
 | 设置页 / 对话输入区怎么改 | `docs/UI-GUIDE.md` |
 | 数据库表、迁移、备份 | `docs/DATA-MODEL.md` |
 | 最近改了什么、怎么验收 | `desktop/docs/HARDENING.md` |

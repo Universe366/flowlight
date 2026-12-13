@@ -801,8 +801,13 @@ SettingsPage.tsx            左导航 8 组、页头、TOC
 
 - `companionTabs.ts` 管理随身窗口的多个 `WebContentsView`：一个活动视图、其余隐藏；
   `open/close/activate/deactivate/navigate/rate/zoom` 都只操作自己的视图集合；
-- 渲染层通过 `companion:tabs` 事件拿标签状态，标签栏与地址栏都在 renderer，原生视图从 164px 开始；
-- `setWindowOpenHandler` 把 `target=_blank` / `window.open` 转成同一窗口的新标签；
-- 倍速写入 `settings.general.mediaRate`，缩放按标签保存在内存；`Ctrl+wheel` 与 `Ctrl+=/-/0` 都接在视图上；
+- 渲染层通过 `companion:tabs` 事件拿标签状态，标签栏与地址栏都在 renderer；
+- **头部高度不写死**：`.companion-web-head` 实测 `getBoundingClientRect().bottom`，经 `companion:web-top` 上报，
+  `setCompanionWebTop()` 更新原生视图顶部（当前标题栏 40 + 标签栏 32 + 地址栏 34/间距 ≈ 118px）；
+- `setWindowOpenHandler` 把 `target=_blank` / `window.open` 转成同一窗口的新标签；空白新标签第一次导航才创建视图；
+- 倍速与主窗口共用 `shared/media` 的 12 档预设、`formatMediaRate`、`stepMediaRate` 与站点记忆键；
+  缩放使用与主窗口一致的 9 档预设，并按站点写入 `companionSiteZoom`；
+- 非活动标签空闲超过 `suspendMinutes`、且没有声音时销毁视图，激活时重载；
+  标签 URL 与活动下标写入 `userData/companion-session.json`，窗口关闭时 flush；
 - 贴边收起时 `setCompanionTabsHidden(true)` 隐藏原生视图并暂停当前标签媒体，呼出时恢复；
 - 关闭窗口才销毁视图；「收进细边」只隐藏窗口，标签与网页状态保留。

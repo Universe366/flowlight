@@ -1,7 +1,12 @@
 import { BrowserWindow, Menu, WebContentsView, clipboard, session } from 'electron';
 import { applyPageDarkMode } from './pageTheme';
 import { loadSettings, saveSettings } from './settings';
-import { clampMediaRate, resolveMediaRate } from '../shared/media';
+import {
+  clampMediaRate,
+  mediaSiteKey,
+  resolveMediaRate,
+  stepMediaRate
+} from '../shared/media';
 import {
   flushCompanionSession,
   loadCompanionSession,
@@ -45,8 +50,16 @@ interface TabRecord {
   lastActiveAt: number;
 }
 
-/** 标题栏 42 + 页签 36 + 地址栏 38 + 状态 24 + 间距/内边距。 */
-export const COMPANION_WEB_TOP = 164;
+/** 渲染层会按真实头部高度发回来；这个常量只做首帧兜底。 */
+export const COMPANION_WEB_TOP = 130;
+let webTop = COMPANION_WEB_TOP;
+
+export function setCompanionWebTop(value: number): void {
+  const next = Math.min(260, Math.max(80, Math.round(Number(value) || COMPANION_WEB_TOP)));
+  if (next === webTop) return;
+  webTop = next;
+  layoutCompanionTabs();
+}
 
 let win: BrowserWindow | null = null;
 let tabs = new Map<string, TabRecord>();
@@ -65,11 +78,7 @@ let zoomSaveTimer: NodeJS.Timeout | null = null;
 let pendingZoom: { key: string; zoom: number } | null = null;
 
 function originKey(url: string): string {
-  try {
-    return /^https?:/i.test(url) ? new URL(url).origin : '';
-  } catch {
-    return '';
-  }
+  return mediaSiteKey(url);
 }
 
 function siteZoom(url: string): number {
@@ -105,9 +114,9 @@ function viewBounds(): { x: number; y: number; width: number; height: number } {
   const [width, height] = target.getContentSize();
   return {
     x: 0,
-    y: COMPANION_WEB_TOP,
+    y: webTop,
     width,
-    height: Math.max(0, height - COMPANION_WEB_TOP)
+    height: Math.max(0, height - webTop)
   };
 }
 
@@ -388,7 +397,7 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     }
     if (input.shift && (input.key === 'ArrowLeft' || input.key === 'ArrowRight')) {
       event.preventDefault();
-      setRate(tab.id, tab.rate + (input.key === 'ArrowRight' ? 0.25 : -0.25));
+      setRate(tab.id, stepMediaRate(tab.rate, input.key === 'ArrowRight' ? 0.1 : -0.1));
     }
   });
   wc.on('context-menu', (_event, params) => {
@@ -694,13 +703,9 @@ export function setRate(id: string, raw: number): number {
   applyRate(tab);
   const settings = loadSettings();
   settings.general.mediaRate = tab.rate;
-  if (settings.general.mediaRememberSite !== false && /^https?:/i.test(tab.url)) {
-    try {
-      const host = new URL(tab.url).hostname;
-      if (host) settings.general.mediaSiteRates = { ...settings.general.mediaSiteRates, [host]: tab.rate };
-    } catch {
-      // ignore
-    }
+  if (settings.general.mediaRememberSite !== false) {
+    const host = mediaSiteKey(tab.url);
+    if (host) settings.general.mediaSiteRates = { ...settings.general.mediaSiteRates, [host]: tab.rate };
   }
   saveSettings(settings);
   emit();
@@ -714,6 +719,14 @@ export function setCompanionTabZoom(id: string, action: 'in' | 'out' | 'reset'):
   else setZoom(tab, tab.zoom + (action === 'in' ? 0.1 : -0.1));
   return tab.zoom;
 }
+
+export function setCompanionTabZoomValue(id: string, value: number): number {
+  const tab = tabs.get(id);
+  if (!tab) return 1;
+  setZoom(tab, value);
+  return tab.zoom;
+}
+
 
 export function showCompanionTabMenu(id: string): void {
   const tab = tabs.get(id);

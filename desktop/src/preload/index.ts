@@ -932,6 +932,13 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:tab-close', id) as Promise<Result<boolean>>,
   companionMenu: () =>
     ipcRenderer.invoke('companion:menu') as Promise<Result<boolean>>,
+  companionRateMenu: () =>
+    ipcRenderer.invoke('companion:rate-menu') as Promise<Result<boolean>>,
+  companionZoomMenu: () =>
+    ipcRenderer.invoke('companion:zoom-menu') as Promise<Result<boolean>>,
+  companionTabZoomValue: (value: number) =>
+    ipcRenderer.invoke('companion:tab-zoom-value', value) as Promise<Result<number>>,
+  companionWebTop: (value: number) => ipcRenderer.send('companion:web-top', value),
   companionTabReopen: () =>
     ipcRenderer.invoke('companion:tab-reopen') as Promise<Result<boolean>>,
   companionTabMove: (id: string, beforeId: string | null) =>
