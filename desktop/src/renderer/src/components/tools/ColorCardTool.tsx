@@ -72,18 +72,6 @@ import './color-card.css';
 
 type ExportKind = 'ase' | 'gpl' | 'css' | 'json' | 'txt' | 'tailwind';
 
-interface EyeDropperResult {
-  sRGBHex: string;
-}
-
-interface EyeDropperApi {
-  open: () => Promise<EyeDropperResult>;
-}
-
-interface EyeDropperConstructor {
-  new (): EyeDropperApi;
-}
-
 const PRESETS: Array<{ name: string; colors: string[] }> = [
   { name: '海雾', colors: ['#22637A', '#3E8E9E', '#8AC6DA', '#D7EEF3', '#F2FAFC'] },
   { name: '暮色', colors: ['#2B2D42', '#8D99AE', '#EDF2F4', '#EF233C', '#D90429'] },
@@ -282,26 +270,26 @@ export function ColorCardTool() {
   };
 
   const pickScreenColor = async () => {
-    const Constructor = (window as unknown as { EyeDropper?: EyeDropperConstructor }).EyeDropper;
-    if (!Constructor) {
-      flash('当前环境不支持屏幕取色，请改用「调整」里的系统取色器');
+    const pick = window.bsub.pickScreenColor;
+    if (typeof pick !== 'function') {
+      flash('当前版本不支持屏幕取色，请改用「调整」里的系统取色器');
       return;
     }
     try {
-      const result = await new Constructor().open();
-      const hex = normalizeHex(result.sRGBHex);
+      const result = await pick();
+      if (!result) {
+        flash('已取消屏幕取色');
+        return;
+      }
+      const hex = normalizeHex(result.color);
       if (!hex) {
         flash('屏幕取色失败：返回的颜色无法识别');
         return;
       }
       selectColor(hex);
       flash('已从屏幕取色 ' + hex);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        flash('已取消屏幕取色');
-      } else {
-        flash('屏幕取色失败，请重试或使用系统取色器');
-      }
+    } catch {
+      flash('屏幕取色失败，请重试或使用系统取色器');
     }
   };
 

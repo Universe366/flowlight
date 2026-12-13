@@ -555,13 +555,23 @@ const api: BsubApi = {
       dataUrl: string;
       width: number;
       height: number;
+      } | null>,
+  pickScreenColor: () =>
+    ipcRenderer.invoke('color:pick') as Promise<{
+      action: 'color';
+      color: string;
+      dataUrl: string;
+      width: number;
+      height: number;
     } | null>,
+  shotColor: (hex: string) =>
+    ipcRenderer.invoke('color:pick-done', hex) as Promise<void>,
   shotInit: () =>
     ipcRenderer.invoke('shot:init') as Promise<{
       dataUrl: string;
       width: number;
       height: number;
-      mode: 'chat' | 'transfer';
+      mode: 'chat' | 'transfer' | 'color';
     } | null>,
   shotDone: (payload) => ipcRenderer.invoke('shot:done', payload) as Promise<void>,
   triggerSubtitleMenu: () =>

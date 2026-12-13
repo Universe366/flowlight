@@ -88,6 +88,8 @@
   "clipboard:write-image",
   "collection:summarize",
   "collection:summary",
+  "color:pick",
+  "color:pick-done",
   "collection:summary-restore",
   "collection:summary-version",
   "collection:summary-versions",

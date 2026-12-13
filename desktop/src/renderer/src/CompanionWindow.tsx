@@ -18,7 +18,6 @@ import {
   MessageSquare,
   Minus,
   MoreHorizontal,
-  PanelRight,
   Pin,
   PinOff,
   Plus,
@@ -942,16 +941,6 @@ export function CompanionWindow() {
         >
           {pinned ? <PinOff size={14} /> : <Pin size={14} />}
         </button>
-          {dockState.docked ? (
-            <button
-              className="companion-action is-active"
-              title="取消贴边，恢复普通窗口"
-              onClick={() => void window.bsub.companionUndock?.()}
-            >
-              <PanelRight size={14} />
-              <span className="companion-action-label">取消贴边</span>
-            </button>
-          ) : null}
           <button
             className="companion-action"
             title="更多（主窗口 / 快捷键 / 退出）"

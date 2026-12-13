@@ -78,7 +78,7 @@ export function ShotOverlay() {
   const [image, setImage] = useState<{ dataUrl: string; width: number; height: number } | null>(
     null
   );
-  const [mode, setMode] = useState<'chat' | 'transfer'>('chat');
+  const [mode, setMode] = useState<'chat' | 'transfer' | 'color'>('chat');
   const [start, setStart] = useState<Point | null>(null);
   const [current, setCurrent] = useState<Point | null>(null);
   const [selection, setSelection] = useState<Rect | null>(null);
@@ -86,8 +86,12 @@ export function ShotOverlay() {
   const [tool, setTool] = useState<ShotTool | null>(null);
   const [shapes, setShapes] = useState<ShotShape[]>([]);
   const [drawing, setDrawing] = useState<ShotShape | null>(null);
+  const [pickerHex, setPickerHex] = useState('#000000');
+  const [pickerAt, setPickerAt] = useState<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const pickCanvasRef = useRef<HTMLCanvasElement>(null);
+  const magnifierRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -99,7 +103,9 @@ export function ShotOverlay() {
         return;
         }
         setImage(payload);
-        setMode(payload.mode === 'transfer' ? 'transfer' : 'chat');
+        setMode(
+          payload.mode === 'transfer' ? 'transfer' : payload.mode === 'color' ? 'color' : 'chat'
+        );
     });
     return () => {
       alive = false;
@@ -197,6 +203,67 @@ export function ShotOverlay() {
     });
   };
 
+  const sampleColor = (event: React.MouseEvent) => {
+    const image = imageRef.current;
+    const canvas = pickCanvasRef.current;
+    if (!image || !canvas) return;
+    const rect = image.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const ratioX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const ratioY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    const x = Math.min(canvas.width - 1, Math.round(ratioX * canvas.width));
+    const y = Math.min(canvas.height - 1, Math.round(ratioY * canvas.height));
+    const data = canvas.getContext('2d', { willReadFrequently: true })?.getImageData(x, y, 1, 1).data;
+    if (!data) return;
+    const toHex = (value: number) => value.toString(16).padStart(2, '0');
+    setPickerHex(('#' + toHex(data[0]) + toHex(data[1]) + toHex(data[2])).toUpperCase());
+    setPickerAt({ x: event.clientX, y: event.clientY });
+  };
+
+  useEffect(() => {
+    if (mode !== 'color' || !pickerAt) return;
+    const source = pickCanvasRef.current;
+    const target = magnifierRef.current;
+    const image = imageRef.current;
+    if (!source || !target || !image) return;
+    const rect = image.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const ratioX = (pickerAt.x - rect.left) / rect.width;
+    const ratioY = (pickerAt.y - rect.top) / rect.height;
+    const centerX = ratioX * source.width;
+    const centerY = ratioY * source.height;
+    const size = 15;
+    const scale = 6;
+    target.width = size * scale;
+    target.height = size * scale;
+    const ctx = target.getContext('2d');
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, target.width, target.height);
+    ctx.drawImage(
+      source,
+      centerX - size / 2,
+      centerY - size / 2,
+      size,
+      size,
+      0,
+      0,
+      target.width,
+      target.height
+    );
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(target.width / 2, 0);
+    ctx.lineTo(target.width / 2, target.height);
+    ctx.moveTo(0, target.height / 2);
+    ctx.lineTo(target.width, target.height / 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }, [mode, pickerAt, pickerHex]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !selection) return;
@@ -218,23 +285,33 @@ export function ShotOverlay() {
 
   return (
     <div
-      className={`shot-root${dragging ? ' is-dragging' : ''}${selection ? ' is-chosen' : ''}`}
+        className={`shot-root${dragging ? ' is-dragging' : ''}${selection ? ' is-chosen' : ''}${mode === 'color' ? ' is-color-picking' : ''}`}
       style={{
         ['--shot-width' as string]: `${bounds.width}px`,
         ['--shot-height' as string]: `${bounds.height}px`
       }}
-      onMouseDown={(event) => {
-        if (event.button !== 0 || selection) return;
+        onMouseDown={(event) => {
+          if (mode === 'color') {
+            event.preventDefault();
+            if (/^#[0-9A-F]{6}$/.test(pickerHex)) void window.bsub.shotColor(pickerHex);
+            return;
+          }
+          if (event.button !== 0 || selection) return;
         event.preventDefault();
         setStart({ x: event.clientX, y: event.clientY });
         setCurrent({ x: event.clientX, y: event.clientY });
       }}
-      onMouseMove={(event) => {
-        if (!start) return;
+        onMouseMove={(event) => {
+          if (mode === 'color') {
+            sampleColor(event);
+            return;
+          }
+          if (!start) return;
         setCurrent({ x: event.clientX, y: event.clientY });
       }}
-      onMouseUp={(event) => {
-        if (!start) return;
+        onMouseUp={(event) => {
+          if (mode === 'color') return;
+          if (!start) return;
         const next = normalizeSelection(start, { x: event.clientX, y: event.clientY }, bounds);
         setStart(null);
         setCurrent(null);
@@ -246,10 +323,48 @@ export function ShotOverlay() {
       }}
     >
       {image && (
-        <img ref={imageRef} className="shot-image" src={image.dataUrl} alt="屏幕截图" draggable={false} />
+          <img
+            ref={imageRef}
+            className="shot-image"
+            src={image.dataUrl}
+            alt="屏幕截图"
+            draggable={false}
+            onLoad={(event) => {
+              const source = event.currentTarget;
+              const canvas = pickCanvasRef.current;
+              if (!canvas || !source.naturalWidth || !source.naturalHeight) return;
+              canvas.width = source.naturalWidth;
+              canvas.height = source.naturalHeight;
+              canvas
+                .getContext('2d', { willReadFrequently: true })
+                ?.drawImage(source, 0, 0, canvas.width, canvas.height);
+            }}
+          />
       )}
 
-      {!rect && <div className="shot-mask" />}
+        {mode !== 'color' && !rect && <div className="shot-mask" />}
+
+        {mode === 'color' ? (
+          <>
+            <canvas ref={pickCanvasRef} style={{ display: 'none' }} />
+            {pickerAt ? (
+              <div
+                className="shot-color-loupe"
+                style={{
+                  left: Math.min(window.innerWidth - 132, pickerAt.x + 18),
+                  top: Math.min(window.innerHeight - 150, pickerAt.y + 18)
+                }}
+                onMouseDown={(event) => event.stopPropagation()}
+              >
+                <canvas ref={magnifierRef} />
+                <div className="shot-color-meta">
+                  <span style={{ background: pickerHex }} />
+                  <strong>{pickerHex}</strong>
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : null}
 
       {rect && (
         <div
@@ -291,11 +406,13 @@ export function ShotOverlay() {
         </div>
       )}
 
-      {!selection && (
-        <div className="shot-hint">
-          {error || '拖动鼠标框选区域　·　Esc 或右键取消'}
-        </div>
-      )}
+        {mode === 'color' ? (
+          <div className="shot-hint">移动鼠标查看放大镜，单击取色 · Esc 取消</div>
+        ) : !selection ? (
+          <div className="shot-hint">
+            {error || '拖动鼠标框选区域　·　Esc 或右键取消'}
+          </div>
+        ) : null}
 
       {selection && toolbar && (
         <div

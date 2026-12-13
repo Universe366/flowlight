@@ -10351,6 +10351,48 @@ html[data-density='compact'] .chat-history-row {
   box-sizing: border-box;
 }
 
+.shot-root.is-color-picking,
+.shot-root.is-color-picking .shot-image {
+  cursor: crosshair;
+}
+
+.shot-color-loupe {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(20, 21, 26, 0.94);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.shot-color-loupe canvas {
+  display: block;
+  width: 90px;
+  height: 90px;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+
+.shot-color-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #fff;
+  font: 600 12px/1.2 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.shot-color-meta span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 5px;
+}
+
 .shot-toolbar button {
   flex: 1;
   min-height: 32px;

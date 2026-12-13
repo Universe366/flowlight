@@ -16,14 +16,15 @@ import { withPetHidden } from './petWindow';
  * 4. 主进程按 HiDPI 比例裁剪位图，把 data URL 和动作一起回给桌宠。
  */
 
-export type ShotAction = 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
-export type ShotMode = 'chat' | 'transfer';
+export type ShotAction = 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'color';
+export type ShotMode = 'chat' | 'transfer' | 'color';
 
 export interface ShotResult {
   action: ShotAction;
   dataUrl: string;
   width: number;
   height: number;
+  color?: string;
 }
 
 export interface ShotSelection {
@@ -117,6 +118,17 @@ export function completeRegionCapture(input: ShotSelection | null): void {
     width: compressed.width,
     height: compressed.height
   });
+}
+
+/** 取色覆盖窗回传颜色；不裁剪图片。 */
+export function completeColorPick(rawHex: string): void {
+  if (!pending) return;
+  const hex = String(rawHex || '').trim().toUpperCase();
+  if (!/^#[0-9A-F]{6}$/.test(hex)) {
+    settle(null);
+    return;
+  }
+  settle({ action: 'color', dataUrl: '', width: 0, height: 0, color: hex });
 }
 
 /** 桌宠发起框选；用户取消返回 null。 */

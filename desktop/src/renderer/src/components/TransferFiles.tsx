@@ -195,20 +195,25 @@ export function TransferFiles({
   const reorderProps = (entry: TransferEntryView) => {
     if (!reorderable) return {};
     return {
-      onDragOver: (event: ReactDragEvent) => {
-        if (!reorderKey) return;
-        event.preventDefault();
-      },
-      onDrop: (event: ReactDragEvent) => {
-        if (!reorderKey || reorderKey === entry.key) return;
-        event.preventDefault();
-        event.stopPropagation();
+        onDragOver: (event: ReactDragEvent) => {
+          if (!reorderKey && !Array.from(event.dataTransfer.types).includes('application/x-shizi-transfer-reorder')) {
+            return;
+          }
+          event.preventDefault();
+        },
+        onDrop: (event: ReactDragEvent) => {
+          const droppedKey =
+            reorderKey ||
+            event.dataTransfer.getData('application/x-shizi-transfer-reorder');
+          if (!droppedKey || droppedKey === entry.key) return;
+          event.preventDefault();
+          event.stopPropagation();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         const after =
           layout === 'grid'
             ? event.clientX > rect.left + rect.width / 2
             : event.clientY > rect.top + rect.height / 2;
-        onReorder?.(reorderKey, entry.key, after);
+          onReorder?.(droppedKey, entry.key, after);
       }
     };
   };
@@ -250,7 +255,15 @@ export function TransferFiles({
             className={'transfer-file-card' + (selectedKeys.includes(entry.key) ? ' is-selected' : '')}
             title={entry.name}
               draggable
-              onDragStart={(event) => onDragStart(entry, event)}
+              onDragStart={(event) => {
+                if (reorderable && !event.altKey) {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('application/x-shizi-transfer-reorder', entry.key);
+                  onReorderStart?.(entry);
+                  return;
+                }
+                onDragStart(entry, event);
+              }}
               {...reorderProps(entry)}
             onClick={(event) => onSelect(entry, event)}
             onDoubleClick={() => onOpen(entry)}
@@ -340,7 +353,15 @@ export function TransferFiles({
               (entry.kind === 'folder' ? ' is-folder' : '')}
             title={entry.path || entry.name}
               draggable
-              onDragStart={(event) => onDragStart(entry, event)}
+              onDragStart={(event) => {
+                if (reorderable && !event.altKey) {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData('application/x-shizi-transfer-reorder', entry.key);
+                  onReorderStart?.(entry);
+                  return;
+                }
+                onDragStart(entry, event);
+              }}
               {...reorderProps(entry)}
             onClick={(event) => onSelect(entry, event)}
             onDoubleClick={() => onOpen(entry)}

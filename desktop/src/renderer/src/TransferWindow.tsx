@@ -1083,6 +1083,9 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
   }, []);
 
   const onDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
+    if (Array.from(event.dataTransfer.types).includes('application/x-shizi-transfer-reorder')) {
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
     setDragging(true);
@@ -1095,8 +1098,11 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
   }, []);
 
   const onDrop = useCallback(
-    (event: DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
+      (event: DragEvent<HTMLDivElement>) => {
+        if (Array.from(event.dataTransfer.types).includes('application/x-shizi-transfer-reorder')) {
+          return;
+        }
+        event.preventDefault();
       setDragging(false);
       const api = bridge();
       const paths: string[] = [];
@@ -1981,7 +1987,7 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 {items.length ? (
                   <div className="transfer-drop-hint">
                     <Upload size={12} />
-                    把文件或文件夹拖进窗口、或直接粘贴，会复制一份到中转站，原文件不受影响
+                      拖动站内条目可排序；按住 Alt 拖动可拖出到资源管理器。拖入文件会复制一份，原文件不受影响
                   </div>
                 ) : null}
                 {sharePanel}
