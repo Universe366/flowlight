@@ -26,7 +26,6 @@ import {
   RotateCw,
   Search,
   Send,
-  Settings2,
   Square,
   StickyNote,
   Volume2,
@@ -136,7 +135,6 @@ export function CompanionWindow() {
   );
   const [shortcuts, setShortcuts] = useState<StartShortcut[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [webSettingsOpen, setWebSettingsOpen] = useState(false);
   const [fontScale, setFontScale] = useState(1);
   const [viewOrder, setViewOrder] = useState<CompanionViewId[]>(DEFAULT_VIEW_ORDER);
   const [hiddenViews, setHiddenViews] = useState<CompanionViewId[]>([]);
@@ -296,28 +294,8 @@ export function CompanionWindow() {
   }, []);
 
   useEffect(() => {
-    window.bsub.companionTabVisible?.(tab === 'web' && !webSettingsOpen);
-  }, [tab, webSettingsOpen]);
-
-  useEffect(() => {
-    if (!webSettingsOpen) return;
-    const close = (event: PointerEvent) => {
-      const target = event.target as Element | null;
-      if (target?.closest('.companion-web-settings') || target?.closest('.companion-engine-btn')) {
-        return;
-      }
-      setWebSettingsOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setWebSettingsOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [webSettingsOpen]);
+    window.bsub.companionTabVisible?.(tab === 'web');
+  }, [tab]);
 
   const activeTab = tabs.find((item) => item.id === activeTabId) || null;
   const zoom = activeTab?.zoom ?? 1;
@@ -344,7 +322,7 @@ export function CompanionWindow() {
       observer.disconnect();
       window.removeEventListener('resize', send);
     };
-  }, [tab, findOpen, webSettingsOpen, activeTab?.error, activeTab?.loading]);
+  }, [tab, findOpen, activeTab?.error, activeTab?.loading]);
 
   useEffect(() => {
     setAddressDraft(activeTab?.url || '');
@@ -1294,7 +1272,7 @@ export function CompanionWindow() {
       ) : tab === 'web' ? (
         <div className="companion-web">
           <div className="companion-web-head" ref={headRef}>
-          <div className="companion-tabbar">
+            <div className={`companion-tabbar${tabs.length > 3 ? ' is-many' : ''}`}>
             <div
               className="companion-tablist"
               onDragOver={(event) => event.preventDefault()}
@@ -1542,16 +1520,23 @@ export function CompanionWindow() {
             >
               <House size={14} />
             </button>
-            <button
-              type="button"
-              className="companion-engine-btn"
-              title="搜索引擎与搜索设置"
-              aria-expanded={webSettingsOpen}
-              onClick={() => setWebSettingsOpen((value) => !value)}
-            >
-              <span>{SEARCH_ENGINES.find((item) => item.id === engine)?.label || '必应'}</span>
-              <Settings2 size={11} />
-            </button>
+              <select
+                className="companion-engine"
+                value={engine}
+                title="搜索引擎（自定义模板在主窗口设置）"
+                aria-label="搜索引擎"
+                onChange={(event) => {
+                  const next = event.target.value as SearchEngineId;
+                  setEngine(next);
+                  localStorage.setItem('companion-engine', next);
+                }}
+              >
+                {SEARCH_ENGINES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
             <button
               type="button"
               className={bookmarked ? 'is-active' : ''}
@@ -1572,52 +1557,6 @@ export function CompanionWindow() {
             </button>
           </form>
           )}
-            {webSettingsOpen && (
-              <div
-                className="companion-web-settings"
-                onPointerDown={(event) => event.stopPropagation()}
-              >
-                <div className="companion-web-settings-head">
-                  <strong>搜索引擎</strong>
-                  <button type="button" onClick={() => setWebSettingsOpen(false)}>
-                    关闭
-                  </button>
-                </div>
-                <div className="companion-engine-list" role="listbox" aria-label="搜索引擎">
-                  {SEARCH_ENGINES.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="option"
-                      aria-selected={engine === item.id}
-                      className={engine === item.id ? 'is-active' : ''}
-                      onClick={() => {
-                        setEngine(item.id);
-                        localStorage.setItem('companion-engine', item.id);
-                        setWebSettingsOpen(false);
-                      }}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-                {engine === 'custom' ? (
-                  <label className="companion-engine-custom">
-                    <span>自定义搜索模板（必须包含 {'{q}'}）</span>
-                    <input
-                      value={customEngine}
-                      placeholder="https://example.com/search?q={q}"
-                      spellCheck={false}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        setCustomEngine(next);
-                        localStorage.setItem('companion-custom-engine', next);
-                      }}
-                    />
-                  </label>
-                ) : null}
-              </div>
-            )}
           {activeTab?.error && (
             <div className="companion-error-strip">
               <span>{activeTab.error}</span>

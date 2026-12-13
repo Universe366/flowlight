@@ -11,6 +11,7 @@ import {
   Hash,
   KeyRound,
   Palette,
+  Pencil,
   Plus,
   RotateCw,
   Shuffle,
@@ -1415,15 +1416,41 @@ function defaultDraft(): CustomDraft {
   };
 }
 
+function draftOfTool(tool: CustomTool): CustomDraft {
+  const draft = defaultDraft();
+  draft.name = tool.name;
+  draft.kind = tool.kind;
+  if (tool.kind === "wheel") draft.wheelOptions = (tool.options || []).join("\n");
+  if (tool.kind === "random") {
+    draft.randomMin = String(tool.min ?? 1);
+    draft.randomMax = String(tool.max ?? 100);
+    draft.randomCount = String(tool.count ?? 5);
+    draft.randomUnique = tool.unique !== false;
+  }
+  if (tool.kind === "dice") draft.diceCount = String(tool.count ?? 2);
+  if (tool.kind === "coin") draft.coinCount = String(tool.count ?? 1);
+  if (tool.kind === "password") {
+    draft.passwordLength = String(tool.length ?? 16);
+    draft.passwordLower = tool.lower !== false;
+    draft.passwordUpper = tool.upper !== false;
+    draft.passwordDigits = tool.digits !== false;
+    draft.passwordSymbols = tool.symbols === true;
+    draft.passwordExclude = tool.excludeAmbiguous !== false;
+  }
+  return draft;
+}
+
 function CustomToolDialog({
   draft,
   error,
+  editing,
   onPatch,
   onClose,
   onSave
 }: {
   draft: CustomDraft;
   error: string;
+  editing: boolean;
   onPatch: (patch: Partial<CustomDraft>) => void;
   onClose: () => void;
   onSave: () => void;
@@ -1455,7 +1482,7 @@ function CustomToolDialog({
       >
         <div className="toolbox-modal-head">
           <h2 id="toolbox-custom-title">
-            <Sparkles size={17} /> 新建工具预设
+            <Sparkles size={17} /> {editing ? "编辑工具预设" : "新建工具预设"}
           </h2>
           <button
             type="button"
@@ -1649,7 +1676,7 @@ function CustomToolDialog({
             取消
           </button>
           <button type="submit" className="toolbox-btn primary">
-            <Plus size={15} /> 保存预设
+              <Plus size={15} /> {editing ? "保存修改" : "保存预设"}
           </button>
         </div>
       </form>
@@ -1663,6 +1690,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   const [customTools, setCustomTools] = useState<CustomTool[]>(loadCustomTools);
   const [activeId, setActiveId] = useState<string>("calculator");
   const [customOpen, setCustomOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CustomDraft>(defaultDraft);
   const [formError, setFormError] = useState("");
   const [order, setOrder] = useState<string[]>(() => loadStringList(ORDER_KEY));
@@ -1720,8 +1748,9 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       : "calculator";
   const meta = TOOL_META[activeKind];
 
-  const openCustomForm = () => {
-    setDraft(defaultDraft());
+  const openCustomForm = (tool?: CustomTool) => {
+    setEditingId(tool ? tool.id : null);
+    setDraft(tool ? draftOfTool(tool) : defaultDraft());
     setFormError("");
     setCustomOpen(true);
   };
@@ -1762,15 +1791,16 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       setFormError("请填写预设名称");
       return;
     }
-    if (customTools.length >= 50) {
+    if (!editingId && customTools.length >= 50) {
       setFormError("自定义工具最多保存 50 个");
       return;
     }
+    const previous = editingId ? customTools.find((item) => item.id === editingId) : null;
     const tool: CustomTool = {
-      id: createId(),
+      id: previous?.id ?? createId(),
       name: name.slice(0, 24),
       kind: draft.kind,
-      createdAt: Date.now()
+      createdAt: previous?.createdAt ?? Date.now()
     };
 
     if (draft.kind === "wheel") {
@@ -1857,9 +1887,14 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       tool.excludeAmbiguous = draft.passwordExclude;
     }
 
-    setCustomTools((previous) => [tool, ...previous]);
+    setCustomTools((current) =>
+      editingId
+        ? current.map((item) => (item.id === editingId ? tool : item))
+        : [tool, ...current]
+    );
     setActiveId("custom:" + tool.id);
     setCustomOpen(false);
+    setEditingId(null);
   };
 
   const renderTool = () => {
@@ -2018,15 +2053,26 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
                       tool.name,
                       tool.name + " · " + CUSTOM_KIND_META[tool.kind].label,
                       tool.kind,
-                      <button
-                        type="button"
-                        className="toolbox-nav-delete"
-                        title={"删除「" + tool.name + "」"}
-                        aria-label={"删除" + tool.name}
-                        onClick={() => deleteCustom(tool)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="toolbox-nav-edit"
+                          title={"编辑「" + tool.name + "」"}
+                          aria-label={"编辑" + tool.name}
+                          onClick={() => openCustomForm(tool)}
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="toolbox-nav-delete"
+                          title={"删除「" + tool.name + "」"}
+                          aria-label={"删除" + tool.name}
+                          onClick={() => deleteCustom(tool)}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </>
                     );
                   })
               )}
@@ -2046,7 +2092,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
                 显示全部
               </button>
             ) : null}
-            <button type="button" className="toolbox-new-btn" onClick={openCustomForm}>
+              <button type="button" className="toolbox-new-btn" onClick={() => openCustomForm()}>
               <Plus size={14} /> 新建工具预设
             </button>
           </div>
@@ -2076,8 +2122,12 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
         <CustomToolDialog
           draft={draft}
           error={formError}
+          editing={Boolean(editingId)}
           onPatch={patchDraft}
-          onClose={() => setCustomOpen(false)}
+          onClose={() => {
+            setCustomOpen(false);
+            setEditingId(null);
+          }}
           onSave={saveCustom}
         />
       ) : null}

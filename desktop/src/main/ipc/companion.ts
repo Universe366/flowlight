@@ -40,8 +40,7 @@ import {
   openCompanionWindow,
   restoreFromCompanion,
   setCompanionClosedHandler,
-  showCompanionAgenda,
-  showCompanionView
+  showCompanionAgenda
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
@@ -167,17 +166,10 @@ export function registerCompanionIpc(): void {
   ipcMain.handle('companion:menu', () => {
     const win = getCompanionWindow();
     const menu = Menu.buildFromTemplate([
-    { label: '对话', click: () => showCompanionView('chat') },
-    { label: '网页', click: () => showCompanionView('web') },
-    { label: '任务与倒计时', click: () => showCompanionView('tasks') },
-    { label: '便签', click: () => showCompanionView('memo') },
-    { label: '文件中转站', click: () => showCompanionView('transfer') },
-    { label: '小工具', click: () => showCompanionView('toolbox') },
-      { type: 'separator' },
-      {
-        label: '打开主窗口（资料库 / 设置）',
-        click: () => showMainWindow()
-      },
+        {
+          label: '打开主窗口（资料库 / 设置）',
+          click: () => showMainWindow()
+        },
       { type: 'separator' },
       {
         label: '快捷键说明',
