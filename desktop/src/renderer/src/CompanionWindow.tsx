@@ -49,6 +49,7 @@ import { CompanionMemos } from './components/CompanionMemos';
 import { TransferWindow } from './TransferWindow';
 import { ToolboxWindow } from './ToolboxWindow';
 import { applyAppearance } from './lib/appearance';
+import { playReminderChime } from './lib/reminderSound';
 
 const PORTABLE_KEY = '__pet__';
 const DEFAULT_VIEW_ORDER: CompanionViewId[] = ['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'];
@@ -522,6 +523,13 @@ export function CompanionWindow() {
   useEffect(() => window.bsub.onCompanionShowWeb?.(() => setTab('web')), []);
 
   useEffect(
+    () => window.bsub.onCompanionFontScale?.((value) => setFontScale(value)),
+    []
+  );
+
+  useEffect(() => window.bsub.onAgendaReminderSound?.(() => playReminderChime()), []);
+
+  useEffect(
     () =>
       window.bsub.onCompanionShowView?.((view) => {
         setTab(view);
@@ -741,17 +749,6 @@ export function CompanionWindow() {
     }
   };
 
-  const changeFontScale = (next: number) => {
-    const value = Math.min(1.3, Math.max(0.85, Math.round(next * 100) / 100));
-    setFontScale(value);
-    void window.bsub.getSettings().then((response) => {
-      if (!response.ok) return;
-      const settings = response.data.settings;
-      settings.general.sidebarFontScale = value;
-      void window.bsub.saveSettings(settings);
-    });
-  };
-
   const flash = (text: string) => {
     setNotice(text);
     window.setTimeout(() => setNotice(''), 2200);
@@ -908,28 +905,15 @@ export function CompanionWindow() {
             );
           })}
         </div>
-        <div className="companion-font-controls">
           <button
             type="button"
             className="companion-font-btn"
-            title={`缩小随身窗口字体（当前 ${Math.round(fontScale * 100)}%）`}
-            aria-label="缩小随身窗口字体"
-            disabled={fontScale <= 0.85}
-            onClick={() => changeFontScale(fontScale - 0.05)}
+            title={`字体大小（当前 ${Math.round(fontScale * 100)}%）`}
+            aria-label="字体大小"
+            onClick={() => void window.bsub.companionFontMenu?.()}
           >
-            A−
+            A
           </button>
-          <button
-            type="button"
-            className="companion-font-btn"
-            title={`放大随身窗口字体（当前 ${Math.round(fontScale * 100)}%）`}
-            aria-label="放大随身窗口字体"
-            disabled={fontScale >= 1.3}
-            onClick={() => changeFontScale(fontScale + 0.05)}
-          >
-            A+
-          </button>
-        </div>
         <button
           className={`companion-action${pinned ? ' is-active' : ''}`}
           title={pinned ? '取消置顶' : '窗口置顶'}

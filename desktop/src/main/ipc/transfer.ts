@@ -25,7 +25,8 @@ import {
   duplicateTransferItem,
   getTransferConfig,
   listTransferItems,
-  listTransferTrash,
+    listTransferTrash,
+    moveTransferPath,
   openTransferItem,
   openTransferRoot,
   openTransferWindow,
@@ -219,6 +220,17 @@ export function registerTransferIpc(): void {
     async (_event, ids: unknown): Promise<Result<boolean>> => {
       try {
         return ok(await reorderTransferItems(Array.isArray(ids) ? ids.map(String) : []));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:move-path',
+    async (_event, sourcePath: unknown, targetDir: unknown): Promise<Result<string>> => {
+      try {
+        return ok(await moveTransferPath(String(sourcePath || ''), String(targetDir || '')));
       } catch (error) {
         return failure(error);
       }

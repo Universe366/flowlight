@@ -26,8 +26,9 @@ const HIDE_DELAY_MS = 550;
 /** 窗口有焦点时收得更慢，并等键盘/点击停下来，避免打字打到一半被收走。 */
 const HIDE_DELAY_FOCUSED_MS = 1600;
 const ACTIVITY_GRACE_MS = 1200;
-const MOVE_DOCK_DELAY_MS = 220;
-const NEAR_EDGE_PX = 8;
+const MOVE_DOCK_DELAY_MS = 320;
+/** 只有窗口边缘真正贴到工作区边缘（0–2px）才自动贴边；停在附近不会触发。 */
+const NEAR_EDGE_PX = 2;
 /** 拖离当前停靠边超过这个距离就取消贴边，保留拖到的位置。 */
 const UNDOCK_DISTANCE_PX = 28;
 const ANIM_STEPS = 9;

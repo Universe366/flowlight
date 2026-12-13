@@ -150,6 +150,7 @@ export function TransferFiles({
     onReorderStart,
     onReorderEnd,
     onReorder,
+    onMoveInto,
     reorderable = false,
     reorderKey = null,
     empty
@@ -172,6 +173,7 @@ export function TransferFiles({
     onReorderStart?: (entry: TransferEntryView) => void;
     onReorderEnd?: () => void;
     onReorder?: (draggedKey: string, targetKey: string, after: boolean) => void;
+    onMoveInto?: (draggedKey: string, targetKey: string) => void;
     reorderable?: boolean;
     reorderKey?: string | null;
     empty: ReactNode;
@@ -206,6 +208,12 @@ export function TransferFiles({
             reorderKey ||
             event.dataTransfer.getData('application/x-shizi-transfer-reorder');
           if (!droppedKey || droppedKey === entry.key) return;
+          if (entry.kind === 'folder' && onMoveInto) {
+            event.preventDefault();
+            event.stopPropagation();
+            onMoveInto(droppedKey, entry.key);
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();

@@ -809,6 +809,8 @@ export interface BsubApi extends TransferApi {
   onCompanionShowView(
     cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void
   ): () => void;
+  /** 任务/倒计时/专注到点的声音提示。 */
+  onAgendaReminderSound(cb: () => void): () => void;
   companionTabsState(): Promise<import('./types').Result<import('./types').CompanionTabsState>>;
   onCompanionTabs(cb: (state: import('./types').CompanionTabsState) => void): () => void;
   companionTabNew(url?: string): Promise<import('./types').Result<boolean>>;
@@ -816,6 +818,9 @@ export interface BsubApi extends TransferApi {
   companionTabMenu(id: string): Promise<import('./types').Result<boolean>>;
   /** 标签太多时用原生菜单列出全部标签（不会被网页视图遮挡）。 */
   companionTabListMenu(): Promise<import('./types').Result<boolean>>;
+  /** 打开字体大小菜单。 */
+  companionFontMenu(): Promise<import('./types').Result<boolean>>;
+  onCompanionFontScale(cb: (value: number) => void): () => void;
   companionTabMute(id?: string): Promise<import('./types').Result<boolean>>;
   companionTabMove(id: string, beforeId: string | null): Promise<import('./types').Result<boolean>>;
   companionTabReopen(): Promise<import('./types').Result<boolean>>;

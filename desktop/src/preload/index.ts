@@ -995,6 +995,10 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:tab-menu', id) as Promise<Result<boolean>>,
   companionTabListMenu: () =>
     ipcRenderer.invoke('companion:tab-list-menu') as Promise<Result<boolean>>,
+  companionFontMenu: () =>
+    ipcRenderer.invoke('companion:font-menu') as Promise<Result<boolean>>,
+  onCompanionFontScale: (cb: (value: number) => void) =>
+    on<number>('companion:font-scale', (value) => cb(value)),
   companionFind: (text: string, forward?: boolean) =>
     ipcRenderer.invoke('companion:find', text, forward) as Promise<Result<boolean>>,
   companionFindStop: () =>
@@ -1079,6 +1083,8 @@ const api: BsubApi = {
       'companion:show-view',
       (view) => cb(view)
     ),
+  onAgendaReminderSound: (cb: () => void) =>
+    on<null>('agenda:reminder-sound', () => cb()),
   companionDockState: () =>
     ipcRenderer.invoke('companion:dock-state') as Promise<
       Result<{ docked: boolean; hidden: boolean; edge: 'left' | 'right' | 'top' | 'bottom' }>
@@ -1584,6 +1590,8 @@ const api: BsubApi = {
       ipcRenderer.invoke('transfer:set-storage-dir', dir) as Promise<Result<TransferConfig>>,
     transferReorder: (ids: string[]) =>
       ipcRenderer.invoke('transfer:reorder', ids) as Promise<Result<boolean>>,
+    transferMovePath: (sourcePath: string, targetDir: string) =>
+      ipcRenderer.invoke('transfer:move-path', sourcePath, targetDir) as Promise<Result<string>>,
   transferToggleFavorite: (id: string) =>
     ipcRenderer.invoke('transfer:favorite', id) as Promise<Result<boolean>>,
   transferSetTags: (id: string, tags: string[]) =>

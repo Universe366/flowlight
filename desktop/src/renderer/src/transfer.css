@@ -1763,6 +1763,8 @@ html.is-transfer-window * {
 }
 
 .transfer-settings {
+  position: relative;
+  z-index: 81;
   display: flex;
   width: min(420px, 100%);
   flex-direction: column;
@@ -1891,6 +1893,8 @@ html.is-transfer-window * {
 }
 
 .transfer-dialog {
+  position: relative;
+  z-index: 81;
   display: flex;
   width: min(380px, 100%);
   flex-direction: column;

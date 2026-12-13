@@ -127,6 +127,8 @@ export interface TransferBrowseEntry {
   modifiedAt: number;
   ext: string;
   isImage: boolean;
+  /** 图片缩略图（data URL；文件夹里也能直接预览） */
+  thumb?: string;
 }
 
 export interface TransferBrowseResult {
@@ -165,6 +167,8 @@ export interface TransferApi {
     transferPickStorageDir: () => Promise<Result<{ canceled: boolean; dir?: string }>>;
     /** 按界面顺序重排（ids 从新到旧/从上到下）。 */
     transferReorder: (ids: string[]) => Promise<Result<boolean>>;
+    /** 把文件/文件夹移动到另一个中转站文件夹。 */
+    transferMovePath: (sourcePath: string, targetDir: string) => Promise<Result<string>>;
   transferToggleFavorite: (id: string) => Promise<Result<boolean>>;
   transferSetTags: (id: string, tags: string[]) => Promise<Result<string[]>>;
   transferDuplicate: (id: string) => Promise<Result<TransferItem>>;

@@ -1,7 +1,7 @@
 import { app, dialog, ipcMain, Menu } from 'electron';
 import { formatMediaRate, MEDIA_RATE_PRESETS } from '../../shared/media';
 import type { Result } from '../../shared/types';
-import { loadSettings } from '../settings';
+import { loadSettings, saveSettings } from '../settings';
 import {
   companionDockSnapshot,
   companionDockTo,
@@ -205,6 +205,34 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:tab-list-menu', () => {
     companionTabListMenu();
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:font-menu', () => {
+    const win = getCompanionWindow();
+    const current = loadSettings().general.sidebarFontScale || 1;
+    const presets: Array<{ value: number; label: string }> = [
+      { value: 0.85, label: '85%' },
+      { value: 0.9, label: '90%' },
+      { value: 1, label: '100%（默认）' },
+      { value: 1.1, label: '110%' },
+      { value: 1.2, label: '120%' },
+      { value: 1.3, label: '130%' }
+    ];
+    const menu = Menu.buildFromTemplate(
+      presets.map((item) => ({
+        label: item.label,
+        type: 'radio' as const,
+        checked: Math.abs(current - item.value) < 0.001,
+        click: () => {
+          const settings = loadSettings();
+          settings.general.sidebarFontScale = item.value;
+          saveSettings(settings);
+          win?.webContents.send('companion:font-scale', item.value);
+        }
+      }))
+    );
+    menu.popup({ window: win || undefined });
     return ok(true);
   });
 

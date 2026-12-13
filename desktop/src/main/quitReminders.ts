@@ -154,7 +154,16 @@ function show(reminder: QuitReminder): void {
   if (!Notification.isSupported()) return;
   try {
     new Notification({ title: reminder.title, body: reminder.body }).show();
-    shell.beep();
+    [0, 450, 900].forEach((delay) => {
+      const timer = setTimeout(() => {
+        try {
+          shell.beep();
+        } catch {
+          // 忽略：系统不支持提示音
+        }
+      }, delay);
+      timer.unref?.();
+    });
   } catch (error) {
     console.warn('[quit-reminder] 通知失败:', (error as Error).message);
   }
@@ -199,7 +208,8 @@ export async function runReminderHelper(file: string): Promise<void> {
     app.quit();
     return;
   }
-  const check = () => {
+    let quitting = false;
+    const check = () => {
     const now = Date.now();
     for (const reminder of [...pending]) {
       if (reminder.at > now) continue;
@@ -207,10 +217,15 @@ export async function runReminderHelper(file: string): Promise<void> {
       const index = pending.indexOf(reminder);
       if (index >= 0) pending.splice(index, 1);
     }
-    if (!pending.length) {
-      cleanup();
-      app.quit();
-    }
+      if (!pending.length) {
+        if (!quitting) {
+          quitting = true;
+          setTimeout(() => {
+            cleanup();
+            app.quit();
+          }, 1200);
+        }
+      }
   };
   check();
   if (pending.length) setInterval(check, 10_000);

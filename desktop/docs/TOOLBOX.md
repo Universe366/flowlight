@@ -1,6 +1,6 @@
 # 小工具（Toolbox）
 
-> 适用版本：桌面 0.228.3+。独立窗口，入口：托盘「小工具」、
+> 适用版本：桌面 0.228.4+。独立窗口，入口：托盘「小工具」、
 > 随身窗口「更多」、设置「文件中转站与小工具」。
 
 ## 1. 角色
@@ -41,10 +41,10 @@
   - 色板迁移：ASE（Adobe）、GPL（GIMP/Inkscape）、CSS 变量、Tailwind config、JSON、纯 HEX 的导入导出；
     支持拖放文件和「粘贴色值」（HEX 列表 / Coolors 链接 / CSS / JSON）；
   - 明度色阶 50–900、8 组场景色板 + Tailwind 常用色快速取色。
-- **工具预设**：选内置类型 + 名称 + 参数，保存为 `localStorage['toolbox-custom-tools']`（最多 50 个），可删除。
-  它保存的是内置工具的预设参数，不是可执行代码；需要写界面/逻辑请用「插件」，预设弹窗里有入口。
-- **显示与排序**：侧栏「工具 → 管理」可隐藏任意内置工具/预设、拖拽调整顺序，顺序与隐藏状态存 `toolbox-order` / `toolbox-hidden`；窄窗口改为多行换行，不再出现横向滚动条。
-- **编辑预设**：鼠标悬停预设可编辑名称/参数或删除，不必删掉重建。
+- **代码工具**：自己写 HTML / CSS / JavaScript，保存为 `localStorage['toolbox-code-tools']`（最多 20 个，单个 200KB），在 `sandbox="allow-scripts allow-forms allow-modals"` 的 iframe 里运行，不接触 Node 或应用数据；支持编辑、删除、刷新。
+- **快捷工具**：选内置类型 + 名称 + 参数，保存为 `localStorage['toolbox-custom-tools']`（最多 50 个），适合固定选项的转盘、固定范围的随机数；它不是可执行代码。
+- **显示与排序**：侧栏「工具 → 管理」可隐藏任意内置工具/代码工具/快捷工具、拖拽调整顺序，顺序与隐藏状态存 `toolbox-order` / `toolbox-hidden`；窄窗口改为多行换行，不再出现横向滚动条。
+- **编辑**：鼠标悬停代码工具或快捷工具可编辑、删除，不必删掉重建。
 
 ## 4. 验证
 
@@ -60,6 +60,6 @@ npm run smoke
 
 ## 5. 已知限制
 
-- 工具预设只支持新建/删除，不支持编辑；
-- 工具预设存 localStorage，不进 `library.db` 备份；
+- 代码工具与快捷工具存 localStorage，不进 `library.db` 备份；
+- 代码工具运行在 iframe，不能用 Node、不能访问父页面；需要系统能力请写插件；
 - 无最小化按钮（IPC 已备好，需要时可补）。

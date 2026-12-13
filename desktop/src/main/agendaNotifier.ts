@@ -2,26 +2,32 @@
 import { Notification, shell } from 'electron';
 import { agendaNotifications, formatClock } from '../shared/agenda';
 import type { AgendaItem } from '../shared/types';
-import { showCompanionAgenda, showCompanionFocus } from './companion';
+import { getCompanionWindow, showCompanionAgenda, showCompanionFocus } from './companion';
 import { advanceScheduledAgenda, listAgendaItems, markAgendaNotified } from './library/agenda';
 import { checkFocus, type FocusFinish } from './library/focus';
 import { loadSettings } from './settings';
 
 let timer: NodeJS.Timeout | null = null;
 
-/** 系统提示音：Windows 通知在“请勿打扰”或通知设置关闭时可能静音，这里额外补一声。 */
+/** 提醒音：优先让随身窗口播放三音提示；窗口不可用时退回系统蜂鸣三连。 */
 function playReminderSound(): void {
   try {
     if (loadSettings().general.reminderSound === false) return;
-    shell.beep();
-    const second = setTimeout(() => {
-      try {
-        shell.beep();
-      } catch {
-        // 忽略：系统不支持提示音
-      }
-    }, 180);
-    second.unref?.();
+    const win = getCompanionWindow();
+    if (win && !win.isDestroyed() && !win.webContents.isDestroyed() && !win.webContents.isLoading()) {
+      win.webContents.send('agenda:reminder-sound');
+      return;
+    }
+    [0, 450, 900].forEach((delay) => {
+      const timer = setTimeout(() => {
+        try {
+          shell.beep();
+        } catch {
+          // 忽略：系统不支持提示音
+        }
+      }, delay);
+      timer.unref?.();
+    });
   } catch {
     // 忽略：读设置或播放失败不影响提醒本身
   }

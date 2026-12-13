@@ -3,6 +3,7 @@ import {
   Calculator,
   Check,
   Coins,
+  Code2,
   Copy,
   Dices,
   Eye,
@@ -23,6 +24,13 @@ import {
 import "./toolbox.css";
 import { ColorCardTool } from "./components/tools/ColorCardTool";
 import { moveToolInOrder, normalizeToolOrder } from "./lib/toolboxLayout";
+import {
+  CODE_TOOL_STARTER,
+  loadCodeTools,
+  saveCodeTools,
+  validateCodeTool,
+  type CodeTool
+} from "./lib/toolboxCode";
 
 const CUSTOM_KEY = "toolbox-custom-tools";
 const ORDER_KEY = "toolbox-order";
@@ -1416,6 +1424,111 @@ function defaultDraft(): CustomDraft {
   };
 }
 
+interface CodeDraft {
+  name: string;
+  description: string;
+  html: string;
+}
+
+function defaultCodeDraft(): CodeDraft {
+  return { name: "", description: "", html: CODE_TOOL_STARTER };
+}
+
+function CodeToolDialog({
+  draft,
+  error,
+  editing,
+  onPatch,
+  onClose,
+  onSave
+}: {
+  draft: CodeDraft;
+  error: string;
+  editing: boolean;
+  onPatch: (patch: Partial<CodeDraft>) => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="toolbox-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <form
+        className="toolbox-modal toolbox-code-modal"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave();
+        }}
+      >
+        <div className="toolbox-modal-head">
+          <h2>
+            <Code2 size={17} /> {editing ? "编辑代码工具" : "新建代码工具"}
+          </h2>
+          <button type="button" className="toolbox-win-btn" title="关闭" onClick={onClose}>
+            <X size={15} />
+          </button>
+        </div>
+        <p className="toolbox-custom-hint">
+          自己写 HTML / CSS / JavaScript，保存后在本机沙箱 iframe 里运行，不接触 Node 或应用数据。
+        </p>
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-code-name">工具名称</label>
+          <input
+            id="toolbox-code-name"
+            className="toolbox-input"
+            value={draft.name}
+            maxLength={40}
+            autoFocus
+            placeholder="例如：番茄钟 / 单位换算"
+            onChange={(event) => onPatch({ name: event.target.value })}
+          />
+        </div>
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-code-desc">说明（可选）</label>
+          <input
+            id="toolbox-code-desc"
+            className="toolbox-input"
+            value={draft.description}
+            maxLength={120}
+            placeholder="这个工具做什么"
+            onChange={(event) => onPatch({ description: event.target.value })}
+          />
+        </div>
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-code-html">HTML（可包含内联 CSS / JS）</label>
+          <textarea
+            id="toolbox-code-html"
+            className="toolbox-textarea toolbox-code-editor"
+            value={draft.html}
+            spellCheck={false}
+            onChange={(event) => onPatch({ html: event.target.value })}
+          />
+        </div>
+        {error ? <p className="toolbox-error">{error}</p> : null}
+        <div className="toolbox-modal-foot">
+          <button type="button" className="toolbox-btn" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="toolbox-btn primary">
+            <Plus size={15} /> {editing ? "保存修改" : "保存并运行"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function draftOfTool(tool: CustomTool): CustomDraft {
   const draft = defaultDraft();
   draft.name = tool.name;
@@ -1482,13 +1595,13 @@ function CustomToolDialog({
       >
         <div className="toolbox-modal-head">
           <h2 id="toolbox-custom-title">
-            <Sparkles size={17} /> {editing ? "编辑工具预设" : "新建工具预设"}
+            <Sparkles size={17} /> {editing ? "编辑快捷工具" : "新建快捷工具"}
           </h2>
           <button
             type="button"
             className="toolbox-win-btn"
             title="关闭"
-            aria-label="关闭工具预设表单"
+            aria-label="关闭快捷工具表单"
             onClick={onClose}
           >
             <X size={15} />
@@ -1496,7 +1609,7 @@ function CustomToolDialog({
           </div>
 
           <p className="toolbox-custom-hint">
-            这里保存的是内置工具的预设参数（例如固定选项的转盘、固定范围的随机数），不是可执行代码。
+            这里保存的是内置工具的快捷参数（例如固定选项的转盘、固定范围的随机数），不是可执行代码。
             需要自己写界面或逻辑，请使用「插件」。
             <button type="button" className="toolbox-link" onClick={() => void window.bsub.openSettings?.()}>
               打开插件设置
@@ -1504,7 +1617,7 @@ function CustomToolDialog({
           </p>
 
           <div className="toolbox-field">
-          <label htmlFor="toolbox-custom-name">预设名称</label>
+          <label htmlFor="toolbox-custom-name">快捷名称</label>
           <input
             id="toolbox-custom-name"
             className="toolbox-input"
@@ -1676,7 +1789,7 @@ function CustomToolDialog({
             取消
           </button>
           <button type="submit" className="toolbox-btn primary">
-              <Plus size={15} /> {editing ? "保存修改" : "保存预设"}
+              <Plus size={15} /> {editing ? "保存修改" : "保存快捷工具"}
           </button>
         </div>
       </form>
@@ -1688,8 +1801,13 @@ function CustomToolDialog({
 
 export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   const [customTools, setCustomTools] = useState<CustomTool[]>(loadCustomTools);
+  const [codeTools, setCodeTools] = useState<CodeTool[]>(loadCodeTools);
   const [activeId, setActiveId] = useState<string>("calculator");
   const [customOpen, setCustomOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeEditingId, setCodeEditingId] = useState<string | null>(null);
+  const [codeDraft, setCodeDraft] = useState<CodeDraft>(defaultCodeDraft);
+  const [codeReload, setCodeReload] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<CustomDraft>(defaultDraft);
   const [formError, setFormError] = useState("");
@@ -1705,6 +1823,10 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       console.warn("[toolbox] 保存自定义工具失败:", error);
     }
   }, [customTools]);
+
+  useEffect(() => {
+    saveCodeTools(codeTools);
+  }, [codeTools]);
 
   useEffect(() => {
     try {
@@ -1723,8 +1845,12 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   }, [hidden]);
 
   const allToolIds = useMemo(
-    () => [...BUILTIN_KINDS, ...customTools.map((tool) => "custom:" + tool.id)],
-    [customTools]
+    () => [
+      ...BUILTIN_KINDS,
+      ...customTools.map((tool) => "custom:" + tool.id),
+      ...codeTools.map((tool) => "code:" + tool.id)
+    ],
+    [codeTools, customTools]
   );
   const orderedToolIds = useMemo(
     () => normalizeToolOrder(order, allToolIds),
@@ -1740,13 +1866,20 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
 
   const activeCustom = activeId.startsWith("custom:")
     ? customTools.find((tool) => "custom:" + tool.id === activeId) ?? null
+      : null;
+  const activeCode = activeId.startsWith("code:")
+    ? codeTools.find((tool) => "code:" + tool.id === activeId) ?? null
     : null;
-  const activeKind: ToolKind = activeCustom
+  const activeKind: ToolKind | "code" = activeCode
+    ? "code"
+    : activeCustom
     ? activeCustom.kind
     : isToolKind(activeId)
       ? activeId
       : "calculator";
-  const meta = TOOL_META[activeKind];
+  const meta = activeCode
+    ? { name: activeCode.name, hint: activeCode.description || "自己编写的工具" }
+    : TOOL_META[activeKind as ToolKind];
 
   const openCustomForm = (tool?: CustomTool) => {
     setEditingId(tool ? tool.id : null);
@@ -1759,6 +1892,54 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
     if (!window.confirm("确定删除「" + tool.name + "」吗？")) return;
     setCustomTools((previous) => previous.filter((item) => item.id !== tool.id));
     if (activeId === "custom:" + tool.id) setActiveId(tool.kind);
+  };
+
+  const openCodeForm = (tool?: CodeTool) => {
+    setCodeEditingId(tool ? tool.id : null);
+    setCodeDraft(
+      tool
+        ? { name: tool.name, description: tool.description, html: tool.html }
+        : defaultCodeDraft()
+    );
+    setFormError("");
+    setCodeOpen(true);
+  };
+
+  const saveCode = () => {
+    const problem = validateCodeTool(codeDraft.name, codeDraft.html);
+    if (problem) {
+      setFormError(problem);
+      return;
+    }
+    if (!codeEditingId && codeTools.length >= 20) {
+      setFormError("代码工具最多保存 20 个");
+      return;
+    }
+    const previous = codeEditingId
+      ? codeTools.find((tool) => tool.id === codeEditingId)
+      : null;
+    const tool: CodeTool = {
+      id: previous?.id ?? createId(),
+      name: codeDraft.name.trim().slice(0, 40),
+      description: codeDraft.description.trim().slice(0, 120),
+      html: codeDraft.html,
+      createdAt: previous?.createdAt ?? Date.now()
+    };
+    setCodeTools((current) =>
+      codeEditingId
+        ? current.map((item) => (item.id === codeEditingId ? tool : item))
+        : [tool, ...current]
+    );
+    setActiveId("code:" + tool.id);
+    setCodeReload((value) => value + 1);
+    setCodeOpen(false);
+    setCodeEditingId(null);
+  };
+
+  const deleteCode = (tool: CodeTool) => {
+    if (!window.confirm("确定删除「" + tool.name + "」吗？")) return;
+    setCodeTools((current) => current.filter((item) => item.id !== tool.id));
+    if (activeId === "code:" + tool.id) setActiveId("calculator");
   };
 
   const toggleToolHidden = (id: string) => {
@@ -1788,7 +1969,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   const saveCustom = () => {
     const name = draft.name.trim();
     if (!name) {
-      setFormError("请填写预设名称");
+      setFormError("请填写快捷名称");
       return;
     }
     if (!editingId && customTools.length >= 50) {
@@ -1898,6 +2079,29 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   };
 
   const renderTool = () => {
+    if (activeKind === "code" && activeCode) {
+      return (
+        <div className="toolbox-code-run">
+          <div className="toolbox-code-bar">
+            <span>沙箱运行 · 不支持 Node / 应用数据</span>
+            <span className="toolbox-bar-spacer" />
+            <button type="button" className="toolbox-btn" onClick={() => setCodeReload((value) => value + 1)}>
+              <RotateCw size={13} /> 刷新
+            </button>
+            <button type="button" className="toolbox-btn" onClick={() => openCodeForm(activeCode)}>
+              <Pencil size={13} /> 编辑
+            </button>
+          </div>
+          <iframe
+            key={activeCode.id + ":" + codeReload}
+            className="toolbox-code-frame"
+            title={activeCode.name}
+            sandbox="allow-scripts allow-forms allow-modals"
+            srcDoc={activeCode.html}
+          />
+        </div>
+      );
+    }
     switch (activeKind) {
       case "calculator":
         return <CalculatorTool key={activeId} keyboardEnabled={!customOpen} />;
@@ -1922,7 +2126,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
     id: string,
     label: string,
     hint: string,
-    kind: ToolKind,
+    icon: ReactNode,
     extra?: ReactNode
   ) => {
     const isHidden = hiddenSet.has(id);
@@ -1967,7 +2171,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
           title={hint}
           onClick={() => setActiveId(id)}
         >
-          <ToolIcon kind={kind} size={14} />
+          {icon}
           <span className="toolbox-nav-label">{label}</span>
         </button>
         {manageTools ? (
@@ -2031,7 +2235,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
                     kind,
                     TOOL_META[kind].name,
                     manageTools ? TOOL_META[kind].hint + "（可拖动排序）" : TOOL_META[kind].hint,
-                    kind
+                    <ToolIcon kind={kind} size={14} />
                   );
                 })}
             </div>
@@ -2040,19 +2244,49 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
           <div className="toolbox-side-group">
             <span className="toolbox-side-label">我的工具</span>
             <div className="toolbox-side-list">
-              {customTools.length === 0 ? (
-                <span className="toolbox-side-empty">还没有工具预设</span>
-              ) : (
-                orderedToolIds
-                  .filter((id) => id.startsWith("custom:"))
-                  .map((id) => {
-                    const tool = customTools.find((item) => "custom:" + item.id === id);
-                    if (!tool) return null;
+                {customTools.length === 0 && codeTools.length === 0 ? (
+                  <span className="toolbox-side-empty">还没有自定义工具</span>
+                ) : (
+                  orderedToolIds
+                    .filter((id) => id.startsWith("custom:") || id.startsWith("code:"))
+                    .map((id) => {
+                      if (id.startsWith("code:")) {
+                        const tool = codeTools.find((item) => "code:" + item.id === id);
+                        if (!tool) return null;
+                        return renderToolRow(
+                          id,
+                          tool.name,
+                          tool.description || "自己编写的 HTML 工具",
+                          <Code2 size={14} />,
+                          <>
+                            <button
+                              type="button"
+                              className="toolbox-nav-edit"
+                              title={"编辑「" + tool.name + "」"}
+                              aria-label={"编辑" + tool.name}
+                              onClick={() => openCodeForm(tool)}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="toolbox-nav-delete"
+                              title={"删除「" + tool.name + "」"}
+                              aria-label={"删除" + tool.name}
+                              onClick={() => deleteCode(tool)}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </>
+                        );
+                      }
+                      const tool = customTools.find((item) => "custom:" + item.id === id);
+                      if (!tool) return null;
                     return renderToolRow(
                       id,
                       tool.name,
                       tool.name + " · " + CUSTOM_KIND_META[tool.kind].label,
-                      tool.kind,
+                        <ToolIcon kind={tool.kind} size={14} />,
                       <>
                         <button
                           type="button"
@@ -2076,12 +2310,12 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
                     );
                   })
               )}
-              {customTools.length > 0 &&
-              !manageTools &&
-              orderedToolIds
-                .filter((id) => id.startsWith("custom:"))
-                .every((id) => hiddenSet.has(id)) ? (
-                <span className="toolbox-side-empty">工具预设已全部隐藏</span>
+              {(customTools.length > 0 || codeTools.length > 0) &&
+                !manageTools &&
+                orderedToolIds
+                  .filter((id) => id.startsWith("custom:") || id.startsWith("code:"))
+                  .every((id) => hiddenSet.has(id)) ? (
+                <span className="toolbox-side-empty">自定义工具已全部隐藏</span>
               ) : null}
             </div>
           </div>
@@ -2092,23 +2326,26 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
                 显示全部
               </button>
             ) : null}
+              <button type="button" className="toolbox-new-btn primary" onClick={() => openCodeForm()}>
+                <Code2 size={14} /> 新建代码工具
+              </button>
               <button type="button" className="toolbox-new-btn" onClick={() => openCustomForm()}>
-              <Plus size={14} /> 新建工具预设
-            </button>
+                <Plus size={14} /> 新建快捷工具
+              </button>
           </div>
         </aside>
 
         <main className="toolbox-main">
           <div className="toolbox-main-inner">
             <header className="toolbox-head">
-              <span className="toolbox-head-icon">
-                <ToolIcon kind={activeKind} size={20} />
+                <span className="toolbox-head-icon">
+                  {activeCode ? <Code2 size={20} /> : <ToolIcon kind={activeKind as ToolKind} size={20} />}
               </span>
               <div className="toolbox-head-text">
                 <h1>{activeCustom ? activeCustom.name : meta.name}</h1>
                 <p>
                   {activeCustom
-                    ? "自定义预设 · 基于「" + meta.name + "」，选择后以保存的参数作为初始值。"
+                      ? "快捷工具 · 基于「" + meta.name + "」，选择后以保存的参数作为初始值。"
                     : meta.hint}
                 </p>
               </div>
@@ -2129,6 +2366,22 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
             setEditingId(null);
           }}
           onSave={saveCustom}
+        />
+      ) : null}
+      {codeOpen ? (
+        <CodeToolDialog
+          draft={codeDraft}
+          error={formError}
+          editing={Boolean(codeEditingId)}
+          onPatch={(patch) => {
+            setCodeDraft((current) => ({ ...current, ...patch }));
+            setFormError("");
+          }}
+          onClose={() => {
+            setCodeOpen(false);
+            setCodeEditingId(null);
+          }}
+          onSave={saveCode}
         />
       ) : null}
     </div>

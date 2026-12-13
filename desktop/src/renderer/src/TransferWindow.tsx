@@ -1268,6 +1268,7 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
         size: entry.size,
         modifiedAt: entry.modifiedAt,
         isImage: entry.isImage,
+        thumb: entry.thumb,
         path: entry.path
       }));
   }, [browse?.entries, browseQuery, filter]);
@@ -1383,6 +1384,31 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
       showToast('ok', '顺序已保存');
     },
     [reload, showToast, sortedEntries]
+  );
+
+  const moveEntryInto = useCallback(
+    async (draggedKey: string, targetKey: string) => {
+      setReorderKey(null);
+      const dragged = sortedEntries.find((entry) => entry.key === draggedKey);
+      const target = sortedEntries.find((entry) => entry.key === targetKey);
+      if (!dragged || !target || target.kind !== 'folder' || target.key === draggedKey) return;
+      const sourcePath = dragged.item?.storedPath || dragged.path || '';
+      const targetPath = target.item?.storedPath || target.path || '';
+      if (!sourcePath || !targetPath) return;
+      const api = bridge();
+      const res = await invoke(
+        api.transferMovePath ? () => api.transferMovePath!(sourcePath, targetPath) : undefined,
+        '缺少 transferMovePath'
+      );
+      if (!res.ok) {
+        showToast('error', res.error);
+        return;
+      }
+      await reload(true);
+      if (mode === 'browse' && browse?.path) await loadBrowse(browse.path);
+      showToast('ok', '已移动到「' + target.name + '」');
+    },
+    [browse?.path, loadBrowse, mode, reload, showToast, sortedEntries]
   );
 
   const copyPathOfEntry = useCallback(
@@ -1987,7 +2013,7 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 {items.length ? (
                   <div className="transfer-drop-hint">
                     <Upload size={12} />
-                      拖动站内条目可排序；按住 Alt 拖动可拖出到资源管理器。拖入文件会复制一份，原文件不受影响
+                      拖动条目可排序；拖到文件夹上可移入；按住 Alt 拖动可拖出。拖入外部文件会复制一份，原文件不受影响
                   </div>
                 ) : null}
                 {sharePanel}
@@ -2063,6 +2089,9 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                     onReorder={(draggedKey, targetKey, after) =>
                       void reorderStation(draggedKey, targetKey, after)
                     }
+                    onMoveInto={(draggedKey, targetKey) =>
+                      void moveEntryInto(draggedKey, targetKey)
+                    }
                     empty={null}
                 />
               ) : null}
@@ -2104,6 +2133,14 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                   onOpen={openEntry}
                   onMenu={openMenu}
                   onDragStart={(entry, event) => void startDrag(entry, event)}
+                  reorderable
+                  reorderKey={reorderKey}
+                  onReorderStart={(entry) => setReorderKey(entry.key)}
+                  onReorderEnd={() => setReorderKey(null)}
+                  onReorder={() => undefined}
+                  onMoveInto={(draggedKey, targetKey) =>
+                    void moveEntryInto(draggedKey, targetKey)
+                  }
                   empty={null}
                 />
               ) : null}

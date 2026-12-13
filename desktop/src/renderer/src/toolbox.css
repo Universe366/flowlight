@@ -347,6 +347,9 @@ body,
 .toolbox-side-foot {
   margin-top: auto;
   padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .toolbox-new-btn {
@@ -371,6 +374,48 @@ body,
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+.toolbox-new-btn.primary {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.toolbox-code-modal {
+  width: min(760px, 94vw);
+}
+
+.toolbox-code-editor {
+  min-height: 300px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.toolbox-code-run {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolbox-code-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.toolbox-code-frame {
+  width: 100%;
+  min-height: 440px;
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: #fff;
 }
 
 /* ---------------- 工作区 ---------------- */

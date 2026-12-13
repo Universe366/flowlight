@@ -115,6 +115,8 @@ interface StoredItem {
   lastOpenedAt?: number;
   deletedAt?: number;
   order?: number;
+  /** 相对 filesRoot 的路径；根条目为空，移入文件夹后才有值。 */
+  relativePath?: string;
 }
 
 let items: StoredItem[] | null = null;
@@ -165,6 +167,12 @@ function indexPath(): string {
 
 function storedPathOf(record: StoredItem): string {
   // index.json 可能被手工改过：id / name 一律按文件名处理，避免路径穿越。
+  if (record.relativePath) {
+    const relative = path.normalize(record.relativePath);
+    if (!path.isAbsolute(relative) && !relative.startsWith('..')) {
+      return path.join(filesRoot(), relative);
+    }
+  }
   return path.join(filesRoot(), path.basename(record.id), path.basename(record.name));
 }
 
@@ -213,6 +221,9 @@ async function loadIndexFile(): Promise<StoredItem[]> {
           : {}),
         ...(typeof item.order === 'number' && Number.isFinite(item.order)
           ? { order: item.order }
+          : {}),
+        ...(typeof item.relativePath === 'string' && item.relativePath
+          ? { relativePath: item.relativePath }
           : {})
     }));
   } catch (error) {
@@ -358,8 +369,14 @@ async function imageMedia(record: StoredItem): Promise<{ thumb?: string; preview
       // 太大的图解码会明显卡主进程，列表里只留图标。
       return media;
     }
-    const image = nativeImage.createFromPath(file);
-    if (!image.isEmpty()) {
+      const image = nativeImage.createFromPath(file);
+      if (image.isEmpty()) {
+        const direct = await directImageDataUrl(file, ext, 12 * 1024 * 1024);
+        if (direct) {
+          thumbCache.set(record.id, { thumb: direct, preview: direct });
+          return { thumb: direct, preview: direct };
+        }
+      } else {
       const size = image.getSize();
       const thumb = image.resize({ width: THUMB_SIDE, quality: 'good' });
       const longSide = Math.max(size.width, size.height);
@@ -438,7 +455,7 @@ export async function listTransferItems(): Promise<TransferItem[]> {
   await maybeAutoCleanTrash();
   const list = await ensureItems();
     const sorted = list
-      .filter((item) => !item.deletedAt)
+      .filter((item) => !item.deletedAt && !item.relativePath)
       .sort((a, b) => (b.order ?? b.createdAt) - (a.order ?? a.createdAt));
   return buildTransferItems(sorted);
 }
@@ -611,10 +628,22 @@ export async function reorderTransferItems(ids: string[]): Promise<boolean> {
 
 async function purgeRecords(records: StoredItem[]): Promise<void> {
   const list = await ensureItems();
-  const victims = new Set(records.map((record) => record.id));
-  for (const record of records) {
+  const folderPaths = records
+    .filter((record) => record.kind === 'folder')
+    .map((record) => storedPathOf(record) + path.sep);
+  const expanded = list.filter(
+    (item) =>
+      records.some((record) => record.id === item.id) ||
+      folderPaths.some((folder) => storedPathOf(item).startsWith(folder))
+  );
+  const victims = new Set(expanded.map((record) => record.id));
+  for (const record of expanded) {
     try {
-      await fs.rm(path.join(filesRoot(), record.id), { recursive: true, force: true });
+      const stored = storedPathOf(record);
+      await fs.rm(stored, { recursive: true, force: true });
+      if (!record.relativePath) {
+        await fs.rm(path.join(filesRoot(), record.id), { recursive: true, force: true });
+      }
     } catch (error) {
       console.warn('[transfer] 彻底删除失败:', messageOf(error));
     }
@@ -1315,20 +1344,29 @@ export async function browseTransferPath(
   const limit = Math.min(2000, Math.max(1, Math.round(Number(rawLimit) || BROWSE_PAGE_SIZE)));
   const page = dirents.slice(offset, offset + limit);
   const entries: TransferBrowseEntry[] = [];
+  let thumbBudget = 40;
   for (const dirent of page) {
     const full = path.join(target, dirent.name);
     try {
       const info = await fs.stat(full);
       const kind: TransferKind = info.isDirectory() ? 'folder' : 'file';
-      entries.push({
+        const isImage = kind === 'file' && isImageName(dirent.name, kind);
+        const ext = extOf(dirent.name, kind);
+        let thumb: string | undefined;
+        if (isImage && thumbBudget > 0) {
+          thumbBudget -= 1;
+          thumb = await browseThumb(full, ext);
+        }
+        entries.push({
         name: dirent.name,
         path: full,
         kind,
         size: kind === 'file' ? info.size : 0,
         modifiedAt: info.mtimeMs,
-        ext: extOf(dirent.name, kind),
-        isImage: kind === 'file' && isImageName(dirent.name, kind)
-      });
+          ext,
+          isImage,
+          ...(thumb ? { thumb } : {})
+        });
     } catch {
       // 单个文件无权限不影响整个目录
     }
@@ -1356,7 +1394,10 @@ export async function previewTransferPath(raw: string): Promise<{ dataUrl: strin
     return direct ? { dataUrl: direct } : null;
   }
   const image = nativeImage.createFromPath(target);
-  if (image.isEmpty()) return null;
+  if (image.isEmpty()) {
+    const direct = await directImageDataUrl(target, ext, 24 * 1024 * 1024);
+    return direct ? { dataUrl: direct } : null;
+  }
   const size = image.getSize();
   const longSide = Math.max(size.width, size.height);
   const resized =
@@ -1366,6 +1407,22 @@ export async function previewTransferPath(raw: string): Promise<{ dataUrl: strin
         : image.resize({ height: PREVIEW_MAX_SIDE, quality: 'good' })
       : image;
   return { dataUrl: dataUrlOf(resized.toJPEG(84)) };
+}
+
+/** 文件夹浏览里的图片缩略图；PNG/JPEG 走 nativeImage，其他交给 Chromium。 */
+async function browseThumb(file: string, ext: string): Promise<string | undefined> {
+  if (DIRECT_IMAGE_EXTS.has(ext)) {
+    return (await directImageDataUrl(file, ext, 8 * 1024 * 1024)) || undefined;
+  }
+  try {
+    const image = nativeImage.createFromPath(file);
+    if (image.isEmpty()) {
+      return (await directImageDataUrl(file, ext, 8 * 1024 * 1024)) || undefined;
+    }
+    return dataUrlOf(image.resize({ width: THUMB_SIDE, quality: 'good' }).toJPEG(72));
+  } catch {
+    return undefined;
+  }
 }
 
 export async function openAnyPath(raw: string): Promise<boolean> {
@@ -1426,31 +1483,117 @@ export async function renameAnyPath(raw: string, rawName: string): Promise<strin
     }
   }
   await fs.rename(from, to);
+  const list = await ensureItems();
+  const record = findRecordByStoredPath(list, from);
+  if (record) {
+    const oldStored = storedPathOf(record);
+    const newStored = path.join(path.dirname(oldStored), name);
+    for (const item of list) {
+      const stored = storedPathOf(item);
+      if (stored !== oldStored && !stored.startsWith(oldStored + path.sep)) continue;
+      const next = newStored + stored.slice(oldStored.length);
+      const relative = path.relative(filesRoot(), next);
+      if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) delete item.relativePath;
+      else item.relativePath = relative;
+      if (item.id === record.id) item.name = name;
+    }
+    await scheduleIndexWrite();
+    emitTransferChanged();
+  }
   return to;
 }
 
 /** 删除中转站副本里的一个子项（只允许 transfer 目录内）；同时刷新所属条目的大小。 */
 export async function removeAnyPath(raw: string): Promise<boolean> {
   const target = path.resolve(String(raw || '').trim());
-  const root = path.resolve(transferRoot()) + path.sep;
-  if (!target.startsWith(root) || target === path.resolve(transferRoot())) {
+  const root = path.resolve(filesRoot()) + path.sep;
+  if (!target.startsWith(root) || target === path.resolve(filesRoot())) {
     throw new Error('只能删除中转站里的副本');
   }
   const list = await ensureItems();
-  const record = list.find((item) => {
+  const record = findRecordByStoredPath(list, target) || list.find((item) => {
     const stored = storedPathOf(item);
-    return target === stored || target.startsWith(stored + path.sep);
+    return target.startsWith(stored + path.sep);
   });
   if (!record) throw new Error('这条内容已经不在中转站里了');
-  if (target === storedPathOf(record)) {
-    if (!record.deletedAt) record.deletedAt = Date.now();
-  } else {
-    await fs.rm(target, { recursive: true, force: true });
-    record.size = record.kind === 'folder' ? await folderSize(storedPathOf(record)) : record.size;
+  const exact = target === storedPathOf(record);
+  await fs.rm(target, { recursive: true, force: true });
+  if (exact) {
+    const folder = storedPathOf(record) + path.sep;
+    items = list.filter(
+      (item) => item.id !== record.id && !storedPathOf(item).startsWith(folder)
+    );
+  } else if (record.kind === 'folder') {
+    record.size = await folderSize(storedPathOf(record));
   }
   await scheduleIndexWrite();
   emitTransferChanged();
   return true;
+}
+
+function findRecordByStoredPath(list: StoredItem[], target: string): StoredItem | null {
+  const resolved = path.resolve(target);
+  const lower = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  return (
+    list.find((item) => {
+      const stored = path.resolve(storedPathOf(item));
+      return (process.platform === 'win32' ? stored.toLowerCase() : stored) === lower;
+    }) || null
+  );
+}
+
+/**
+ * 把中转站里的文件/文件夹移动到另一个中转站文件夹。
+ * 目标必须在 filesRoot 内；移动后同步 index 的相对路径，根条目会从根列表隐藏。
+ */
+export async function moveTransferPath(rawSource: string, rawTargetDir: string): Promise<string> {
+  const source = path.resolve(String(rawSource || '').trim());
+  const targetDir = path.resolve(String(rawTargetDir || '').trim());
+  const root = path.resolve(filesRoot());
+  if (!source.startsWith(root + path.sep) || !targetDir.startsWith(root)) {
+    throw new Error('只能在中转站内部移动');
+  }
+  const targetStat = await fs.stat(targetDir);
+  if (!targetStat.isDirectory()) throw new Error('目标不是文件夹');
+  const sourceStat = await fs.stat(source);
+  if (sourceStat.isDirectory() && (targetDir === source || targetDir.startsWith(source + path.sep))) {
+    throw new Error('不能把文件夹移动到它自己里面');
+  }
+  const list = await ensureItems();
+  const record = findRecordByStoredPath(list, source);
+  const name = path.basename(source);
+  const rootTarget = targetDir === root;
+  const destination = rootTarget && record
+    ? path.join(root, record.id, name)
+    : path.join(targetDir, name);
+  if (destination === source) return destination;
+  try {
+    await fs.access(destination);
+    throw new Error('目标文件夹里已经有「' + name + '」了');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  await fs.mkdir(path.dirname(destination), { recursive: true });
+  await fs.rename(source, destination);
+  if (record) {
+    const oldStored = storedPathOf(record);
+    for (const item of list) {
+      const stored = storedPathOf(item);
+      if (stored !== oldStored && !stored.startsWith(oldStored + path.sep)) continue;
+      const next = destination + stored.slice(oldStored.length);
+      const relative = path.relative(root, next);
+      if (rootTarget && item.id === record.id) delete item.relativePath;
+      else if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) delete item.relativePath;
+      else item.relativePath = relative;
+    }
+    const targetRecord = findRecordByStoredPath(list, targetDir);
+    if (targetRecord?.kind === 'folder') {
+      targetRecord.size = await folderSize(storedPathOf(targetRecord));
+    }
+    await scheduleIndexWrite();
+    emitTransferChanged();
+  }
+  return destination;
 }
 
 const DRAG_ICON = nativeImage.createFromBuffer(
