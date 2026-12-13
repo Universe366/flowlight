@@ -9,6 +9,7 @@ import {
   History,
   House,
   Image as ImageIcon,
+  ListChecks,
   MessageSquare,
   Minus,
   MoreHorizontal,
@@ -38,6 +39,7 @@ import { Markdown } from './components/Markdown';
 import { ChatHistoryPanel } from './components/ChatHistoryPanel';
 import { ChatModelPicker, type ModelRef } from './components/ChatModelPicker';
 import { ChatMessageList } from './components/ChatMessageList';
+import { CompanionAgenda } from './components/CompanionAgenda';
 import { applyAppearance } from './lib/appearance';
 
 const PORTABLE_KEY = '__pet__';
@@ -75,7 +77,11 @@ function CompanionLinkIcon({ url, label }: { url: string; label: string }) {
 }
 
 export function CompanionWindow() {
-  const [tab, setTab] = useState<'chat' | 'web'>('chat');
+  const [tab, setTab] = useState<'chat' | 'web' | 'tasks'>('chat');
+  const [agendaRequest, setAgendaRequest] = useState<{ mode: 'task' | 'focus'; at: number }>({
+    mode: 'task',
+    at: 0
+  });
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState('');
   const [stream, setStream] = useState('');
@@ -383,6 +389,24 @@ export function CompanionWindow() {
 
   useEffect(
     () =>
+      window.bsub.onCompanionShowAgenda?.(() => {
+        setTab('tasks');
+        setAgendaRequest({ mode: 'task', at: Date.now() });
+      }),
+    []
+  );
+
+  useEffect(
+    () =>
+      window.bsub.onCompanionShowFocus?.(() => {
+        setTab('tasks');
+        setAgendaRequest({ mode: 'focus', at: Date.now() });
+      }),
+    []
+  );
+
+  useEffect(
+    () =>
       window.bsub.onCompanionFocusAddress?.(() => {
         setTab('web');
         setFindOpen(false);
@@ -627,6 +651,9 @@ export function CompanionWindow() {
           </button>
           <button className={tab === 'web' ? 'is-active' : ''} onClick={() => setTab('web')}>
             <Globe2 size={13} /> 网页
+          </button>
+          <button className={tab === 'tasks' ? 'is-active' : ''} onClick={() => setTab('tasks')}>
+            <ListChecks size={13} /> 任务
           </button>
         </div>
         <div className="companion-font-controls">
@@ -930,7 +957,7 @@ export function CompanionWindow() {
             </div>
           </div>
         </div>
-      ) : (
+      ) : tab === 'web' ? (
         <div className="companion-web">
           <div className="companion-web-head" ref={headRef}>
           <div className="companion-tabbar">
@@ -1314,6 +1341,8 @@ export function CompanionWindow() {
 
           </div>}
         </div>
+      ) : (
+        <CompanionAgenda request={agendaRequest} />
       )}
       {addPageOpen && (
         <div

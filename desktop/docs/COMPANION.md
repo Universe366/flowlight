@@ -1,7 +1,8 @@
 # 随身窗口（Companion）
 
-> 适用版本：桌面 0.224.1+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
-> 改这一块之前先读本文和 [ARCHITECTURE.md](ARCHITECTURE.md) 第 13.21 / 13.22 节。
+> 适用版本：桌面 0.225.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
+> 改这一块之前先读本文和 [ARCHITECTURE.md](ARCHITECTURE.md) 第 13.21 / 13.22 节；
+> 任务 / 倒计时 / 专注的数据与提醒细节见 [AGENDA.md](AGENDA.md)。
 
 ## 1. 角色
 
@@ -18,7 +19,15 @@
 | `main/companionSession.ts` | `userData/companion-session.json`：标签 URL 与活动下标 |
 | `main/companionDock.ts` + `companionDockMath.ts` | 四边贴边、细边命中、动画、自动收起 |
 | `main/mainWindowShow.ts` | 主窗口按需加载与动作排队 |
-| `renderer/src/CompanionWindow.tsx` + `companion.css` | 标题栏、标签栏、地址栏、对话、起始页、浮层 |
+| `main/library/agenda.ts` + `main/ipc/agenda.ts` + `main/agendaNotifier.ts` | 任务 / 倒计时 / 子任务 / 统计数据、IPC 与到点通知 |
+| `main/library/focus.ts` + `main/ipc/focus.ts` | 计时器 / 番茄钟单例状态、专注记录与到点切换 |
+| `main/agendaMigration.ts` | 桌宠旧待办一次性合并进任务 |
+| `main/quitReminders.ts` | 完全退出后派生的无窗口提醒助手（按时间弹通知） |
+| `main/agendaAi.ts` + `shared/agendaAiParse.ts` | 规则解析失败时用已配置 AI 理解一句话并校验 JSON |
+| `renderer/src/CompanionWindow.tsx` + `companion.css` | 标题栏、标签栏、地址栏、对话、任务、起始页、浮层 |
+| `renderer/src/components/CompanionAgenda.tsx` | 任务 / 倒计时列表、快速添加、筛选、表单、子任务 |
+| `renderer/src/components/CompanionFocus.tsx` + `CompanionAgendaStats.tsx` | 专注视图与统计回顾 |
+| `shared/agendaParse.ts` | 自然语言快速添加解析 |
 | `main/pageTheme.ts` | 网页深浅色（与主窗口共用） |
 
 ## 3. 头部高度契约（重要）
@@ -61,7 +70,29 @@
 | `companionSiteZoom` | 站点缩放记忆 |
 | `mediaRate` / `mediaSiteRates` / `mediaRememberSite` | 倍速与站点记忆（与主窗口共用） |
 
-## 7. 验证
+## 7. 任务 / 倒计时 / 专注
+
+- 随身窗口的第三个顶层视图，不是独立 BrowserWindow；内含「任务 / 倒计时 / 专注」三个分段。标题栏「任务」、随身窗口「更多」菜单、托盘「任务与倒计时」和桌宠「任务与倒计时」都能进入。
+- 数据：`agenda_items`（migration 11–14）存任务与倒计时；`agenda_subtasks` 存可多层嵌套的勾选清单；`focus_state`（单行）存计时器/番茄钟状态与自定义时长；`focus_sessions` 存已完成的专注时段。全部随 `library.db` 备份。
+- 任务字段：`start_at` + `end_at`（可跨天）、`lead_minutes`、`repeat_kind` / `repeat_interval` / `repeat_unit` / `repeat_mode`、`group_name`、`tags`、`completed_at`。倒计时只有 `end_at`。
+- 重复：每天 / 工作日 / 每周 / 每月 / 每 N 天·周·月；`repeat_mode = complete` 完成时生成下一段，`= schedule` 到点自动生成下一段。下一段保留墙钟时间与跨天时长，并自动滚到未来；完成/取消/再完成有去重保护。每月按日历推进并夹到目标月最后一天。
+- 自然语言快速添加：`shared/agendaParse.ts` 先解析「明天 9:00-10:00 写周报」「25分钟后 泡茶」「每天 9:00 喝水」「工作日 9:00-10:00 站会」「每 2 天 9:00 浇花」，支持 `#标签`、`@分组`；规则解析失败时用程序已配置的 AI 模型，把一句话解析成 JSON 再校验（`agendaAi.ts` + `agendaAiParse.ts`）。没有配置 AI 时会提示手动新建。
+- 分组 / 标签 / 搜索：任务表单可填分组与逗号分隔标签；列表顶部按标题/标签/分组搜索，分组下拉筛选，点卡片标签可只看该标签。
+- 子任务：任务卡片可展开多层子任务，每层都能继续加子任务、勾选/删除；删除父级会级联删除；父任务完成时所有层级一并勾选。最多 8 个标签，子任务不单独提醒。
+- 提前提醒：任务作用于开始（开始前 N 分钟），倒计时作用于目标时间；选项 0 / 5 / 10 / 15 / 30 / 60 分钟。提前窗口已经过去时仍会在下一次扫描补发。
+- 专注：计时器（预设 + 自定义分钟）和番茄钟（工作/短休/长休均可自定义，默认 25/5/15，每 4 轮长休）。状态由主进程按 `started_at + remaining_ms` 计算；应用关太久时停在下一阶段。点击通知回到「专注」视图（`companion:show-focus`）。
+- 统计与回顾：`agenda:stats` 汇总最近 7 天的任务/倒计时完成数、专注秒数、未完成与累计完成；专注面板另显示今日/近 7 天专注分钟。
+- 编辑：卡片右侧铅笔可改标题、时间、提醒、重复、重复方式、分组与标签；改时间会重置提醒标记，只改标题不会。删除是行内二次确认；「清除已完成」只清当前类型。
+- 新建任务表单有「今天 / 明天 / 下周」和「30 分钟 / 1 小时 / 2 小时」快捷按钮。
+- 桌宠旧待办在启动时由 `agendaMigration.ts` 一次性导入：有截止时间的保留，无截止/已过期的归到今天 23:59，导入时抑制补发通知；导入后清空 `settings.general.petTodos`，桌宠面板改为「任务与倒计时」入口。
+- 起始页本地待办一次性导入任务，起始页待办小部件读写 agenda；起始页番茄钟小部件已移除（在起始页不方便操作），专注统一在随身窗口。
+- 完全退出：`quitReminders.ts` 在 `before-quit` 收集未来 30 天的提醒，派生一个无窗口 Electron 助手进程；助手按时间弹系统通知，最后一个提醒结束后退出。重新打开应用会先停掉旧助手，交给应用内提醒。
+- IPC：`agenda:list / create / update / remove / clear-completed / stats / subtask-add / subtask-update / subtask-remove / ai-parse`，`focus:state / start / pause / reset / skip / set-mode / set-timer / set-phases / check`。
+- `main/agendaNotifier.ts` 每 15 秒扫一次：任务开始 / 结束、倒计时到点、专注阶段结束发系统通知；提醒标记与专注状态落库，重启不重复提醒。
+- 渲染层每秒刷新剩余时间；任务按「进行中 → 未开始 → 已结束 → 已完成」排序。倒计时支持 +5 分钟、编辑、完成、删除。
+- 标记完成视为已提醒，重新打开且未到点时会恢复提醒；已完成条目不再补发通知。
+
+## 8. 验证
 
 ```bash
 cd desktop
@@ -71,9 +102,14 @@ npm run build
 ```
 
 真实探针建议：打开两个标签 → 关闭/重开应用验证会话恢复；页面内把 `playbackRate` 重置为 1 后仍应为设定值；`window.open` 应变成新标签；关闭按钮后 `docked=true / hidden=true` 且进程仍存活；改头部 CSS 后确认网页视图与地址栏不重叠。
+任务页用 CDP 验证：快速添加「明天 9:00-10:00 写周报 #工作 @项目」→ 卡片出现分组/标签；展开子任务并回车添加；搜索无结果与清空筛选；统计弹层打开；计时器启动后读数减少，运行中切番茄钟会提示先暂停；320×620 无横向溢出。
+更完整的探针：编辑表单预填 → 改标题 / 提醒 / 重复（含每 2 周）→ 完成重复任务后出现下一段 → 清除已完成只剩下一段 → 切换倒计时看到「提前 5 分钟」标签。
+退出提醒探针：创建 25 秒后的任务 → 触发关闭并选择「退出」→ 检查 `quit-reminders.json` / `.pid` 出现、主进程退出；约 35 秒后助手进程与两个文件都消失。
+起始页探针：写入旧 `start-clean-todos` 并关闭所有标签 → 起始页待办显示该条、旧 localStorage 被清空；起始页不再出现番茄钟小组件。
 
-## 8. 不要做
+## 9. 不要做
 
 - 不要为随身窗口再写第二套对话/网页逻辑（共用 `chat` 与 `WebContentsView`）。
 - 不要给 `WebContentsView` 之外的区域放需要交互的长浮层（会被原生视图盖住）。
 - 不要在头部 CSS 改动后忘了让 `companion:web-top` 重新上报。
+- 不要绕过 `agendaNotifier` 在渲染层直接发通知：窗口关掉后提醒就没了，也没法去重。

@@ -425,6 +425,129 @@ export interface CompanionTabsState {
   activeId: string | null;
 }
 
+/** 随身窗口「任务 / 倒计时」条目：任务有开始与结束时间，倒计时只有目标时间。 */
+export type AgendaKind = 'task' | 'countdown';
+
+export type AgendaRepeat = 'daily' | 'weekly' | 'weekdays' | 'monthly' | 'interval';
+export type AgendaRepeatUnit = 'day' | 'week' | 'month';
+
+/** 完成后生成下一段，还是到点自动滚到下一段。 */
+export type AgendaRepeatMode = 'complete' | 'schedule';
+
+export interface AgendaSubtask {
+  id: number;
+  taskId: number;
+  title: string;
+  done: boolean;
+  /** 父级子任务；根子任务为 null */
+  parentId: number | null;
+  /** 子任务的子任务 */
+  children: AgendaSubtask[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgendaItem {
+  id: number;
+  kind: AgendaKind;
+  title: string;
+  /** 任务开始时间；倒计时为 null */
+  startAt: number | null;
+  /** 任务结束时间 / 倒计时目标时间 */
+  endAt: number;
+  done: boolean;
+  /** 开始提醒是否已发（只对任务有意义） */
+  startNotified: boolean;
+  /** 结束 / 到点提醒是否已发 */
+  endNotified: boolean;
+  /** 提前多少分钟提醒：任务作用于开始，倒计时作用于目标时间 */
+  leadMinutes: number;
+  /** 任务重复规则；倒计时为 null */
+  repeat: AgendaRepeat | null;
+  /** interval 模式下每 N 个单位 */
+  repeatInterval: number;
+  repeatUnit: AgendaRepeatUnit;
+  /** 重复任务的推进方式 */
+  repeatMode: AgendaRepeatMode;
+  /** 分组名，空串表示未分组 */
+  group: string;
+  tags: string[];
+  /** 完成时间；未完成为 null，用于统计 */
+  completedAt: number | null;
+  subtasks: AgendaSubtask[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AgendaInput {
+  kind: AgendaKind;
+  title: string;
+  startAt?: number | null;
+  endAt: number;
+  leadMinutes?: number;
+  repeat?: AgendaRepeat | null;
+  repeatInterval?: number;
+  repeatUnit?: AgendaRepeatUnit;
+  repeatMode?: AgendaRepeatMode;
+  group?: string;
+  tags?: string[];
+  /** 创建时抑制首次提醒（桌宠导入/存任务用） */
+  silent?: boolean;
+}
+
+export interface AgendaPatch {
+  title?: string;
+  startAt?: number | null;
+  endAt?: number;
+  done?: boolean;
+  leadMinutes?: number;
+  repeat?: AgendaRepeat | null;
+  repeatInterval?: number;
+  repeatUnit?: AgendaRepeatUnit;
+  repeatMode?: AgendaRepeatMode;
+  group?: string;
+  tags?: string[];
+}
+
+export type FocusMode = 'timer' | 'pomodoro';
+export type FocusPhase = 'work' | 'short' | 'long';
+
+export interface FocusState {
+  mode: FocusMode;
+  /** 计时器设定的分钟数 */
+  timerMinutes: number;
+  /** 番茄钟自定义时长（分钟） */
+  workMinutes: number;
+  shortMinutes: number;
+  longMinutes: number;
+  running: boolean;
+  /** 番茄钟阶段；计时器固定 work */
+  phase: FocusPhase;
+  rounds: number;
+  /** 暂停时剩余毫秒；运行时由主进程按 startedAt 换算 */
+  remainingMs: number;
+  startedAt: number | null;
+  /** 今天 / 最近 7 天已完成的专注秒数 */
+  todayFocusSeconds: number;
+  weekFocusSeconds: number;
+}
+
+export interface AgendaDayStats {
+  /** YYYY-MM-DD（本地日期） */
+  date: string;
+  tasksDone: number;
+  countdownsDone: number;
+  focusSeconds: number;
+}
+
+export interface AgendaStats {
+  days: AgendaDayStats[];
+  openTasks: number;
+  totalTasksDone: number;
+  todayFocusSeconds: number;
+  weekFocusSeconds: number;
+}
+
 export interface LocalUsageStats {
   firstSeenAt: string;
   updatedAt: string;
@@ -2346,5 +2469,3 @@ export interface SummaryVersion extends SummaryVersionMeta {
   videoId: number;
   content: string;
 }
-
-

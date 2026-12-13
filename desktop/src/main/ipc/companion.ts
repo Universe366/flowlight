@@ -35,7 +35,8 @@ import {
   getCompanionWindow,
   openCompanionWindow,
   restoreFromCompanion,
-  setCompanionClosedHandler
+  setCompanionClosedHandler,
+  showCompanionAgenda
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
@@ -56,6 +57,11 @@ function normalizeUrl(raw: string): string {
 export function registerCompanionIpc(): void {
   ipcMain.handle('companion:open', () => {
     openCompanionWindow();
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:open-agenda', () => {
+    showCompanionAgenda();
     return ok(true);
   });
 
@@ -152,6 +158,17 @@ export function registerCompanionIpc(): void {
     const win = getCompanionWindow();
     const docked = companionDockSnapshot().docked;
     const menu = Menu.buildFromTemplate([
+      {
+        label: '任务与倒计时',
+        click: () => {
+          const target = getCompanionWindow();
+          if (!target || target.isDestroyed()) return;
+          target.webContents.send('companion:show-agenda');
+          target.show();
+          target.focus();
+        }
+      },
+      { type: 'separator' },
       {
         label: '打开主窗口（资料库 / 设置）',
         click: () => showMainWindow()

@@ -166,27 +166,10 @@ describe('lunarDate', () => {
 });
 import {
   forecastLabel,
-  formatPomodoro,
   inkForLuminance,
-  nextPomodoroPhase,
   wallpaperMediaFromUrl
 } from './model';
 
-describe('番茄钟阶段', () => {
-  it('每完成 4 个专注进入长休，休息后回到专注', () => {
-    expect(nextPomodoroPhase('work', 0)).toBe('short');
-    expect(nextPomodoroPhase('work', 3)).toBe('short');
-    expect(nextPomodoroPhase('work', 4)).toBe('long');
-    expect(nextPomodoroPhase('short', 4)).toBe('work');
-    expect(nextPomodoroPhase('long', 4)).toBe('work');
-  });
-
-  it('时间格式化补零', () => {
-    expect(formatPomodoro(25 * 60)).toBe('25:00');
-    expect(formatPomodoro(59)).toBe('00:59');
-    expect(formatPomodoro(0)).toBe('00:00');
-  });
-});
 
 describe('壁纸直链', () => {
   it('按扩展名推断图片 / GIF / 视频', () => {

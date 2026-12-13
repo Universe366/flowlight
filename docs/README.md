@@ -1,6 +1,6 @@
 # 文档索引
 
-> 适用版本：桌面 0.224.1 / 插件 2.20.16。先读根目录 [AGENTS.md](../AGENTS.md) 与 [HANDOFF.md](../HANDOFF.md)。
+> 适用版本：桌面 0.225.0 / 插件 2.20.16。先读根目录 [AGENTS.md](../AGENTS.md) 与 [HANDOFF.md](../HANDOFF.md)。
 
 ## 当前文档
 
@@ -11,6 +11,7 @@
 | [AI-NATIVE.md](AI-NATIVE.md) | AI 原生浏览路线图：三层 AI、浏览器差距矩阵、Phase 1–4 |
 | [BROWSER-FLOW.md](BROWSER-FLOW.md) | 浏览闭环规划与落地 |
 | [../desktop/docs/COMPANION.md](../desktop/docs/COMPANION.md) | 随身窗口当前实现、头部高度契约、快捷键与标签生命周期 |
+| [../desktop/docs/AGENDA.md](../desktop/docs/AGENDA.md) | 任务/倒计时/专注：数据模型、提醒、重复、子任务、退出助手、AI 解析 |
 | [UI-GUIDE.md](UI-GUIDE.md) | 起始页 / 对话 / 成片 / 浏览器的界面结构与改动入口（旧版起始页段落已标历史） |
 | [DATA-MODEL.md](DATA-MODEL.md) | SQLite 表、迁移、备份与恢复 |
 | [QUALITY.md](QUALITY.md) | 当前测试基线、技术债与拆分顺序 |

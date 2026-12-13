@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Markdown } from './components/Markdown';
 import { speakText, stopSpeech } from './lib/speech';
-import { parseReminder, formatReminder } from '../../shared/reminder';
 import type {
   ChatMessage,
   PageInfo,
   PetClickAction,
   PetDoubleClickAction,
   PetTheme,
-  PetTodo,
   WebReference
 } from '../../shared/types';
 
@@ -215,7 +213,6 @@ export function PetWindow() {
   const [playing, setPlaying] = useState(false);
   const [widgetOpen, setWidgetOpen] = useState(() => localStorage.getItem('pet-widget') === '1');
   const [now, setNow] = useState(() => new Date());
-  const [todos, setTodos] = useState<PetTodo[]>([]);
   const [copied, setCopied] = useState(false);
   const [shot, setShot] = useState<string | null>(null);
   const [shotBusy, setShotBusy] = useState(false);
@@ -254,13 +251,11 @@ export function PetWindow() {
   const bubbleBody = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const hintTimer = useRef<number | null>(null);
-  const todoTimer = useRef<number | null>(null);
   const lastAsk = useRef<{ text: string; selection?: string; image?: string } | null>(null);
   const ocrRef = useRef(false);
   const sentMessages = useRef<string[]>([]);
   const recallIndex = useRef(-1);
   const pressPoint = useRef<{ x: number; y: number } | null>(null);
-  const [hydrated, setHydrated] = useState(false);
   const [bubbleW, setBubbleW] = useState(440);
   const [bubbleH, setBubbleH] = useState(480);
   const [sizePanelOpen, setSizePanelOpen] = useState(false);
@@ -304,19 +299,9 @@ export function PetWindow() {
       setBubbleW(Number(general.petBubbleWidth) || 440);
       setBubbleH(Number(general.petBubbleHeight) || 480);
       if (Array.isArray(general.petButtons)) setButtons(general.petButtons.map(String));
-      if (Array.isArray(general.petTodos)) {
-        const incoming = JSON.stringify(general.petTodos);
-        setTodos((current) =>
-          JSON.stringify(current) === incoming ? current : (general.petTodos as PetTodo[])
-        );
-      }
-      setHydrated(true);
     };
     void window.bsub.getSettings().then((response) => {
-      if (!response.ok) {
-        setHydrated(true);
-        return;
-      }
+      if (!response.ok) return;
       apply(response.data.settings.general as unknown as Record<string, unknown>);
     });
     // 设置页保存后实时生效，不用重开桌宠
@@ -381,27 +366,6 @@ export function PetWindow() {
     }, 200);
     return () => window.clearTimeout(timer);
   }, [input]);
-
-  // 待办写进设置文件（清缓存/换数据目录不丢）
-  useEffect(() => {
-    if (!hydrated) return;
-    if (todoTimer.current) window.clearTimeout(todoTimer.current);
-    todoTimer.current = window.setTimeout(() => {
-      void (async () => {
-        const snapshot = await window.bsub.getSettings();
-        if (!snapshot.ok) return;
-        const next = snapshot.data.settings;
-        next.general.petTodos = todos;
-        await window.bsub.saveSettings(next);
-      })();
-    }, 400);
-    return () => {
-      if (todoTimer.current) window.clearTimeout(todoTimer.current);
-      if (tapTimer.current) window.clearTimeout(tapTimer.current);
-      if (mediaRecorder.current?.state === 'recording') mediaRecorder.current.stop();
-      mediaStream.current?.getTracks().forEach((track) => track.stop());
-    };
-  }, [todos, hydrated]);
 
   useEffect(() => {
     localStorage.setItem('pet-web', webOn ? '1' : '0');
@@ -565,7 +529,6 @@ export function PetWindow() {
     () => () => {
       if (requestRef.current) void window.bsub.cancelChat(requestRef.current);
       if (hintTimer.current) window.clearTimeout(hintTimer.current);
-      if (todoTimer.current) window.clearTimeout(todoTimer.current);
       if (tapTimer.current) window.clearTimeout(tapTimer.current);
       if (mediaRecorder.current?.state === 'recording') mediaRecorder.current.stop();
       mediaStream.current?.getTracks().forEach((track) => track.stop());
@@ -1160,11 +1123,15 @@ ${text.slice(0, 4000)}` : text.slice(0, 4000)));
       flash('还没有可保存的回答');
       return;
     }
-    setTodos((items) => [
-      ...items,
-      { id: Date.now(), text: `回答：${text.replace(/\s+/g, ' ').slice(0, 80)}`, done: false }
-    ]);
-    flash('已存为待办');
+    const end = new Date();
+    end.setHours(23, 59, 0, 0);
+    const response = await window.bsub.agendaCreate({
+      kind: 'task',
+      title: `回答：${text.replace(/\s+/g, ' ').slice(0, 80)}`,
+      endAt: Math.max(end.getTime(), Date.now() + 60_000),
+      silent: true
+    });
+    flash(response.ok ? '已存为任务' : response.error);
   };
 
   const saveAsNote = async () => {
@@ -1504,46 +1471,15 @@ ${result.data.text}`
           <div className="pet-widget-date">
             {now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'short' })}
           </div>
-          <input
-            className="pet-widget-input"
-            placeholder="加一条待办，如 20分钟后 喝水"
-            onKeyDown={(event) => {
-              // 中文输入法按 Enter 只是确认候选词，不能当成提交。
-              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-              const raw = event.currentTarget.value.trim();
-              if (!raw) return;
-              const { text, dueAt } = parseReminder(raw);
-              setTodos((items) => [...items, { id: Date.now(), text, done: false, dueAt }]);
-              event.currentTarget.value = '';
-            }}
-          />
-          <div className="pet-widget-list">
-            {todos.map((todo) => (
-              <label key={todo.id} className="pet-widget-item">
-                <input
-                  type="checkbox"
-                  checked={todo.done}
-                  onChange={() =>
-                    setTodos((items) =>
-                      items.map((item) =>
-                        item.id === todo.id ? { ...item, done: !item.done } : item
-                      )
-                    )
-                  }
-                />
-                <span className={todo.done ? 'is-done' : ''}>{todo.text}</span>
-                {todo.dueAt && <span className="pet-todo-due">{formatReminder(todo.dueAt)}</span>}
-                <button
-                  className="pet-widget-remove"
-                  title="删除这条待办"
-                  onClick={() => setTodos((items) => items.filter((item) => item.id !== todo.id))}
-                >
-                  ×
-                </button>
-              </label>
-            ))}
-            {!todos.length && <div className="pet-widget-empty">今天还没有待办</div>}
-          </div>
+          <button
+            type="button"
+            className="pet-widget-agenda"
+            title="打开随身窗口的任务与倒计时"
+            onClick={() => void window.bsub.companionOpenAgenda?.()}
+          >
+            任务与倒计时
+          </button>
+          <div className="pet-widget-empty">旧待办已合并到随身窗口</div>
         </div>
       )}
 
@@ -1940,11 +1876,11 @@ ${result.data.text}`
             {has('save') && (
               <button
                 className="mini-btn"
-                title="把回答存成一条待办"
+                title="把回答存成一条任务"
                 disabled={!answer && !history.some((item) => item.role === 'assistant')}
                 onClick={() => void saveAnswerAsTodo()}
               >
-                存待办
+                存任务
               </button>
             )}
             {has('copy') && (

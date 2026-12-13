@@ -1,0 +1,121 @@
+# 任务 / 倒计时 / 专注（Agenda）
+
+> 适用版本：桌面 0.225.0+。这是随身窗口第三个视图的维护说明；
+> 随身窗口本身见 [COMPANION.md](COMPANION.md)，UI 规范见 [../../docs/UI-SYSTEM.md](../../docs/UI-SYSTEM.md) 第 19 节。
+
+## 1. 角色
+
+随身窗口的「任务」是与「对话」「网页」同级的顶层视图，内含三个分段：
+
+- **任务**：时间段（开始 + 结束，可跨天），支持提前提醒、重复、分组、标签、子任务；
+- **倒计时**：一个目标时间点，到点提醒；
+- **专注**：计时器与番茄钟，共用一份单例状态。
+
+它不是独立 BrowserWindow。入口：携带窗口标题栏「任务」、随身窗口「更多」、托盘「任务与倒计时」、桌宠「任务与倒计时」。
+
+## 2. 数据
+
+数据库仍是 `library.db`，迁移在 `src/main/migrations.ts`：
+
+| 表 / 字段 | 说明 |
+|---|---|
+| `agenda_items` | 任务与倒计时。migration 11 建表；12 加 `lead_minutes` / `repeat_kind`；13 加 `group_name` / `tags` / `completed_at` / `repeat_mode`；14 加 `repeat_interval` / `repeat_unit` |
+| `agenda_subtasks` | 任务下的勾选清单；migration 14 加 `parent_id`，支持多层嵌套 |
+| `focus_state` | 单行（id=1）：计时器/番茄钟状态、自定义工作/短休/长休分钟数 |
+| `focus_sessions` | 已完成的专注时段，用于统计 |
+
+- `kind`：`task` / `countdown`；
+- `repeat_kind`：`daily` / `weekdays` / `weekly` / `monthly` / `interval`；
+- `repeat_interval` + `repeat_unit`（`day`/`week`/`month`）用于 `interval`；
+- `repeat_mode`：`complete`（完成时生成下一段）/ `schedule`（到点自动生成下一段）；
+- `start_notified` / `end_notified` 保证重启不重复提醒；
+- `completed_at` 供统计；自动推进的旧段不写完成时间，避免把习惯型任务算成“今天完成”。
+
+## 3. 模块
+
+| 文件 | 职责 |
+|---|---|
+| `main/library/agenda.ts` | 任务/倒计时 CRUD、子任务树、重复推进、统计 |
+| `main/library/focus.ts` | 计时器/番茄钟单例、暂停/继续、阶段切换、专注记录 |
+| `main/ipc/agenda.ts` / `main/ipc/focus.ts` | IPC 注册 |
+| `main/agendaNotifier.ts` | 每 15 秒扫描：任务提醒、倒计时、专注阶段结束；调用自动推进 |
+| `main/quitReminders.ts` | 应用完全退出后的无窗口提醒助手 |
+| `main/agendaMigration.ts` | 桌宠旧待办一次性合并 |
+| `main/agendaAi.ts` + `shared/agendaAiParse.ts` | 规则解析失败时调用已配置 AI，并校验 JSON |
+| `shared/agenda.ts` | 阶段、排序、重复推进、专注阶段常量等纯函数 |
+| `shared/agendaParse.ts` | 规则型自然语言解析 |
+| `renderer/src/components/CompanionAgenda.tsx` | 列表、快速添加、筛选、表单、子任务树 |
+| `renderer/src/components/CompanionFocus.tsx` | 计时器/番茄钟视图 |
+| `renderer/src/components/CompanionAgendaStats.tsx` | 统计与回顾弹层 |
+
+## 4. 提醒规则
+
+- 任务开始：`start_at - lead_minutes`；任务结束：`end_at`；
+- 倒计时：`end_at - lead_minutes`；
+- 提前窗口已经过去时，下一次扫描补发一次，不会被吞掉；
+- 通知标记写库，重启不重复；改时间会重置标记，只改标题不会；
+- 点击通知打开随身窗口并切到任务页 / 专注页；
+- `repeat_mode = schedule` 的任务在结束提醒之后自动生成下一段，旧段标记完成但 `completed_at` 为空。
+
+## 5. 完全退出后的提醒
+
+`before-quit` 调 `prepareQuitReminders()`：
+
+1. 收集未来 30 天未发送的任务/倒计时提醒，以及当前正在运行的专注阶段；
+2. 写 `userData/quit-reminders.json`；
+3. 派生一个隐藏的 Electron 助手（同 exe，参数 `--reminder-helper <file>`）；
+4. 助手按时间发系统通知，最后一个提醒结束后删除文件并退出；
+5. 应用下次启动先 `stopQuitReminderHelper()`，避免重复。
+
+注意：这是“界面完全退出 + 隐藏助手进程”，不是绝对零进程；只覆盖 30 天内；助手通知点击暂不打开应用；番茄钟退出后只提醒当前阶段，不会后台继续切阶段。
+
+## 6. AI 快速添加
+
+- 先走 `parseAgendaQuickAdd`（规则）；
+- 规则返回 null 才调 `parseAgendaWithAi`，用 `platformForTask('quick')`，没有 Key 会立即报错；
+- AI 输出经 `parseAgendaAiJson` 校验：标题、时间必须在未来、重复/标签/分组范围；
+- 只有用户按“添加”才发请求，不会后台跑。
+
+## 7. 桌宠 / 起始页合并
+
+- 桌宠旧 `settings.general.petTodos` 在启动时由 `agendaMigration.ts` 导入，随后清空；
+- 起始页旧 `start-clean-todos` 在 `StartPageClean` 挂载时一次性导入 agenda，并清空 localStorage；
+- 起始页待办小部件读写 agenda；
+- 起始页番茄钟小部件已移除（在起始页不方便操作），专注统一在随身窗口。
+
+## 8. 验证
+
+```bash
+cd desktop
+npm run check
+npm run build
+npm run smoke
+```
+
+真实探针建议：
+
+- 快速添加「明天 9:00-10:00 写周报 #工作 @项目」；
+- 编辑成「每 2 周」，看标签「每 2 周」；
+- 子任务三层缩进 0/12/24，删除父级级联；
+- 番茄钟自定义 1/1/1，读数变 01:00；计时器自定义 2 分钟，读数 02:00；
+- 创建 25 秒后的任务 → 退出应用 → 检查 `quit-reminders.json/.pid` 与助手自动退出；
+- 起始页写入旧 `start-clean-todos` → 显示任务、旧 key 清空、番茄钟小组件不存在；
+- 320×620 无横向溢出。
+
+## 9. 截图
+
+![任务列表](../../docs/screenshots/companion-agenda.png)
+![多层子任务](../../docs/screenshots/companion-agenda-subtasks.png)
+![每 N 周重复](../../docs/screenshots/companion-agenda-repeat.png)
+![专注视图](../../docs/screenshots/companion-focus.png)
+![统计与回顾](../../docs/screenshots/companion-agenda-stats.png)
+![窄窗口专注](../../docs/screenshots/companion-focus-narrow.png)
+
+## 10. 不要做
+
+- 不要绕过 `agendaNotifier` 在渲染层直接发提醒；
+- 不要在 `agenda_items` 上直接手改 `done` 而不维护 `completed_at` / 提醒标记；
+- 不要把子任务做成第二张表或复用 `agenda_items` 的 kind；
+- 不要改 `repeat_mode` 语义而不更新 `nextOccurrence` / 自动推进 / 测试；
+- 不要在 AI 解析里跳过 `parseAgendaAiJson` 直接写库；
+- 不要在退出助手里长期保存用户数据到 `artifacts` 或日志。

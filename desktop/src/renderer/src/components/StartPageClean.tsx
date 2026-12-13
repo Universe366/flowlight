@@ -8,7 +8,13 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react';
 
-import type { AppSettings, Bookmark, StartShortcut, TabInfo } from '../../../shared/types';
+import type {
+  AgendaItem,
+  AppSettings,
+  Bookmark,
+  StartShortcut,
+  TabInfo
+} from '../../../shared/types';
 import {
   buildSearchUrl,
   isSearchEngineId,
@@ -32,7 +38,6 @@ import { StartPageShortcutList } from './StartPageShortcutList';
 import { StartPageWidgetSettings } from './StartPageWidgetSettings';
 import {
   StartPageNotesWidget,
-  StartPagePomodoroWidget,
   StartPageTodoWidget
 } from './StartPageSmallWidgets';
 import { StartPageClock, StartPageTopbar } from './StartPageHeader';
@@ -54,7 +59,6 @@ import {
   StartPageBackupSettings,
   StartPageSearchSettings
 } from './StartPageSettingsSmall';
-import { pomodoroActions, usePomodoro } from './start/pomodoroStore';
 
 type General = AppSettings['general'];
 
@@ -85,7 +89,6 @@ const SHOW_NOTES_KEY = 'start-clean-show-notes';
 const TABS_KEY = 'start-clean-tabs';
 const BOOKMARKS_KEY = 'start-clean-bookmarks';
 const TODO_KEY = 'start-clean-todo';
-const POMODORO_KEY = 'start-clean-pomodoro-widget';
 const QUOTE_KEY = 'start-clean-quote';
 const LABELS_KEY = 'start-clean-labels';
 const ICON_SIZE_KEY = 'start-clean-icon-size';
@@ -125,6 +128,14 @@ function readTodos(): TodoItem[] {
   } catch {
     return [];
   }
+}
+
+function endOfToday(): number {
+  const date = new Date();
+  return Math.max(
+    new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 0, 0).getTime(),
+    date.getTime() + 60_000
+  );
 }
 
 function readBool(key: string, fallback: boolean): boolean {
@@ -247,7 +258,6 @@ export function StartPageClean({
   const [showTabs, setShowTabs] = useState(() => readBool(TABS_KEY, true));
   const [showBookmarks, setShowBookmarks] = useState(() => readBool(BOOKMARKS_KEY, true));
   const [showTodo, setShowTodo] = useState(() => readBool(TODO_KEY, false));
-  const [showPomodoro, setShowPomodoro] = useState(() => readBool(POMODORO_KEY, false));
   const [showQuote, setShowQuote] = useState(() => readBool(QUOTE_KEY, false));
   const [labels, setLabels] = useState(() => readBool(LABELS_KEY, true));
   const [iconSize, setIconSize] = useState<'small' | 'medium' | 'large'>(() => {
@@ -256,7 +266,7 @@ export function StartPageClean({
   });
   const [showSeconds, setShowSeconds] = useState(() => readBool(SECONDS_KEY, false));
   const [tabs, setTabs] = useState<TabInfo[]>([]);
-  const [todos, setTodos] = useState<TodoItem[]>(readTodos);
+  const [todos, setTodos] = useState<AgendaItem[]>([]);
   const [todoDraft, setTodoDraft] = useState('');
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -306,7 +316,6 @@ export function StartPageClean({
   const bookmarkInputRef = useRef<HTMLInputElement>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const wallpaperInputRef = useRef<HTMLInputElement>(null);
-  const pomodoro = usePomodoro();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -323,6 +332,45 @@ export function StartPageClean({
       setCityDraft(String(next.startCity || '上海'));
     });
   }, []);
+
+  const refreshTodos = async () => {
+    const response = await window.bsub.agendaList();
+    if (!response.ok) return;
+    setTodos(
+      response.data.filter((item) => item.kind === 'task' && !item.done).slice(0, 20)
+    );
+  };
+
+  useEffect(() => {
+    if (showTodo) void refreshTodos();
+  }, [showTodo]);
+
+  useEffect(() => {
+    if (!showTodo) return;
+    const timer = window.setInterval(() => void refreshTodos(), 30_000);
+    return () => window.clearInterval(timer);
+  }, [showTodo]);
+
+  useEffect(() => {
+    const legacy = readTodos();
+    if (!legacy.length) return;
+    localStorage.removeItem(TODOS_KEY);
+    void (async () => {
+      for (const item of legacy) {
+        const created = await window.bsub.agendaCreate({
+          kind: 'task',
+          title: item.text,
+          endAt: endOfToday(),
+          silent: true
+        });
+        if (created.ok && item.done) {
+          await window.bsub.agendaUpdate(created.data.id, { done: true });
+        }
+      }
+      await refreshTodos();
+    })();
+  }, []);
+
 
   const city = String(general?.startCity || '上海');
   const weatherOn = general?.startWeather !== false;
@@ -623,21 +671,32 @@ export function StartPageClean({
     }
   };
 
-  const writeTodos = (next: TodoItem[]) => {
-    setTodos(next);
-    try {
-      localStorage.setItem(TODOS_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
-  };
-
-  const addTodo = () => {
+  const addTodo = async () => {
     const text = todoDraft.trim();
     if (!text) return;
-    writeTodos([...todos, { id: newId(), text, done: false }]);
+    const response = await window.bsub.agendaCreate({
+      kind: 'task',
+      title: text,
+      endAt: endOfToday(),
+      silent: true
+    });
+    if (!response.ok) return;
     setTodoDraft('');
+    await refreshTodos();
   };
+
+  const toggleTodo = async (id: string) => {
+    const item = todos.find((entry) => entry.id === Number(id));
+    if (!item) return;
+    await window.bsub.agendaUpdate(item.id, { done: !item.done });
+    await refreshTodos();
+  };
+
+  const removeTodo = async (id: string) => {
+    await window.bsub.agendaRemove(Number(id));
+    await refreshTodos();
+  };
+
 
   const openShortcut = (item: StartShortcut) => {
     onNavigate(item.url);
@@ -1357,28 +1416,16 @@ export function StartPageClean({
 
           {showTodo && (
             <StartPageTodoWidget
-              todos={todos}
+              todos={todos.map((item) => ({
+                id: String(item.id),
+                text: item.title,
+                done: item.done
+              }))}
               draft={todoDraft}
               onDraft={setTodoDraft}
-              onAdd={addTodo}
-              onToggle={(id) =>
-                writeTodos(
-                  todos.map((entry) =>
-                    entry.id === id ? { ...entry, done: !entry.done } : entry
-                  )
-                )
-              }
-              onRemove={(id) => writeTodos(todos.filter((entry) => entry.id !== id))}
-            />
-          )}
-
-          {showPomodoro && (
-            <StartPagePomodoroWidget
-              phase={pomodoro.phase}
-              left={pomodoro.left}
-              running={pomodoro.running}
-              onToggle={pomodoroActions.toggle}
-              onReset={pomodoroActions.reset}
+              onAdd={() => void addTodo()}
+              onToggle={(id) => void toggleTodo(id)}
+              onRemove={(id) => void removeTodo(id)}
             />
           )}
 
@@ -1567,7 +1614,6 @@ export function StartPageClean({
                 showBookmarks={showBookmarks}
                 showNotes={showNotes}
                 showTodo={showTodo}
-                showPomodoro={showPomodoro}
                 showQuote={showQuote}
                 onWeather={(value) => void patchGeneral({ startWeather: value })}
                 onCity={setCityDraft}
@@ -1581,7 +1627,6 @@ export function StartPageClean({
                 onBookmarks={(value) => setFlag(BOOKMARKS_KEY, setShowBookmarks, value)}
                 onNotes={(value) => setFlag(SHOW_NOTES_KEY, setShowNotes, value)}
                 onTodo={(value) => setFlag(TODO_KEY, setShowTodo, value)}
-                onPomodoro={(value) => setFlag(POMODORO_KEY, setShowPomodoro, value)}
                 onQuote={(value) => setFlag(QUOTE_KEY, setShowQuote, value)}
               />
             )}

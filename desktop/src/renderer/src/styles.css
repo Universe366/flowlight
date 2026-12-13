@@ -9876,6 +9876,22 @@ html[data-density='compact'] .chat-history-row {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
+.pet-widget-agenda {
+  width: 100%;
+  height: 30px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--pet-hairline));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.pet-widget-agenda:hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+}
+
 .pet-widget-list {
   margin-top: 8px;
   max-height: 96px;
@@ -9917,6 +9933,7 @@ html[data-density='compact'] .chat-history-row {
 .pet-widget-empty {
   color: color-mix(in srgb, var(--text) 48%, transparent);
   font-size: var(--fs-xs);
+  margin-top: 6px;
 }
 
 .pet-widget-remove {

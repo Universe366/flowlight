@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
  * 现在用 `PRAGMA user_version` 记录版本，迁移只能顺序向前，每一步都必须幂等，
  * 这样「给 videos 加 kind/source」这类改动才有地方落。
  */
-export const LATEST_SCHEMA_VERSION = 10;
+export const LATEST_SCHEMA_VERSION = 14;
 
 interface Migration {
   version: number;
@@ -248,6 +248,119 @@ const MIGRATIONS: Migration[] = [
         );
         CREATE INDEX IF NOT EXISTS idx_reading_added ON reading_list(added_at DESC);
       `);
+    }
+  },
+  {
+    version: 11,
+    name: 'agenda',
+    up: (db) => {
+      // 随身窗口的任务 / 倒计时：任务用 start_at + end_at，倒计时只用 end_at。
+      // *_notified 由主进程的提醒扫描写入，重启后不会重复提醒。
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agenda_items (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          kind TEXT NOT NULL DEFAULT 'task',
+          title TEXT NOT NULL,
+          start_at INTEGER,
+          end_at INTEGER NOT NULL,
+          done INTEGER NOT NULL DEFAULT 0,
+          start_notified INTEGER NOT NULL DEFAULT 0,
+          end_notified INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agenda_end ON agenda_items(end_at);
+      `);
+    }
+  },
+  {
+    version: 12,
+    name: 'agenda-repeat-remind',
+    up: (db) => {
+      // 任务重复与提前提醒：老库补列，默认不重复、不提前。
+      const columns = db.prepare('PRAGMA table_info(agenda_items)').all() as Array<{ name: string }>;
+      if (!columns.some((column) => column.name === 'lead_minutes')) {
+        db.exec('ALTER TABLE agenda_items ADD COLUMN lead_minutes INTEGER NOT NULL DEFAULT 0');
+      }
+      if (!columns.some((column) => column.name === 'repeat_kind')) {
+        db.exec("ALTER TABLE agenda_items ADD COLUMN repeat_kind TEXT NOT NULL DEFAULT ''");
+      }
+    }
+  },
+  {
+    version: 13,
+    name: 'agenda-groups-subtasks-focus',
+    up: (db) => {
+      const columns = db.prepare('PRAGMA table_info(agenda_items)').all() as Array<{ name: string }>;
+      const add = (name: string, sql: string) => {
+        if (!columns.some((column) => column.name === name)) db.exec(sql);
+      };
+      add('group_name', "ALTER TABLE agenda_items ADD COLUMN group_name TEXT NOT NULL DEFAULT ''");
+      add('tags', "ALTER TABLE agenda_items ADD COLUMN tags TEXT NOT NULL DEFAULT ''");
+      add('completed_at', 'ALTER TABLE agenda_items ADD COLUMN completed_at INTEGER');
+      add(
+        'repeat_mode',
+        "ALTER TABLE agenda_items ADD COLUMN repeat_mode TEXT NOT NULL DEFAULT 'complete'"
+      );
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS agenda_subtasks (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          task_id INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          done INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_agenda_subtasks_task ON agenda_subtasks(task_id);
+
+        CREATE TABLE IF NOT EXISTS focus_state (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          mode TEXT NOT NULL DEFAULT 'timer',
+          timer_minutes INTEGER NOT NULL DEFAULT 25,
+          running INTEGER NOT NULL DEFAULT 0,
+          phase TEXT NOT NULL DEFAULT 'work',
+          rounds INTEGER NOT NULL DEFAULT 0,
+          remaining_ms INTEGER NOT NULL DEFAULT 1500000,
+          started_at INTEGER,
+          updated_at INTEGER NOT NULL
+        );
+        INSERT OR IGNORE INTO focus_state (id, updated_at) VALUES (1, 0);
+
+        CREATE TABLE IF NOT EXISTS focus_sessions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          mode TEXT NOT NULL,
+          phase TEXT NOT NULL,
+          started_at INTEGER NOT NULL,
+          ended_at INTEGER NOT NULL,
+          seconds INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_focus_sessions_ended ON focus_sessions(ended_at DESC);
+      `);
+    }
+  },
+  {
+    version: 14,
+    name: 'agenda-repeat-custom-focus-nested-subtasks',
+    up: (db) => {
+      const agenda = db.prepare('PRAGMA table_info(agenda_items)').all() as Array<{ name: string }>;
+      const addAgenda = (name: string, sql: string) => {
+        if (!agenda.some((column) => column.name === name)) db.exec(sql);
+      };
+      addAgenda('repeat_interval', 'ALTER TABLE agenda_items ADD COLUMN repeat_interval INTEGER NOT NULL DEFAULT 1');
+      addAgenda('repeat_unit', "ALTER TABLE agenda_items ADD COLUMN repeat_unit TEXT NOT NULL DEFAULT 'day'");
+      const subtasks = db.prepare('PRAGMA table_info(agenda_subtasks)').all() as Array<{ name: string }>;
+      if (!subtasks.some((column) => column.name === 'parent_id')) {
+        db.exec('ALTER TABLE agenda_subtasks ADD COLUMN parent_id INTEGER');
+      }
+      db.exec('CREATE INDEX IF NOT EXISTS idx_agenda_subtasks_parent ON agenda_subtasks(parent_id);');
+      const focus = db.prepare('PRAGMA table_info(focus_state)').all() as Array<{ name: string }>;
+      const addFocus = (name: string, sql: string) => {
+        if (!focus.some((column) => column.name === name)) db.exec(sql);
+      };
+      addFocus('work_minutes', 'ALTER TABLE focus_state ADD COLUMN work_minutes INTEGER NOT NULL DEFAULT 25');
+      addFocus('short_minutes', 'ALTER TABLE focus_state ADD COLUMN short_minutes INTEGER NOT NULL DEFAULT 5');
+      addFocus('long_minutes', 'ALTER TABLE focus_state ADD COLUMN long_minutes INTEGER NOT NULL DEFAULT 15');
     }
   }
 ];

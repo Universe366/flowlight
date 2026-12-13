@@ -7,6 +7,7 @@ import {
   companionToggleDock,
   getCompanionWindow,
   openCompanionWindow,
+  showCompanionAgenda,
   setCompanionPresenceHandler,
   setCompanionRestore,
   companionDockSnapshot,
@@ -55,7 +56,15 @@ import { APP_NAME } from '../shared/brand';
 import { installDownloadHook } from './downloadsHook';
 import { unregisterPetShortcuts } from './petShortcuts';
 import { setPetSuppressed } from './petWindow';
-import { startTodoReminders } from './todoReminders';
+import { startAgendaNotifier } from './agendaNotifier';
+import { migratePetTodosToAgenda } from './agendaMigration';
+import {
+  isReminderHelper,
+  prepareQuitReminders,
+  reminderHelperFile,
+  runReminderHelper,
+  stopQuitReminderHelper
+} from './quitReminders';
 import { foregroundFullscreen } from './ipc/petTools';
 import {
   buildUserAgent,
@@ -76,10 +85,11 @@ installPluginScheme();
 
 const UA = buildUserAgent(process.versions.chrome);
 const START_URL = resolveStartUrl();
+const reminderHelper = isReminderHelper();
 
 // 自定义数据目录必须早于任何 userData 读写；环境变量仅用于开发期覆盖。
 let migrationFallback: string | null = null;
-if (!process.env.BSUB_USER_DATA) {
+if (!reminderHelper && !process.env.BSUB_USER_DATA) {
   const migration = migrateLegacyUserData();
   if (migration.result.status !== 'none') {
     console.log('[data] legacy migration', migration.result.status, migration.result.target || '');
@@ -123,7 +133,7 @@ let pendingMainTasks: Array<() => void> = [];
 
 // 双开会共用 library.db 和桥端口，第二个实例启动时还会把第一个实例的
 // running 任务标成「应用退出」——必须只允许一个实例。
-const hasSingleInstanceLock = app.requestSingleInstanceLock();
+const hasSingleInstanceLock = reminderHelper || app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
@@ -238,6 +248,7 @@ function createTray(): void {
     onShow: () => showWindow(),
     onHide: () => mainWindow?.hide(),
     onCompanion: () => openCompanionWindow(),
+    onAgenda: () => showCompanionAgenda(),
     onStart: () => sendTrayAction('start'),
     onLibrary: () => sendTrayAction('library'),
     onSettings: () => sendTrayAction('settings'),
@@ -571,6 +582,13 @@ app
   .whenReady()
   .then(() => {
     if (!hasSingleInstanceLock) return;
+    if (reminderHelper) {
+      const file = reminderHelperFile();
+      if (file) void runReminderHelper(file).catch((error) => console.warn('[quit-reminder]', error));
+      else app.quit();
+      return;
+    }
+    stopQuitReminderHelper();
     installLogger();
     writeLog('startup.log', 'ready');
     migrateSettingsSecrets();
@@ -581,7 +599,6 @@ app
     restoreMcpSubscriptions(loadSettings().mcp.servers);
     applyAutoStart(loadSettings().general.autoStart === true);
     void applyProxy(loadSettings());
-    startTodoReminders();
     let externalFullscreen = false;
     let lastExternalCheck = 0;
     let checkingFullscreen = false;
@@ -625,6 +642,8 @@ app
     installDownloadHook(() => mainWindow);
     initLibrary();
     writeLog('startup.log', 'library ready');
+    migratePetTodosToAgenda();
+    startAgendaNotifier();
     // 扩展加载失败只影响它自己：这里必须吞掉异常，不能挡住窗口创建。
     void loadBrowserExtensions().catch((error: Error) => {
       console.warn('[extensions] 初始化失败', error?.message || error);
@@ -669,6 +688,7 @@ app
   });
 
 app.on('before-quit', () => {
+  if (reminderHelper) return;
   try {
     globalShortcut.unregister('Control+Alt+C');
     globalShortcut.unregister('Control+Alt+H');
@@ -691,6 +711,11 @@ app.on('before-quit', () => {
   disposeMcpSubscriptions();
   disposeDictation();
   closeChatStore();
+  try {
+    prepareQuitReminders();
+  } catch (error) {
+    writeLog('startup.log', `quit reminders failed: ${(error as Error).message}`);
+  }
   closeLibrary();
 });
 

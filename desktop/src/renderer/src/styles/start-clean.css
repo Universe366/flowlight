@@ -1251,37 +1251,6 @@
   color: var(--sc-text);
 }
 
-.sc-pomodoro-time {
-  color: var(--sc-text);
-  font-size: 34px;
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.sc-pomodoro-actions {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-}
-
-.sc-pomodoro-actions button {
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--sc-border-soft);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--sc-muted);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-
-.sc-pomodoro-actions button:first-child {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink, #fff);
-}
 
 .sc-quote p {
   margin: 0;

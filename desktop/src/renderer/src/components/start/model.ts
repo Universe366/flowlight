@@ -38,7 +38,6 @@ export function formatHourLabel(time: string): string {
 export const WIDGET_LABELS: Record<string, string> = {
   weather: '天气',
   todo: '待办',
-  pomodoro: '番茄钟',
   notes: '便签',
   hot: '热搜',
   recent: '最近入库',
@@ -49,7 +48,6 @@ export const WIDGET_LABELS: Record<string, string> = {
 export const ALL_WIDGETS = [
   'weather',
   'todo',
-  'pomodoro',
   'notes',
   'hot',
   'recent',
@@ -222,33 +220,6 @@ export function wallpaperMediaFromUrl(value: string): StartWallpaperMedia | null
   return { kind, source: 'url', url };
 }
 
-export type PomodoroPhase = 'work' | 'short' | 'long';
-
-export const POMODORO_SECONDS: Record<PomodoroPhase, number> = {
-  work: 25 * 60,
-  short: 5 * 60,
-  long: 15 * 60
-};
-
-export const POMODORO_LABELS: Record<PomodoroPhase, string> = {
-  work: '专注',
-  short: '短休',
-  long: '长休'
-};
-
-/** 每完成 4 个专注进入长休；休息结束回到专注。 */
-export function nextPomodoroPhase(
-  phase: PomodoroPhase,
-  completedRounds: number
-): PomodoroPhase {
-  if (phase !== 'work') return 'work';
-  return completedRounds > 0 && completedRounds % 4 === 0 ? 'long' : 'short';
-}
-
-export function formatPomodoro(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds));
-  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-}
 
 /** 预报日期标签：今天 / 明天 / 后天 / 周几。 */
 export function forecastLabel(date: string, now = new Date()): string {

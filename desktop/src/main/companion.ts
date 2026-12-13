@@ -48,6 +48,8 @@ let restoreMain: (() => void) | null = null;
 let presenceHandler: ((open: boolean) => void) | null = null;
 let pendingConversation: number | null = null;
 let pendingPage: string | null = null;
+let pendingAgenda = false;
+let pendingFocus = false;
 /** 渲染进程是否已加载完：首次打开时排队的事件必须等它，否则 send 会丢。 */
 let rendererReady = false;
 /** 贴边期间强制置顶（细边才不会被最大化窗口盖住），取消贴边时恢复用户选择。 */
@@ -247,6 +249,38 @@ export function openCompanionConversation(id: number): boolean {
   return true;
 }
 
+/** 从任务提醒通知回到随身窗口的「任务」页。 */
+export function showCompanionAgenda(): void {
+  pendingAgenda = true;
+  openCompanionWindow();
+  const win = getCompanionWindow();
+  if (!win) return;
+  if (win.webContents.isLoading() || !rendererReady) {
+    win.webContents.once('did-finish-load', () => deliverPending(win));
+  } else {
+    deliverPending(win);
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/** 从专注结束通知回到随身窗口的「专注」视图。 */
+export function showCompanionFocus(): void {
+  pendingFocus = true;
+  openCompanionWindow();
+  const win = getCompanionWindow();
+  if (!win) return;
+  if (win.webContents.isLoading() || !rendererReady) {
+    win.webContents.once('did-finish-load', () => deliverPending(win));
+  } else {
+    deliverPending(win);
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 function deliverPending(win: BrowserWindow): void {
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
   if (win.webContents.isLoading() || !rendererReady) return;
@@ -260,6 +294,14 @@ function deliverPending(win: BrowserWindow): void {
     pendingPage = null;
     win.webContents.send('companion:show-web');
     openCompanionTab(page);
+  }
+  if (pendingAgenda) {
+    pendingAgenda = false;
+    win.webContents.send('companion:show-agenda');
+  }
+  if (pendingFocus) {
+    pendingFocus = false;
+    win.webContents.send('companion:show-focus');
   }
 }
 

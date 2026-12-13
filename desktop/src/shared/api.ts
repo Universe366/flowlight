@@ -12,6 +12,13 @@ import type {
   BrowserExtensionsState,
   BookmarkFolder,
   ReadingItem,
+  AgendaInput,
+  AgendaItem,
+  AgendaPatch,
+  AgendaStats,
+  AgendaSubtask,
+  FocusMode,
+  FocusState,
   TabGroup,
   DiagnosticsInfo,
   CorrectionRuleGroup,
@@ -721,6 +728,7 @@ export interface BsubApi {
   openExternal(url: string): Promise<void>;
   dockWindow(): Promise<import('./types').Result<boolean>>;
   companionOpen(): Promise<import('./types').Result<boolean>>;
+  companionOpenAgenda(): Promise<import('./types').Result<boolean>>;
   companionClose(): Promise<import('./types').Result<boolean>>;
   petDockEvent(type: string, payload?: unknown): void;
   onPetDock(cb: (state: { enabled: boolean; offset: { x: number; y: number } }) => void): () => void;
@@ -746,6 +754,26 @@ export interface BsubApi {
   companionOpenConversation(id: number): Promise<import('./types').Result<boolean>>;
   onCompanionOpenConversation(cb: (id: number) => void): () => void;
   onCompanionShowWeb(cb: () => void): () => void;
+  agendaList(): Promise<import('./types').Result<AgendaItem[]>>;
+  agendaCreate(input: AgendaInput): Promise<import('./types').Result<AgendaItem>>;
+  agendaUpdate(id: number, patch: AgendaPatch): Promise<import('./types').Result<AgendaItem>>;
+  agendaRemove(id: number): Promise<import('./types').Result<boolean>>;
+  agendaClearCompleted(kind: import('./types').AgendaKind): Promise<import('./types').Result<number>>;
+  agendaStats(): Promise<import('./types').Result<AgendaStats>>;
+  agendaAiParse(text: string): Promise<import('./types').Result<AgendaInput>>;
+  agendaSubtaskAdd(taskId: number, title: string, parentId?: number | null): Promise<import('./types').Result<AgendaSubtask>>;
+  agendaSubtaskUpdate(id: number, patch: { title?: string; done?: boolean }): Promise<import('./types').Result<AgendaSubtask>>;
+  agendaSubtaskRemove(id: number): Promise<import('./types').Result<boolean>>;
+  focusState(): Promise<import('./types').Result<FocusState>>;
+  focusStart(): Promise<import('./types').Result<FocusState>>;
+  focusPause(): Promise<import('./types').Result<FocusState>>;
+  focusReset(): Promise<import('./types').Result<FocusState>>;
+  focusSkip(): Promise<import('./types').Result<FocusState>>;
+  focusSetMode(mode: FocusMode): Promise<import('./types').Result<FocusState>>;
+  focusSetTimer(minutes: number): Promise<import('./types').Result<FocusState>>;
+  focusSetPhases(work: number, short: number, long: number): Promise<import('./types').Result<FocusState>>;
+  onCompanionShowAgenda(cb: () => void): () => void;
+  onCompanionShowFocus(cb: () => void): () => void;
   companionTabsState(): Promise<import('./types').Result<import('./types').CompanionTabsState>>;
   onCompanionTabs(cb: (state: import('./types').CompanionTabsState) => void): () => void;
   companionTabNew(url?: string): Promise<import('./types').Result<boolean>>;

@@ -3,6 +3,14 @@ import type { BsubApi } from '../shared/api';
 import type { PluginInfo, PluginListState, PluginMarketResult } from '../shared/plugins';
 import type {
   CompanionTabsState,
+  AgendaInput,
+  AgendaItem,
+  AgendaKind,
+  AgendaPatch,
+  AgendaStats,
+  AgendaSubtask,
+  FocusMode,
+  FocusState,
   AiDeltaEvent,
   AiDoneEvent,
   AiErrorEvent,
@@ -893,6 +901,8 @@ const api: BsubApi = {
   openExternal: (url: string) => ipcRenderer.invoke('system:open-external', url) as Promise<void>,
   dockWindow: () => ipcRenderer.invoke('window:dock') as Promise<Result<boolean>>,
   companionOpen: () => ipcRenderer.invoke('companion:open') as Promise<Result<boolean>>,
+  companionOpenAgenda: () =>
+    ipcRenderer.invoke('companion:open-agenda') as Promise<Result<boolean>>,
   companionClose: () => ipcRenderer.invoke('companion:close') as Promise<Result<boolean>>,
   petDockEvent: (type: string, payload?: unknown) => ipcRenderer.send('pet:dock-event', type, payload),
   onPetDock: (cb: (state: { enabled: boolean; offset: { x: number; y: number } }) => void) =>
@@ -984,6 +994,37 @@ const api: BsubApi = {
   onCompanionOpenConversation: (cb: (id: number) => void) =>
     on<number>('companion:open-conversation', cb),
   onCompanionShowWeb: (cb: () => void) => on<null>('companion:show-web', () => cb()),
+  agendaList: () => ipcRenderer.invoke('agenda:list') as Promise<Result<AgendaItem[]>>,
+  agendaCreate: (input: AgendaInput) =>
+    ipcRenderer.invoke('agenda:create', input) as Promise<Result<AgendaItem>>,
+  agendaUpdate: (id: number, patch: AgendaPatch) =>
+    ipcRenderer.invoke('agenda:update', id, patch) as Promise<Result<AgendaItem>>,
+  agendaRemove: (id: number) =>
+    ipcRenderer.invoke('agenda:remove', id) as Promise<Result<boolean>>,
+  agendaClearCompleted: (kind: AgendaKind) =>
+    ipcRenderer.invoke('agenda:clear-completed', kind) as Promise<Result<number>>,
+  agendaStats: () => ipcRenderer.invoke('agenda:stats') as Promise<Result<AgendaStats>>,
+  agendaAiParse: (text: string) =>
+    ipcRenderer.invoke('agenda:ai-parse', text) as Promise<Result<AgendaInput>>,
+  agendaSubtaskAdd: (taskId: number, title: string, parentId?: number | null) =>
+    ipcRenderer.invoke('agenda:subtask-add', taskId, title, parentId) as Promise<Result<AgendaSubtask>>,
+  agendaSubtaskUpdate: (id: number, patch: { title?: string; done?: boolean }) =>
+    ipcRenderer.invoke('agenda:subtask-update', id, patch) as Promise<Result<AgendaSubtask>>,
+  agendaSubtaskRemove: (id: number) =>
+    ipcRenderer.invoke('agenda:subtask-remove', id) as Promise<Result<boolean>>,
+  focusState: () => ipcRenderer.invoke('focus:state') as Promise<Result<FocusState>>,
+  focusStart: () => ipcRenderer.invoke('focus:start') as Promise<Result<FocusState>>,
+  focusPause: () => ipcRenderer.invoke('focus:pause') as Promise<Result<FocusState>>,
+  focusReset: () => ipcRenderer.invoke('focus:reset') as Promise<Result<FocusState>>,
+  focusSkip: () => ipcRenderer.invoke('focus:skip') as Promise<Result<FocusState>>,
+  focusSetMode: (mode: FocusMode) =>
+    ipcRenderer.invoke('focus:set-mode', mode) as Promise<Result<FocusState>>,
+  focusSetTimer: (minutes: number) =>
+    ipcRenderer.invoke('focus:set-timer', minutes) as Promise<Result<FocusState>>,
+  focusSetPhases: (work: number, short: number, long: number) =>
+    ipcRenderer.invoke('focus:set-phases', work, short, long) as Promise<Result<FocusState>>,
+  onCompanionShowAgenda: (cb: () => void) => on<null>('companion:show-agenda', () => cb()),
+  onCompanionShowFocus: (cb: () => void) => on<null>('companion:show-focus', () => cb()),
   companionDockState: () =>
     ipcRenderer.invoke('companion:dock-state') as Promise<
       Result<{ docked: boolean; hidden: boolean; edge: 'left' | 'right' | 'top' | 'bottom' }>

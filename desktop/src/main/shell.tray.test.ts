@@ -108,21 +108,25 @@ describe('createTray', () => {
     const onLibrary = vi.fn();
     const onSettings = vi.fn();
     const onCheckUpdate = vi.fn();
-    createTray({ ...options(), onStart, onLibrary, onSettings, onCheckUpdate } as any);
+    const onAgenda = vi.fn();
+    createTray({ ...options(), onStart, onLibrary, onSettings, onCheckUpdate, onAgenda } as any);
     const template = mocks.trays[0].menu.template;
     const labels = template.map((item: any) => item.label || item.type);
     expect(labels).toContain('起始页');
     expect(labels).toContain('工作台');
     expect(labels).toContain('设置');
     expect(labels).toContain('检查更新');
+    expect(labels).toContain('任务与倒计时');
     template.find((item: any) => item.label === '起始页').click();
     template.find((item: any) => item.label === '工作台').click();
     template.find((item: any) => item.label === '设置').click();
     template.find((item: any) => item.label === '检查更新').click();
+    template.find((item: any) => item.label === '任务与倒计时').click();
     expect(onStart).toHaveBeenCalled();
     expect(onLibrary).toHaveBeenCalled();
     expect(onSettings).toHaveBeenCalled();
     expect(onCheckUpdate).toHaveBeenCalled();
+    expect(onAgenda).toHaveBeenCalled();
   });
 
   it('双击托盘图标也显示主窗口', () => {

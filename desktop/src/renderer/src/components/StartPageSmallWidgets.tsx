@@ -77,33 +77,3 @@ export function StartPageTodoWidget({
     </article>
   );
 }
-
-export function StartPagePomodoroWidget({
-  phase,
-  left,
-  running,
-  onToggle,
-  onReset
-}: {
-  phase: 'work' | 'short' | 'long';
-  left: number;
-  running: boolean;
-  onToggle: () => void;
-  onReset: () => void;
-}) {
-  return (
-    <article className="sc-card sc-pomodoro">
-      <header>
-        <span>番茄钟</span>
-        <span>{phase === 'work' ? '专注' : phase === 'short' ? '短休' : '长休'}</span>
-      </header>
-      <div className="sc-pomodoro-time">
-        {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-      </div>
-      <div className="sc-pomodoro-actions">
-        <button type="button" onClick={onToggle}>{running ? '暂停' : '开始'}</button>
-        <button type="button" onClick={onReset}>重置</button>
-      </div>
-    </article>
-  );
-}

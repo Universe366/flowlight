@@ -1493,3 +1493,1164 @@ body,
   background: var(--surface);
   box-shadow: var(--shadow-pop);
 }
+/* 任务 / 倒计时：随身窗口内的第三个视图。 */
+.companion-agenda {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.companion-agenda-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.companion-agenda-modes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.companion-agenda-modes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-agenda-modes button.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.companion-agenda-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-agenda-new:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.companion-agenda-form {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  max-height: 68vh;
+  overflow-y: auto;
+}
+
+.companion-agenda-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.companion-agenda-form-head strong {
+  font-size: var(--fs-sm);
+}
+
+.companion-agenda-form-head button {
+  display: grid;
+  padding: 3px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  place-items: center;
+}
+
+.companion-agenda-form-head button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.companion-agenda-title {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+.companion-agenda-title:focus,
+.companion-agenda-field input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.companion-agenda-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.companion-agenda-field,
+.companion-agenda-fields label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-field input,
+.companion-agenda-fields input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.companion-agenda-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.companion-agenda-quick button {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-agenda-quick button:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.companion-agenda-error {
+  color: var(--danger);
+  font-size: 11px;
+}
+
+.companion-agenda-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.companion-agenda-form-actions button {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-agenda-form-actions button.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.companion-agenda-form-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.companion-agenda-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 7px;
+  overflow-y: auto;
+  padding: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.companion-agenda-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.companion-agenda-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+
+.companion-agenda-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: auto;
+  padding: 24px 12px;
+  flex-direction: column;
+  text-align: center;
+  color: var(--muted);
+}
+
+.companion-agenda-empty strong {
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
+
+.companion-agenda-empty p {
+  max-width: 260px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.companion-agenda-empty button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-agenda-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.companion-agenda-item.is-active {
+  border-left-color: var(--accent);
+}
+
+.companion-agenda-item.is-upcoming {
+  border-left-color: var(--muted);
+}
+
+.companion-agenda-item.is-overdue {
+  border-left-color: var(--danger);
+}
+
+.companion-agenda-item.is-done {
+  opacity: 0.62;
+}
+
+.companion-agenda-check {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--accent-ink);
+  cursor: pointer;
+  place-items: center;
+}
+
+.companion-agenda-check.is-done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.companion-agenda-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.companion-agenda-copy strong {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.companion-agenda-copy strong.is-done {
+  text-decoration: line-through;
+}
+
+.companion-agenda-copy small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-clock {
+  color: var(--accent);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.companion-agenda-item.is-overdue .companion-agenda-clock {
+  color: var(--danger);
+  font-size: 18px;
+}
+
+.companion-agenda-state {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-state.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.companion-agenda-state.is-overdue {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+.companion-agenda-progress {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+.companion-agenda-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.companion-agenda-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.companion-agenda-actions button {
+  display: grid;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  place-items: center;
+}
+
+.companion-agenda-actions button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.companion-agenda-actions button.is-danger {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+@media (max-width: 380px) {
+  .companion-agenda-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-agenda-clock {
+    font-size: 19px;
+  }
+
+  .companion-agenda-modes button {
+    padding: 4px 7px;
+  }
+}
+/* 任务表单的提醒 / 重复下拉与卡片标签。 */
+.companion-agenda-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.companion-agenda-options label {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-options select,
+.companion-agenda-field select {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.companion-agenda-options select:focus,
+.companion-agenda-field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.companion-agenda-interval {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-interval input {
+  width: 52px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.companion-agenda-interval select {
+  height: 28px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+}
+
+.companion-agenda-copy-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.companion-agenda-tag {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.companion-agenda-tag.is-lead {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+
+.companion-agenda-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-foot button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-agenda-foot button:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+@media (max-width: 380px) {
+  .companion-agenda-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 任务：快速添加 / 筛选 / 子任务 / 专注 / 统计 ---------- */
+.companion-agenda-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.companion-agenda-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  place-items: center;
+}
+
+.companion-agenda-icon:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.companion-agenda-quick-add {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 8px 10px 6px;
+  background: var(--surface);
+}
+
+.companion-agenda-quick-add input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.companion-agenda-quick-add input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.companion-agenda-quick-add button {
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.companion-agenda-quick-add button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.companion-agenda-quick-error {
+  padding: 0 10px 6px;
+  color: var(--danger);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.companion-agenda-filter {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.companion-agenda-search {
+  display: flex;
+  flex: 1;
+  min-width: 120px;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.companion-agenda-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+}
+
+.companion-agenda-filter select {
+  max-width: 110px;
+  height: 26px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+}
+
+.companion-agenda-tag-filter {
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-agenda-tag.is-group {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.companion-agenda-tag.is-clickable {
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.companion-agenda-tag.is-clickable:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.companion-agenda-subtask-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-agenda-subtask-toggle:hover {
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.companion-agenda-subtasks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+}
+
+.companion-agenda-subtask {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.companion-agenda-subtask input[type='checkbox'] {
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.companion-agenda-subtask span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.companion-agenda-subtask span.is-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.companion-agenda-subtask button {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.companion-agenda-subtask-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+}
+
+.companion-agenda-subtask-input:focus {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+/* 专注：计时器 / 番茄钟 */
+.companion-focus {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.companion-focus-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  align-self: flex-start;
+}
+
+.companion-focus-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-focus-tabs button.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.companion-focus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) + 4px);
+  background: var(--surface);
+}
+
+.companion-focus-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.companion-focus-presets button {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-focus-presets button.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.companion-focus-clock {
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Consolas, monospace);
+  font-size: 48px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.companion-focus-hint {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+}
+
+.companion-focus-phase {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.companion-focus-pill {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.companion-focus-pill.is-short,
+.companion-focus-pill.is-long {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+
+.companion-focus-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.companion-focus-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-focus-actions button.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.companion-focus-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.companion-focus-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-focus-timer-custom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-focus-timer-custom input,
+.companion-focus-custom input {
+  width: 54px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.companion-focus-timer-custom button,
+.companion-focus-custom-actions button,
+.companion-focus-config {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-focus-config {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  margin-left: auto;
+}
+
+.companion-focus-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  font-size: 10px;
+}
+
+.companion-focus-custom label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+}
+
+.companion-focus-custom-actions {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.companion-focus-custom-actions button.is-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* 统计与回顾 */
+.companion-agenda-stats-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  background: color-mix(in srgb, var(--overlay) 58%, transparent);
+}
+
+.companion-agenda-stats {
+  display: flex;
+  width: min(360px, 100%);
+  max-height: 90%;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-control) + 4px);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.companion-agenda-stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.companion-agenda-stats-head button {
+  display: grid;
+  padding: 3px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  place-items: center;
+}
+
+.companion-agenda-stats-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.companion-agenda-stats-cards div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+}
+
+.companion-agenda-stats-cards b {
+  font-size: 18px;
+  line-height: 1.1;
+}
+
+.companion-agenda-stats-cards span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-chart {
+  display: flex;
+  height: 96px;
+  align-items: flex-end;
+  gap: 5px;
+  padding-top: 10px;
+}
+
+.companion-agenda-chart-col {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.companion-agenda-chart-col i {
+  width: 100%;
+  max-width: 22px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+.companion-agenda-chart-value {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.companion-agenda-chart-col small {
+  color: var(--muted);
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.companion-agenda-stats-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+@media (max-width: 380px) {
+  .companion-agenda-modes button {
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+
+  .companion-agenda-modes button svg {
+    display: none;
+  }
+
+  .companion-focus-clock {
+    font-size: 40px;
+  }
+}

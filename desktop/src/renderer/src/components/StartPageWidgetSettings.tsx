@@ -6,7 +6,6 @@ interface Props {
   showBookmarks: boolean;
   showNotes: boolean;
   showTodo: boolean;
-  showPomodoro: boolean;
   showQuote: boolean;
   onWeather: (value: boolean) => void;
   onCity: (value: string) => void;
@@ -16,7 +15,6 @@ interface Props {
   onBookmarks: (value: boolean) => void;
   onNotes: (value: boolean) => void;
   onTodo: (value: boolean) => void;
-  onPomodoro: (value: boolean) => void;
   onQuote: (value: boolean) => void;
 }
 
@@ -29,7 +27,6 @@ export function StartPageWidgetSettings({
   showBookmarks,
   showNotes,
   showTodo,
-  showPomodoro,
   showQuote,
   onWeather,
   onCity,
@@ -39,7 +36,6 @@ export function StartPageWidgetSettings({
   onBookmarks,
   onNotes,
   onTodo,
-  onPomodoro,
   onQuote
 }: Props) {
   return (
@@ -92,14 +88,6 @@ export function StartPageWidgetSettings({
           onChange={(event) => onTodo(event.target.checked)}
         />
         待办
-      </label>
-      <label className="sc-check">
-        <input
-          type="checkbox"
-          checked={showPomodoro}
-          onChange={(event) => onPomodoro(event.target.checked)}
-        />
-        番茄钟
       </label>
       <label className="sc-check">
         <input
