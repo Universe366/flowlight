@@ -1,12 +1,12 @@
 # 随身窗口（Companion）
 
-> 适用版本：桌面 0.225.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
+> 适用版本：桌面 0.227.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
 > 改这一块之前先读本文和 [ARCHITECTURE.md](ARCHITECTURE.md) 第 13.21 / 13.22 节；
 > 任务 / 倒计时 / 专注的数据与提醒细节见 [AGENDA.md](AGENDA.md)。
 
 ## 1. 角色
 
-- 随身窗口 = 轻量浏览器（多标签、地址栏、查找、倍速、缩放）+ 对话 + 任务 + 中转站 + 小工具；贴边收起后只留 6px 细边。
+- 随身窗口 = 轻量浏览器（多标签、地址栏、查找、倍速、缩放）+ 对话 + 任务 + 便签 + 中转站 + 小工具；贴边收起后只留 6px 细边。
 - 贴边支持上下左右四边；贴边可见时仍可拖动改大小，拖离停靠边会自动取消贴边并保留当前位置。
 - 随身窗口、侧栏网页与主窗口标签页共用默认 session：同一站点登录一次即可通用（升级后旧侧栏分区需要重登一次）。
 - 关闭按钮 = 收进细边，不销毁窗口；只有设置里关掉「贴边收起」才会真正关闭。
@@ -29,6 +29,8 @@
 | `renderer/src/CompanionWindow.tsx` + `companion.css` | 标题栏、标签栏、地址栏、对话、任务、起始页、浮层 |
 | `renderer/src/components/CompanionAgenda.tsx` | 任务 / 倒计时列表、快速添加、筛选、表单、子任务 |
 | `renderer/src/components/CompanionFocus.tsx` + `CompanionAgendaStats.tsx` | 专注视图与统计回顾 |
+| `renderer/src/components/CompanionMemos.tsx` + `memo.css` | 便签列表 / 搜索 / 编辑器 / 颜色 / 置顶 / 自动保存 |
+| `main/library/memos.ts` + `main/ipc/memos.ts` | 便签 SQLite 读写（migration 15）与 IPC |
 | `main/transferHub.ts` / `main/toolboxWindow.ts` | 文件中转站、小工具独立窗口（入口在「更多」与托盘） |
 | `shared/agendaParse.ts` | 自然语言快速添加解析 |
 | `main/pageTheme.ts` | 网页深浅色（与主窗口共用） |
@@ -39,6 +41,8 @@
 - **原生网页视图的顶部由渲染层实测后上报**：`.companion-web-head` 的 `getBoundingClientRect().bottom` 经 `companion:web-top` 发给主进程，`companionTabs.setCompanionWebTop()` 更新并重排视图。
 - 不要重新写死 `WEB_TOP`。任何改变头部高度的 CSS 都必须保证渲染层能测到（元素在 `.companion-web-head` 内）。
 - 原生视图会盖住渲染层；头部以下的浮层要么用 Electron 原生 `Menu`，要么先 `companionTabVisible(false)` 隐藏网页视图（搜索设置浮层就是这么做的）。
+- 标题栏最左侧的 `.companion-grip`（14px）**始终是拖动区**：窄窗口下六个视图按钮会占满顶栏，没有它就没法移动窗口。
+- 视口 ≤560px 时视图标签只留图标、隐藏「贴边」文字与字体按钮，六个视图仍全部可见；不要再把标签塞进横向滚动而不给提示。
 
 ## 4. 标签生命周期
 
@@ -73,9 +77,17 @@
 | `companionDockEdge` | 标题栏「贴边」与快捷键使用的边 |
 | `companionRestoreTabs` | 打开时恢复上次标签 |
 | `companionSiteZoom` | 站点缩放记忆 |
-| `companionViewOrder` | 顶部五个视图（对话/网页/任务/中转站/小工具）的显示顺序，可在标题栏拖动或设置里用箭头调整 |
+| `companionViewOrder` | 顶部六个视图（对话/网页/任务/便签/中转站/小工具）的显示顺序，可在标题栏拖动或设置里用箭头调整 |
 | `companionHiddenViews` | 被关闭的顶部视图；至少保留一个 |
 | `mediaRate` / `mediaSiteRates` / `mediaRememberSite` | 倍速与站点记忆（与主窗口共用） |
+
+## 6.1 便签（memo）
+
+- 随身窗口的第四个顶层视图，数据在 `library.db` 的 `memos` 表（migration 15），随库备份。
+- 列表按「置顶 → 更新时间」排序，支持标题/内容搜索；卡片颜色为黄/粉/蓝/绿/紫/灰。
+- 新建后进入全屏编辑器：标题、正文、颜色、置顶、删除；输入 700ms 自动保存，切走标签页会补一次落盘。
+- 快捷键：Ctrl+S 保存、Esc 返回列表（输入框内不拦截 Esc）。
+- 空标题显示「无标题便签」，正文按纯文本保存（不解析 Markdown，避免误改原文）。
 
 ## 7. 任务 / 倒计时 / 专注
 
@@ -117,6 +129,7 @@ npm run build
 打包版必须用 `app.getPath('userData')` 作为助手进程的 cwd：`app.getAppPath()` 是 `resources/app.asar`（文件），当 cwd 会让 `spawn` 异步抛 ENOENT，进而弹出主进程报错窗口。
 
 网页 / 对话探针：打开网页 → 地址栏在加载中显示停止、后退前进按历史禁用；点工具栏「对话」按钮把当前页（或选中文字）带进对话；点星标收藏后资料库出现书签；开启网页后恢复的标签默认静音。
+便签探针：新建 → 输入标题/正文 → 等自动保存 → 返回列表，memoList 能读回；320px 下六个视图全部可见。
 起始页探针：写入旧 `start-clean-todos` 并关闭所有标签 → 起始页待办显示该条、旧 localStorage 被清空；起始页不再出现番茄钟小组件。
 
 ## 9. 不要做

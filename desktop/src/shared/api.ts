@@ -148,7 +148,10 @@ import type {
   ConvertTargetResult,
   PodcastFeed,
   PageDocument,
-  SiteMeta
+  SiteMeta,
+  MemoInput,
+  MemoItem,
+  MemoPatch
 } from './types';
 import type { PluginInfo, PluginListState, PluginMarketResult } from './plugins';
 import type { TransferApi } from './transfer';
@@ -772,6 +775,10 @@ export interface BsubApi extends TransferApi {
   agendaSubtaskAdd(taskId: number, title: string, parentId?: number | null): Promise<import('./types').Result<AgendaSubtask>>;
   agendaSubtaskUpdate(id: number, patch: { title?: string; done?: boolean }): Promise<import('./types').Result<AgendaSubtask>>;
   agendaSubtaskRemove(id: number): Promise<import('./types').Result<boolean>>;
+  memoList(): Promise<Result<MemoItem[]>>;
+  memoCreate(input?: MemoInput): Promise<Result<MemoItem>>;
+  memoUpdate(id: number, patch: MemoPatch): Promise<Result<MemoItem>>;
+  memoRemove(id: number): Promise<Result<boolean>>;
   focusState(): Promise<import('./types').Result<FocusState>>;
   focusStart(): Promise<import('./types').Result<FocusState>>;
   focusPause(): Promise<import('./types').Result<FocusState>>;

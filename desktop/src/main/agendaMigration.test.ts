@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { migrateSchema } from './migrations';
 import { bindLibraryDatabase, releaseLibraryDatabase } from './library/db';
 import { listAgendaItems } from './library/agenda';
@@ -20,6 +20,9 @@ import { migratePetTodosToAgenda } from './agendaMigration';
 let db: DatabaseSync;
 
 beforeEach(() => {
+  // 固定到中午：否则 23 点后「now+1h」会跨到明天，排序断言随运行时间漂移。
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 5, 1, 12, 0, 0));
   releaseLibraryDatabase();
   db = new DatabaseSync(':memory:');
   db.exec(
@@ -27,6 +30,10 @@ beforeEach(() => {
   );
   migrateSchema(db);
   bindLibraryDatabase(db, '');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('桌宠待办合并', () => {

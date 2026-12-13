@@ -14,8 +14,8 @@
 
 插件可以独立运行；桌面端复用插件的 `page-bridge.js`，但面板层是两套实现。
 
-当前版本：**桌面 0.226.0 / 插件 2.20.16**
-最新 Release：`v0.226.0`
+当前版本：**桌面 0.227.0 / 插件 2.20.16**
+最新 Release：`v0.227.0`
 `appId`：`com.shizi.desktop`  
 仓库：`Universe366/shizi`
 
@@ -114,6 +114,7 @@ node panel-test.js
 | `desktop/src/main/plugins.ts` | **~680 行** | 插件宿主 + 市场 + RPC 混在一个文件；后续可按 market/protocol/rpc 拆分，并用桶文件保持导出 |
 | `desktop/src/main/agent.ts` | **~800 行** | 工具表、审批、HTTP、MCP 同文件；新增工具时只追加 `TOOLS`，不要把 HTTP 逻辑写进工具 |
 | `desktop/src/renderer/src/App.tsx` | **~1.0k** | 壳层状态持续增长；插件/面板布局逻辑已抽到 `shared/panels` 与 `PluginPanel`，新增全局状态前先想是否放 hook |
+| `desktop/src/renderer/src/TransferWindow.tsx` | **~2.8k** | 中转站工具条/右键菜单/设置/预览/确认框混在一处；优先拆 `components/transfer/*` |
 
 处理原则：**先补 E2E，再按域搬，不做全项目重写。**  
 详细顺序见 [`docs/QUALITY.md`](docs/QUALITY.md)。

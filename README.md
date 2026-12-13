@@ -29,7 +29,7 @@
 
 > 非官方项目，与哔哩哔哩无关联。自有代码 MIT；内置 FFmpeg core 按 GPL 分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前版本：**桌面 0.226.0 / 插件 2.20.16**。
+当前版本：**桌面 0.227.0 / 插件 2.20.16**。
 
 ## 为什么做这个
 
@@ -45,8 +45,8 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 ### 桌面端（推荐）
 
 1. 从 [Releases](https://github.com/Universe366/shizi/releases) 下载：
-   - 安装版 `shizi-setup-0.226.0.exe`
-   - 绿色版 `shizi-0.226.0-win-x64-green.zip`
+   - 安装版 `shizi-setup-0.227.0.exe`
+   - 绿色版 `shizi-0.227.0-win-x64-green.zip`
 2. 打开「设置 → AI 与模型」：选择平台、填写 Base URL、模型和 API Key，点「测试连接」。
 3. 打开 B 站视频，在侧栏抓字幕、总结、对话；没有字幕就点「转写」。
 
@@ -104,6 +104,9 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 - 地址栏搜索、起始页、网页倍速、画中画、弹幕与评论、主窗口一键置顶；
 - 桌面宠物、快捷轮盘、全局截图/OCR、文件转换；
 - 随身窗口任务 / 倒计时 / 专注：规则 + AI 自然语言快速添加、每月/每 N 天重复、多层子任务、分组标签、搜索、可自定义计时器/番茄钟、7 天统计与退出后提醒；起始页只保留待办小部件，番茄钟统一到随身窗口；
+- 随身便签：SQLite 持久化，列表/搜索/置顶/六色/自动保存，Ctrl+S 保存；
+- 文件中转站：拖入/粘贴/截图暂存、回收站、资源管理器式列表、多选、局域网二维码与文件夹打包下载；
+- 小工具取色卡：HEX/RGB/HSL/HSB/CMYK/LAB、六种配色、渐变、WCAG 对比度、图片主色提取，支持 ASE/GPL/CSS/JSON/HEX 迁移；
 - **可扩展**：应用插件（面板/命令 + 市场索引，`shizi-plugin://` 隔离 iframe）、Chrome/Edge 扩展（目录 / zip / crx、MV3）、
   侧栏面板可自定义顺序/显隐、网页深色模式、本地 Agent 接口（HTTP + MCP，默认只读、写操作逐次确认）；
 - 本地 SQLite：`library.db`、`chat.db`、`usage.db`；
@@ -235,6 +238,9 @@ shizi-extension/
 | 写应用插件 / 浏览器扩展 | [desktop/docs/PLUGINS.md](desktop/docs/PLUGINS.md) |
 | 开放给外部 Agent | [desktop/docs/AGENT-API.md](desktop/docs/AGENT-API.md) |
 | UI 系统 / 设置 IA / 侧栏与随身窗口 | [docs/UI-SYSTEM.md](docs/UI-SYSTEM.md) |
+| 随身窗口 / 便签 / 贴边 | [desktop/docs/COMPANION.md](desktop/docs/COMPANION.md) |
+| 文件中转站 | [desktop/docs/TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md) |
+| 小工具 / 取色卡与迁移 | [desktop/docs/TOOLBOX.md](desktop/docs/TOOLBOX.md)、[desktop/docs/COLOR-CARD.md](desktop/docs/COLOR-CARD.md) |
 | 插件与桌面架构 | [docs/EXTENSION-DESKTOP-ALIGNMENT.md](docs/EXTENSION-DESKTOP-ALIGNMENT.md) |
 | 旧插件差异 / 重构计划 | [docs/archive/](docs/archive/)（仅追溯） |
 | 发布 / 签名 / 更新 | [docs/MAINTAINERS.md](docs/MAINTAINERS.md) |
@@ -251,7 +257,7 @@ shizi-extension/
 
 ## 版本
 
-- 桌面端：**0.226.0**（2026-12-13）
+- 桌面端：**0.227.0**（2026-12-13）
 - 插件：**2.20.16**
 - 变更记录：[desktop/CHANGELOG.md](desktop/CHANGELOG.md)、[shizi-extension/CHANGELOG.md](shizi-extension/CHANGELOG.md)
 

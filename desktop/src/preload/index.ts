@@ -11,6 +11,9 @@ import type {
   AgendaSubtask,
   FocusMode,
   FocusState,
+  MemoInput,
+  MemoItem,
+  MemoPatch,
   AiDeltaEvent,
   AiDoneEvent,
   AiErrorEvent,
@@ -154,10 +157,14 @@ import type {
   SiteMeta
 } from '../shared/types';
 import type {
+  TransferAddResult,
+  TransferConfig,
   TransferCopyTarget,
   TransferItem,
+  TransferProgress,
   TransferShareState,
-  TransferStartResult
+  TransferStartResult,
+  TransferUsage
 } from '../shared/transfer';
 
 const on = <T>(channel: string, cb: (payload: T) => void) => {
@@ -1029,6 +1036,13 @@ const api: BsubApi = {
     ipcRenderer.invoke('agenda:subtask-update', id, patch) as Promise<Result<AgendaSubtask>>,
   agendaSubtaskRemove: (id: number) =>
     ipcRenderer.invoke('agenda:subtask-remove', id) as Promise<Result<boolean>>,
+  memoList: () => ipcRenderer.invoke('memo:list') as Promise<Result<MemoItem[]>>,
+  memoCreate: (input?: MemoInput) =>
+    ipcRenderer.invoke('memo:create', input) as Promise<Result<MemoItem>>,
+  memoUpdate: (id: number, patch: MemoPatch) =>
+    ipcRenderer.invoke('memo:update', id, patch) as Promise<Result<MemoItem>>,
+  memoRemove: (id: number) =>
+    ipcRenderer.invoke('memo:remove', id) as Promise<Result<boolean>>,
   focusState: () => ipcRenderer.invoke('focus:state') as Promise<Result<FocusState>>,
   focusStart: () => ipcRenderer.invoke('focus:start') as Promise<Result<FocusState>>,
   focusPause: () => ipcRenderer.invoke('focus:pause') as Promise<Result<FocusState>>,
@@ -1521,12 +1535,58 @@ const api: BsubApi = {
     ipcRenderer.invoke('file:save-text', payload) as Promise<Result<SaveTextResult>>,
   transferList: () =>
     ipcRenderer.invoke('transfer:list') as Promise<Result<TransferItem[]>>,
-  transferAdd: (paths: string[]) =>
-    ipcRenderer.invoke('transfer:add', paths) as Promise<Result<TransferItem[]>>,
+  transferAdd: (paths: string[], options?: { batchId?: string; allowDuplicate?: boolean }) =>
+    ipcRenderer.invoke('transfer:add', paths, options) as Promise<Result<TransferAddResult>>,
+  transferCancel: (batchId: string) =>
+    ipcRenderer.invoke('transfer:cancel', batchId) as Promise<Result<boolean>>,
+  transferTrashList: () =>
+    ipcRenderer.invoke('transfer:trash-list') as Promise<Result<TransferItem[]>>,
+  transferRestore: (id: string) =>
+    ipcRenderer.invoke('transfer:restore', id) as Promise<Result<boolean>>,
+  transferPurge: (id: string) =>
+    ipcRenderer.invoke('transfer:purge', id) as Promise<Result<boolean>>,
+  transferTrashClear: () =>
+    ipcRenderer.invoke('transfer:trash-clear') as Promise<Result<boolean>>,
+  transferUsage: () =>
+    ipcRenderer.invoke('transfer:usage') as Promise<Result<TransferUsage>>,
+  transferConfig: () =>
+    ipcRenderer.invoke('transfer:config') as Promise<Result<TransferConfig>>,
+  transferSetConfig: (autoCleanDays: number) =>
+    ipcRenderer.invoke('transfer:set-config', autoCleanDays) as Promise<Result<TransferConfig>>,
+  transferToggleFavorite: (id: string) =>
+    ipcRenderer.invoke('transfer:favorite', id) as Promise<Result<boolean>>,
+  transferSetTags: (id: string, tags: string[]) =>
+    ipcRenderer.invoke('transfer:tags', id, tags) as Promise<Result<string[]>>,
+  transferDuplicate: (id: string) =>
+    ipcRenderer.invoke('transfer:duplicate', id) as Promise<Result<TransferItem>>,
+  transferAddImage: (dataUrl: string, name?: string) =>
+    ipcRenderer.invoke('transfer:add-image', dataUrl, name) as Promise<Result<TransferItem>>,
+  transferPasteClipboard: () =>
+    ipcRenderer.invoke('transfer:paste-clipboard') as Promise<Result<TransferAddResult>>,
+  transferRemovePath: (path: string) =>
+    ipcRenderer.invoke('transfer:remove-path', path) as Promise<Result<boolean>>,
+  transferStartDrag: (id: string) =>
+    ipcRenderer.invoke('transfer:start-drag', id) as Promise<Result<boolean>>,
+  transferStartDragPath: (path: string) =>
+    ipcRenderer.invoke('transfer:start-drag-path', path) as Promise<Result<boolean>>,
+  transferCreateFolder: (name?: string) =>
+    ipcRenderer.invoke('transfer:create-folder', name) as Promise<Result<TransferItem>>,
+  transferRename: (id: string, name: string) =>
+    ipcRenderer.invoke('transfer:rename', id, name) as Promise<Result<TransferItem>>,
+  transferMkdir: (parentPath: string) =>
+    ipcRenderer.invoke('transfer:mkdir', parentPath) as Promise<Result<string>>,
+  transferRenamePath: (target: string, name: string) =>
+    ipcRenderer.invoke('transfer:rename-path', target, name) as Promise<Result<string>>,
   transferPickFiles: () =>
     ipcRenderer.invoke('transfer:pick-files') as Promise<Result<TransferItem[]>>,
   transferPickFolder: () =>
     ipcRenderer.invoke('transfer:pick-folder') as Promise<Result<TransferItem[]>>,
+  transferPickPaths: (kind: 'files' | 'folder') =>
+    ipcRenderer.invoke('transfer:pick-paths', kind) as Promise<Result<string[]>>,
+  transferOpenRoot: () =>
+    ipcRenderer.invoke('transfer:open-root') as Promise<Result<boolean>>,
+  transferTouch: (id: string) =>
+    ipcRenderer.invoke('transfer:touch', id) as Promise<Result<boolean>>,
   transferReveal: (id: string) =>
     ipcRenderer.invoke('transfer:reveal', id) as Promise<Result<boolean>>,
   transferOpen: (id: string) =>
@@ -1547,8 +1607,8 @@ const api: BsubApi = {
     ipcRenderer.invoke('transfer:share-qr', url) as Promise<Result<{ dataUrl: string }>>,
   transferRoots: () =>
     ipcRenderer.invoke('transfer:roots') as Promise<Result<import('../shared/transfer').TransferRoot[]>>,
-  transferBrowse: (path?: string) =>
-    ipcRenderer.invoke('transfer:browse', path) as Promise<
+  transferBrowse: (path?: string, offset?: number, limit?: number) =>
+    ipcRenderer.invoke('transfer:browse', path, offset, limit) as Promise<
       Result<import('../shared/transfer').TransferBrowseResult>
     >,
   transferPreviewPath: (path: string) =>
@@ -1563,7 +1623,11 @@ const api: BsubApi = {
     ipcRenderer.invoke('transfer:minimize') as Promise<Result<boolean>>,
   transferClose: () =>
     ipcRenderer.invoke('transfer:close') as Promise<Result<boolean>>,
-  onTransferChanged: (cb: () => void) => on<null>('transfer:changed', () => cb())
+  transferRotateShare: () =>
+    ipcRenderer.invoke('transfer:rotate-share') as Promise<Result<TransferStartResult>>,
+  onTransferChanged: (cb: () => void) => on<null>('transfer:changed', () => cb()),
+  onTransferProgress: (cb: (progress: TransferProgress) => void) =>
+    on<TransferProgress>('transfer:progress', cb)
 };
 
 contextBridge.exposeInMainWorld('bsub', api);

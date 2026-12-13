@@ -43,6 +43,25 @@ body,
   letter-spacing: 0.02em;
 }
 
+/* 窄窗口时按钮会占满整条顶栏，这块是始终可拖动的抓手。 */
+.companion-grip {
+  width: 14px;
+  height: 26px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background-image: radial-gradient(currentColor 1px, transparent 1.3px);
+  background-position: center;
+  background-size: 4px 4px;
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: grab;
+}
+
+.companion-grip:active {
+  cursor: grabbing;
+  opacity: 0.85;
+}
+
 .companion-tabs {
   display: flex;
   gap: 2px;
@@ -84,6 +103,33 @@ body,
   }
   .companion-font-controls {
     display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .companion-bar {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .companion-tabs {
+    gap: 0;
+    padding: 1px;
+  }
+  .companion-tabs button {
+    padding: 4px 7px;
+  }
+  .companion-tab-label,
+  .companion-action-label {
+    display: none;
+  }
+  .companion-action {
+    padding: 4px 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .companion-tabs button {
+    padding: 4px 5px;
   }
 }
 

@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
  * 现在用 `PRAGMA user_version` 记录版本，迁移只能顺序向前，每一步都必须幂等，
  * 这样「给 videos 加 kind/source」这类改动才有地方落。
  */
-export const LATEST_SCHEMA_VERSION = 14;
+export const LATEST_SCHEMA_VERSION = 15;
 
 interface Migration {
   version: number;
@@ -361,6 +361,25 @@ const MIGRATIONS: Migration[] = [
       addFocus('work_minutes', 'ALTER TABLE focus_state ADD COLUMN work_minutes INTEGER NOT NULL DEFAULT 25');
       addFocus('short_minutes', 'ALTER TABLE focus_state ADD COLUMN short_minutes INTEGER NOT NULL DEFAULT 5');
       addFocus('long_minutes', 'ALTER TABLE focus_state ADD COLUMN long_minutes INTEGER NOT NULL DEFAULT 15');
+    }
+  },
+  {
+    version: 15,
+    name: 'memos',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS memos (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL DEFAULT '',
+          content TEXT NOT NULL DEFAULT '',
+          color TEXT NOT NULL DEFAULT 'yellow',
+          pinned INTEGER NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_memos_updated ON memos(updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_memos_pinned ON memos(pinned DESC, updated_at DESC);
+      `);
     }
   }
 ];

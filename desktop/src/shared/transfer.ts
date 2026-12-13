@@ -35,6 +35,16 @@ export interface TransferItem {
   thumb?: string;
   /** 放大预览图（data URL，长边约 1280；只有图片有） */
   preview?: string;
+  /** 原始文件是否还在；局域网上传或站内新建文件夹为 undefined */
+  sourceExists?: boolean;
+  /** 是否收藏 */
+  favorite?: boolean;
+  /** 用户标签（最多 8 个） */
+  tags?: string[];
+  /** 软删除时间；有值表示在回收站 */
+  deletedAt?: number;
+  /** 最近一次打开/预览时间 */
+  lastOpenedAt?: number;
 }
 
 /** 局域网服务状态。 */
@@ -44,6 +54,8 @@ export interface TransferShareState {
   urls: string[];
   port: number;
   token: string;
+  /** 令牌到期时间（ms）；0 表示未运行 */
+  expiresAt: number;
 }
 
 /** 开启服务后的返回值。 */
@@ -51,6 +63,45 @@ export interface TransferStartResult {
   urls: string[];
   port: number;
   token: string;
+  expiresAt: number;
+}
+
+/** 一批复制里被跳过的项（同名同大小已在站内）。 */
+export interface TransferAddSkip {
+  name: string;
+  reason: string;
+}
+
+export interface TransferAddResult {
+  added: TransferItem[];
+  skipped: TransferAddSkip[];
+  failed: TransferAddSkip[];
+  cancelled?: boolean;
+}
+
+/** 复制进度（主进程广播，独立窗口与随身窗口都能收到）。 */
+export interface TransferProgress {
+  batchId: string;
+  phase: 'copying' | 'done' | 'cancelled' | 'error';
+  name: string;
+  index: number;
+  total: number;
+  bytes: number;
+  totalBytes: number;
+}
+
+/** 容量与回收站统计。 */
+export interface TransferUsage {
+  activeCount: number;
+  activeSize: number;
+  trashCount: number;
+  trashSize: number;
+  autoCleanDays: number;
+}
+
+export interface TransferConfig {
+  /** 回收站自动清理天数；0 表示不自动清理 */
+  autoCleanDays: number;
 }
 
 /** 复制哪一种路径。 */
@@ -60,7 +111,7 @@ export type TransferCopyTarget = 'stored' | 'original';
 export interface TransferRoot {
   name: string;
   path: string;
-  kind: 'home' | 'desktop' | 'downloads' | 'documents' | 'pictures';
+  kind: 'home' | 'desktop' | 'downloads' | 'documents' | 'pictures' | 'drive';
 }
 
 /** 本机文件浏览的一行。 */
@@ -78,6 +129,12 @@ export interface TransferBrowseResult {
   path: string;
   parent: string | null;
   entries: TransferBrowseEntry[];
+  /** 目录总项数 */
+  total: number;
+  /** 本次返回的起始下标 */
+  offset: number;
+  /** 是否还有下一页 */
+  hasMore: boolean;
 }
 
 /**
@@ -86,9 +143,41 @@ export interface TransferBrowseResult {
  */
 export interface TransferApi {
   transferList: () => Promise<Result<TransferItem[]>>;
-  transferAdd: (paths: string[]) => Promise<Result<TransferItem[]>>;
+  transferAdd: (
+    paths: string[],
+    options?: { batchId?: string; allowDuplicate?: boolean }
+  ) => Promise<Result<TransferAddResult>>;
+  transferCancel: (batchId: string) => Promise<Result<boolean>>;
+  transferTrashList: () => Promise<Result<TransferItem[]>>;
+  transferRestore: (id: string) => Promise<Result<boolean>>;
+  transferPurge: (id: string) => Promise<Result<boolean>>;
+  transferTrashClear: () => Promise<Result<boolean>>;
+  transferUsage: () => Promise<Result<TransferUsage>>;
+  transferConfig: () => Promise<Result<TransferConfig>>;
+  transferSetConfig: (autoCleanDays: number) => Promise<Result<TransferConfig>>;
+  transferToggleFavorite: (id: string) => Promise<Result<boolean>>;
+  transferSetTags: (id: string, tags: string[]) => Promise<Result<string[]>>;
+  transferDuplicate: (id: string) => Promise<Result<TransferItem>>;
+  transferAddImage: (dataUrl: string, name?: string) => Promise<Result<TransferItem>>;
+  /** 读取系统剪贴板：文件拖放列表 / 图片；返回本批加入结果。 */
+  transferPasteClipboard: () => Promise<Result<TransferAddResult>>;
+  transferRemovePath: (path: string) => Promise<Result<boolean>>;
+  transferStartDrag: (id: string) => Promise<Result<boolean>>;
+  transferStartDragPath: (path: string) => Promise<Result<boolean>>;
+  /** 在中转站里新建一个空文件夹（返回新条目）。 */
+  transferCreateFolder: (name?: string) => Promise<Result<TransferItem>>;
+  /** 重命名中转站条目；只改副本，不动原文件。 */
+  transferRename: (id: string, name: string) => Promise<Result<TransferItem>>;
+  /** 在指定目录下新建文件夹，返回新目录的绝对路径。 */
+  transferMkdir: (parentPath: string) => Promise<Result<string>>;
+  /** 重命名任意本机路径（本机文件浏览用），返回新路径。 */
+  transferRenamePath: (target: string, name: string) => Promise<Result<string>>;
   transferPickFiles: () => Promise<Result<TransferItem[]>>;
   transferPickFolder: () => Promise<Result<TransferItem[]>>;
+  /** 只弹选择框，返回路径；由渲染层统一走带进度的 transferAdd。 */
+  transferPickPaths: (kind: 'files' | 'folder') => Promise<Result<string[]>>;
+  transferOpenRoot: () => Promise<Result<boolean>>;
+  transferTouch: (id: string) => Promise<Result<boolean>>;
   transferReveal: (id: string) => Promise<Result<boolean>>;
   transferOpen: (id: string) => Promise<Result<boolean>>;
   /** target 省略时复制暂存路径（兼容只传 id 的实现） */
@@ -96,15 +185,22 @@ export interface TransferApi {
   transferRemove: (id: string) => Promise<Result<boolean>>;
   transferClear: () => Promise<Result<boolean>>;
   transferStartShare: () => Promise<Result<TransferStartResult>>;
+  /** 更换局域网令牌并重启服务（旧地址立即失效）。 */
+  transferRotateShare: () => Promise<Result<TransferStartResult>>;
   transferStopShare: () => Promise<Result<boolean>>;
   transferShareState: () => Promise<Result<TransferShareState>>;
   transferShareQr: (url: string) => Promise<Result<{ dataUrl: string }>>;
   transferRoots: () => Promise<Result<TransferRoot[]>>;
-  transferBrowse: (path?: string) => Promise<Result<TransferBrowseResult>>;
+  transferBrowse: (
+    path?: string,
+    offset?: number,
+    limit?: number
+  ) => Promise<Result<TransferBrowseResult>>;
   transferPreviewPath: (path: string) => Promise<Result<{ dataUrl: string } | null>>;
   transferOpenPath: (path: string) => Promise<Result<boolean>>;
   transferRevealPath: (path: string) => Promise<Result<boolean>>;
   onTransferChanged: (cb: () => void) => () => void;
+  onTransferProgress: (cb: (progress: TransferProgress) => void) => () => void;
   /** 自绘顶栏用；未接线时渲染层退回 window.close() / 不显示最小化。 */
   transferMinimize?: () => Promise<Result<boolean>>;
   transferClose?: () => Promise<Result<boolean>>;

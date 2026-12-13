@@ -27,6 +27,7 @@ import {
   Send,
   Settings2,
   Square,
+  StickyNote,
   Volume2,
   VolumeX,
   Wrench,
@@ -46,16 +47,18 @@ import { ChatHistoryPanel } from './components/ChatHistoryPanel';
 import { ChatModelPicker, type ModelRef } from './components/ChatModelPicker';
 import { ChatMessageList } from './components/ChatMessageList';
 import { CompanionAgenda } from './components/CompanionAgenda';
+import { CompanionMemos } from './components/CompanionMemos';
 import { TransferWindow } from './TransferWindow';
 import { ToolboxWindow } from './ToolboxWindow';
 import { applyAppearance } from './lib/appearance';
 
 const PORTABLE_KEY = '__pet__';
-const DEFAULT_VIEW_ORDER: CompanionViewId[] = ['chat', 'web', 'tasks', 'transfer', 'toolbox'];
+const DEFAULT_VIEW_ORDER: CompanionViewId[] = ['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'];
 const VIEW_META: Record<CompanionViewId, { label: string; icon: typeof MessageSquare }> = {
   chat: { label: '对话', icon: MessageSquare },
   web: { label: '网页', icon: Globe2 },
   tasks: { label: '任务', icon: ListChecks },
+  memo: { label: '便签', icon: StickyNote },
   transfer: { label: '中转站', icon: FolderArchive },
   toolbox: { label: '工具', icon: Wrench }
 };
@@ -879,6 +882,7 @@ export function CompanionWindow() {
     >
       {dockState.hidden ? <div className="companion-edge" aria-hidden /> : null}
       <header className="companion-bar">
+        <span className="companion-grip" title="按住这里拖动窗口" aria-hidden />
         <span className="companion-title">拾字 · 随身</span>
         <div className="companion-tabs">
           {topViews.map((id) => {
@@ -897,7 +901,7 @@ export function CompanionWindow() {
                 onDrop={(event) => dropView(id, event)}
                 onClick={() => setTab(id)}
               >
-                <Icon size={13} /> {meta.label}
+                <Icon size={13} /> <span className="companion-tab-label">{meta.label}</span>
               </button>
             );
           })}
@@ -951,7 +955,7 @@ export function CompanionWindow() {
           }}
         >
           {dockState.docked ? <PanelRight size={14} /> : <PanelRightClose size={14} />}
-          {dockState.docked ? '取消贴边' : '贴边'}
+          <span className="companion-action-label">{dockState.docked ? '取消贴边' : '贴边'}</span>
         </button>
         <button
           className="companion-action"
@@ -1711,6 +1715,8 @@ export function CompanionWindow() {
         </div>
       ) : tab === 'tasks' ? (
         <CompanionAgenda request={agendaRequest} />
+      ) : tab === 'memo' ? (
+        <CompanionMemos />
       ) : tab === 'transfer' ? (
         <div className="companion-embedded">
           <TransferWindow embedded />

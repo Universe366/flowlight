@@ -128,3 +128,5 @@ export {
   saveSummary
 } from './library/summaries';
 export { getNote, getNoteVersion, listNoteVersions, saveNote } from './library/notes';
+
+export { createMemo, listMemos, removeMemo, updateMemo } from './library/memos';

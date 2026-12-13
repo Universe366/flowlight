@@ -1,21 +1,30 @@
 import { BrowserWindow, app, clipboard, dialog, nativeImage, nativeTheme, shell } from 'electron';
+import type { WebContents } from 'electron';
 import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import QRCode from 'qrcode';
 import type { AddressInfo, Socket } from 'node:net';
 import type {
+  TransferAddResult,
+  TransferAddSkip,
   TransferBrowseEntry,
   TransferBrowseResult,
+  TransferConfig,
   TransferCopyTarget,
   TransferItem,
   TransferKind,
+  TransferProgress,
   TransferRoot,
   TransferShareState,
-  TransferStartResult
+  TransferStartResult,
+  TransferUsage
 } from '../shared/transfer';
+import { sendFolderZip, zipFileName } from './transferZip';
 
 /**
  * 文件中转站（主进程）。
@@ -26,7 +35,7 @@ import type {
 
 /* ---------------- 常量与工具 ---------------- */
 
-const INDEX_VERSION = 1;
+const INDEX_VERSION = 2;
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024 * 1024;
 const MAX_THUMBS = 80;
 const PREVIEW_MAX_SIDE = 1280;
@@ -34,6 +43,12 @@ const PREVIEW_MAX_SIDE = 1280;
 const PREVIEW_ITEM_LIMIT = 40;
 const THUMB_SIDE = 320;
 const YIELD_EVERY = 6;
+const BROWSE_PAGE_SIZE = 500;
+const MAX_TAGS = 8;
+const MAX_TAG_LENGTH = 16;
+const SHARE_TTL = 24 * 60 * 60 * 1000;
+const DEFAULT_AUTO_CLEAN_DAYS = 30;
+const execFileAsync = promisify(execFile);
 
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.avif']);
 const ILLEGAL_NAME_CHARS = '<>:"/\\|?*';
@@ -82,12 +97,19 @@ interface StoredItem {
   size: number;
   createdAt: number;
   originalPath: string;
+  favorite?: boolean;
+  tags?: string[];
+  lastOpenedAt?: number;
+  deletedAt?: number;
 }
 
 let items: StoredItem[] | null = null;
 let loadPromise: Promise<StoredItem[]> | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let transferWindow: BrowserWindow | null = null;
+let config: TransferConfig | null = null;
+let autoCleanRan = false;
+const cancelledBatches = new Set<string>();
 
 function transferRoot(): string {
   return path.join(app.getPath('userData'), 'transfer');
@@ -140,7 +162,15 @@ async function loadIndexFile(): Promise<StoredItem[]> {
       kind: item.kind,
       size: Math.max(0, Math.round(item.size)),
       createdAt: item.createdAt,
-      originalPath: typeof item.originalPath === 'string' ? item.originalPath : ''
+      originalPath: typeof item.originalPath === 'string' ? item.originalPath : '',
+      ...(typeof item.favorite === 'boolean' ? { favorite: item.favorite } : {}),
+      ...(Array.isArray(item.tags) ? { tags: normalizeTags(item.tags) } : {}),
+      ...(typeof item.lastOpenedAt === 'number' && item.lastOpenedAt > 0
+        ? { lastOpenedAt: item.lastOpenedAt }
+        : {}),
+      ...(typeof item.deletedAt === 'number' && item.deletedAt > 0
+        ? { deletedAt: item.deletedAt }
+        : {})
     }));
   } catch (error) {
     // 索引坏了先留一份备份，别把用户已复制的文件变成孤儿。
@@ -188,6 +218,27 @@ function safeName(raw: string): string {
   out = out.replace(/[. ]+$/, '').trim();
   if (out.length > 120) out = out.slice(0, 120);
   return out || '未命名';
+}
+
+function normalizeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const value of raw) {
+    const tag = String(value || '').trim().slice(0, MAX_TAG_LENGTH);
+    if (!tag || seen.has(tag)) continue;
+    seen.add(tag);
+    tags.push(tag);
+    if (tags.length >= MAX_TAGS) break;
+  }
+  return tags;
+}
+
+function withPreservedExt(name: string, proposed: string): string {
+  const ext = path.extname(name);
+  if (!ext) return proposed;
+  if (path.extname(proposed)) return proposed;
+  return proposed + ext;
 }
 
 function extOf(name: string, kind: TransferKind): string {
@@ -279,7 +330,11 @@ function toTransferItem(record: StoredItem): TransferItem {
     originalPath: record.originalPath,
     storedPath: storedPathOf(record),
     ext,
-    isImage: isImageName(record.name, record.kind)
+    isImage: isImageName(record.name, record.kind),
+    ...(record.favorite ? { favorite: true } : {}),
+    ...(record.tags?.length ? { tags: record.tags } : {}),
+    ...(record.lastOpenedAt ? { lastOpenedAt: record.lastOpenedAt } : {}),
+    ...(record.deletedAt ? { deletedAt: record.deletedAt } : {})
   };
 }
 
@@ -289,6 +344,14 @@ async function buildTransferItems(list: StoredItem[]): Promise<TransferItem[]> {
   let previews = 0;
   for (const record of list) {
     const item = toTransferItem(record);
+    if (record.originalPath) {
+      try {
+        await fs.access(record.originalPath);
+        item.sourceExists = true;
+      } catch {
+        item.sourceExists = false;
+      }
+    }
     if (item.isImage) {
       const media = await imageMedia(record);
       if (media.thumb) item.thumb = media.thumb;
@@ -305,9 +368,127 @@ async function buildTransferItems(list: StoredItem[]): Promise<TransferItem[]> {
 }
 
 export async function listTransferItems(): Promise<TransferItem[]> {
+  await maybeAutoCleanTrash();
   const list = await ensureItems();
-  const sorted = [...list].sort((a, b) => b.createdAt - a.createdAt);
+  const sorted = list.filter((item) => !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt);
   return buildTransferItems(sorted);
+}
+
+export async function listTransferTrash(): Promise<TransferItem[]> {
+  await maybeAutoCleanTrash();
+  const list = await ensureItems();
+  const sorted = list
+    .filter((item) => Boolean(item.deletedAt))
+    .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+  return buildTransferItems(sorted);
+}
+
+/* ---------------- 配置 / 容量 / 回收站 ---------------- */
+
+function configPath(): string {
+  return path.join(transferRoot(), 'config.json');
+}
+
+async function ensureConfig(): Promise<TransferConfig> {
+  if (config) return config;
+  try {
+    const raw = await fs.readFile(configPath(), 'utf8');
+    const parsed = JSON.parse(raw) as Partial<TransferConfig>;
+    const days = Number(parsed.autoCleanDays);
+    config = { autoCleanDays: Number.isFinite(days) ? Math.min(365, Math.max(0, Math.round(days))) : DEFAULT_AUTO_CLEAN_DAYS };
+  } catch {
+    config = { autoCleanDays: DEFAULT_AUTO_CLEAN_DAYS };
+  }
+  return config;
+}
+
+export async function getTransferConfig(): Promise<TransferConfig> {
+  return { ...(await ensureConfig()) };
+}
+
+export async function setTransferConfig(rawDays: number): Promise<TransferConfig> {
+  const days = Number(rawDays);
+  const next: TransferConfig = {
+    autoCleanDays: Number.isFinite(days) ? Math.min(365, Math.max(0, Math.round(days))) : DEFAULT_AUTO_CLEAN_DAYS
+  };
+  config = next;
+  const file = configPath();
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const tmp = file + '.tmp';
+  await fs.writeFile(tmp, JSON.stringify(next, null, 2), 'utf8');
+  await fs.rename(tmp, file);
+  await maybeAutoCleanTrash(true);
+  return { ...next };
+}
+
+async function purgeRecords(records: StoredItem[]): Promise<void> {
+  const list = await ensureItems();
+  const victims = new Set(records.map((record) => record.id));
+  for (const record of records) {
+    try {
+      await fs.rm(path.join(filesRoot(), record.id), { recursive: true, force: true });
+    } catch (error) {
+      console.warn('[transfer] 彻底删除失败:', messageOf(error));
+    }
+    thumbCache.delete(record.id);
+  }
+  items = list.filter((record) => !victims.has(record.id));
+  await scheduleIndexWrite();
+  emitTransferChanged();
+}
+
+export async function maybeAutoCleanTrash(force = false): Promise<void> {
+  if (autoCleanRan && !force) return;
+  autoCleanRan = true;
+  const { autoCleanDays } = await ensureConfig();
+  if (!autoCleanDays) return;
+  const cutoff = Date.now() - autoCleanDays * 24 * 60 * 60 * 1000;
+  const list = await ensureItems();
+  const expired = list.filter((record) => record.deletedAt && record.deletedAt < cutoff);
+  if (expired.length) await purgeRecords(expired);
+}
+
+export async function transferUsage(): Promise<TransferUsage> {
+  const { autoCleanDays } = await ensureConfig();
+  const list = await ensureItems();
+  let activeCount = 0;
+  let activeSize = 0;
+  let trashCount = 0;
+  let trashSize = 0;
+  for (const record of list) {
+    if (record.deletedAt) {
+      trashCount += 1;
+      trashSize += record.size || 0;
+    } else {
+      activeCount += 1;
+      activeSize += record.size || 0;
+    }
+  }
+  return { activeCount, activeSize, trashCount, trashSize, autoCleanDays };
+}
+
+export async function restoreTransferItem(id: string): Promise<boolean> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  if (!record.deletedAt) return true;
+  delete record.deletedAt;
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  return true;
+}
+
+export async function purgeTransferItem(id: string): Promise<boolean> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  await purgeRecords([record]);
+  return true;
+}
+
+export async function clearTransferTrash(): Promise<boolean> {
+  const list = await ensureItems();
+  const trash = list.filter((record) => Boolean(record.deletedAt));
+  if (trash.length) await purgeRecords(trash);
+  return true;
 }
 
 function findRecord(list: StoredItem[], id: string): StoredItem {
@@ -318,14 +499,92 @@ function findRecord(list: StoredItem[], id: string): StoredItem {
 }
 
 /** 把一批本地路径复制进中转站；单项失败会清理半成品目录。 */
-export async function addTransferPaths(paths: string[]): Promise<TransferItem[]> {
+function isBatchCancelled(batchId: string): boolean {
+  return cancelledBatches.has(batchId);
+}
+
+function throwIfCancelled(batchId: string): void {
+  if (isBatchCancelled(batchId)) throw new Error('已取消');
+}
+
+async function copyFileWithProgress(
+  source: string,
+  destination: string,
+  batchId: string,
+  onBytes: (bytes: number) => void
+): Promise<void> {
+  await fs.mkdir(path.dirname(destination), { recursive: true });
+  const input = createReadStream(source);
+  const output = createWriteStream(destination, { flags: 'wx' });
+  let outputError: Error | null = null;
+  output.on('error', (error: Error) => {
+    outputError = error;
+  });
+  try {
+    for await (const chunk of input) {
+      throwIfCancelled(batchId);
+      if (outputError) throw outputError;
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      await new Promise<void>((resolve, reject) => {
+        output.write(buffer, (error) => (error ? reject(error) : resolve()));
+      });
+      onBytes(buffer.length);
+    }
+    await new Promise<void>((resolve, reject) => {
+      output.once('error', reject);
+      output.end(resolve);
+    });
+  } catch (error) {
+    input.destroy();
+    output.destroy();
+    throw error;
+  }
+}
+
+async function copyFolderWithProgress(
+  source: string,
+  destination: string,
+  batchId: string,
+  onBytes: (bytes: number) => void
+): Promise<void> {
+  await fs.mkdir(destination, { recursive: true });
+  const entries = await fs.readdir(source, { withFileTypes: true });
+  for (const entry of entries) {
+    throwIfCancelled(batchId);
+    const from = path.join(source, entry.name);
+    const to = path.join(destination, entry.name);
+    if (entry.isDirectory()) await copyFolderWithProgress(from, to, batchId, onBytes);
+    else if (entry.isFile()) await copyFileWithProgress(from, to, batchId, onBytes);
+  }
+}
+
+export async function addTransferPaths(
+  paths: string[],
+  options: { batchId?: string; allowDuplicate?: boolean } = {}
+): Promise<TransferAddResult> {
   const list = await ensureItems();
   const added: StoredItem[] = [];
-  const errors: string[] = [];
-  const sources = Array.isArray(paths) ? paths : [];
-  for (const raw of sources) {
-    const source = String(raw || '').trim();
-    if (!source) continue;
+  const skipped: TransferAddSkip[] = [];
+  const failed: TransferAddSkip[] = [];
+  const sources = (Array.isArray(paths) ? paths : []).map((item) => String(item || '').trim()).filter(Boolean);
+  const batchId = String(options.batchId || crypto.randomUUID());
+  const total = sources.length;
+  let cancelled = false;
+  let lastEmit = 0;
+  const active = list.filter((record) => !record.deletedAt);
+  const emitProgress = (progress: Omit<TransferProgress, 'batchId'>) => {
+    const now = Date.now();
+    if (progress.phase === 'copying' && now - lastEmit < 120) return;
+    lastEmit = now;
+    broadcastTransferProgress({ ...progress, batchId });
+  };
+
+  for (let index = 0; index < sources.length; index += 1) {
+    if (isBatchCancelled(batchId)) {
+      cancelled = true;
+      break;
+    }
+    const source = sources[index];
     const label = path.basename(source) || source;
     let targetDir = '';
     try {
@@ -336,18 +595,64 @@ export async function addTransferPaths(paths: string[]): Promise<TransferItem[]>
       const stat = await fs.stat(source);
       const kind: TransferKind = stat.isDirectory() ? 'folder' : 'file';
       if (!stat.isDirectory() && !stat.isFile()) throw new Error('只支持文件和文件夹');
-      const id = crypto.randomUUID();
+      if (path.parse(path.resolve(source)).root === path.resolve(source)) {
+        throw new Error('不能把磁盘根目录整个加入中转站');
+      }
       const name = safeName(path.basename(source) || label);
+      const duplicate = options.allowDuplicate
+        ? undefined
+        : active.find(
+            (record) =>
+              record.name === name &&
+              record.kind === kind &&
+              (kind === 'folder' || record.size === stat.size)
+          );
+      if (duplicate) {
+        skipped.push({ name: label, reason: '同名同大小已在中转站里' });
+        continue;
+      }
+      const id = crypto.randomUUID();
       targetDir = path.join(filesRoot(), id);
       await fs.mkdir(targetDir, { recursive: true });
       const destination = path.join(targetDir, name);
+      const expectedBytes = kind === 'folder' ? await folderSize(source) : stat.size;
+      let copiedBytes = 0;
+      const onBytes = (bytes: number) => {
+        copiedBytes += bytes;
+        emitProgress({
+          phase: 'copying',
+          name: label,
+          index: index + 1,
+          total,
+          bytes: copiedBytes,
+          totalBytes: expectedBytes
+        });
+      };
+      emitProgress({
+        phase: 'copying',
+        name: label,
+        index: index + 1,
+        total,
+        bytes: 0,
+        totalBytes: expectedBytes
+      });
       if (kind === 'folder') {
-        await fs.cp(source, destination, { recursive: true, force: false, errorOnExist: true });
+        await copyFolderWithProgress(source, destination, batchId, onBytes);
       } else {
-        await fs.copyFile(source, destination);
+        await copyFileWithProgress(source, destination, batchId, onBytes);
       }
-      const size = kind === 'folder' ? await folderSize(destination) : (await fs.stat(destination)).size;
-      added.push({ id, name, kind, size, createdAt: Date.now(), originalPath: source });
+      const size = kind === 'folder' ? copiedBytes : (await fs.stat(destination)).size;
+      const record: StoredItem = {
+        id,
+        name,
+        kind,
+        size,
+        createdAt: Date.now(),
+        originalPath: source,
+        tags: []
+      };
+      added.push(record);
+      active.push(record);
     } catch (error) {
       if (targetDir) {
         try {
@@ -356,20 +661,41 @@ export async function addTransferPaths(paths: string[]): Promise<TransferItem[]>
           // ignore
         }
       }
-      errors.push('「' + label + '」：' + messageOf(error));
+      if (isBatchCancelled(batchId) || messageOf(error) === '已取消') {
+        cancelled = true;
+        break;
+      }
+      failed.push({ name: label, reason: messageOf(error) });
     }
   }
+
+  cancelledBatches.delete(batchId);
   if (added.length) {
     list.push(...added);
     await scheduleIndexWrite();
     emitTransferChanged();
   }
-  if (errors.length) {
-    throw new Error(
-      errors.length === 1 ? errors[0] : '有 ' + errors.length + ' 项没有复制成功：\n' + errors.join('\n')
-    );
-  }
-  return added.map(toTransferItem);
+  emitProgress({
+    phase: cancelled ? 'cancelled' : 'done',
+    name: '',
+    index: added.length,
+    total,
+    bytes: 0,
+    totalBytes: 0
+  });
+  return {
+    added: await buildTransferItems(added),
+    skipped,
+    failed,
+    ...(cancelled ? { cancelled: true } : {})
+  };
+}
+
+export function cancelTransferAdd(batchId: string): boolean {
+  const id = String(batchId || '');
+  if (!id) return false;
+  cancelledBatches.add(id);
+  return true;
 }
 
 export async function pickTransferFiles(): Promise<TransferItem[]> {
@@ -383,7 +709,234 @@ export async function pickTransferFiles(): Promise<TransferItem[]> {
     ? await dialog.showOpenDialog(parent, options)
     : await dialog.showOpenDialog(options);
   if (result.canceled || !result.filePaths.length) return [];
-  return addTransferPaths(result.filePaths);
+  return (await addTransferPaths(result.filePaths)).added;
+}
+
+/** 在中转站里新建空文件夹；不会碰任何原文件。 */
+export async function createTransferFolder(rawName?: string): Promise<TransferItem> {
+  const list = await ensureItems();
+  const requested = String(rawName ?? '').trim();
+  const name = safeName(requested || '新建文件夹');
+  const id = crypto.randomUUID();
+  const targetDir = path.join(filesRoot(), id);
+  await fs.mkdir(path.join(targetDir, name), { recursive: true });
+  const record: StoredItem = {
+    id,
+    name,
+    kind: 'folder',
+    size: 0,
+    createdAt: Date.now(),
+    originalPath: ''
+  };
+  list.push(record);
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  return toTransferItem(record);
+}
+
+/** 重命名中转站条目：只改副本文件名，原文件与 originalPath 保持不变。 */
+export async function renameTransferItem(id: string, rawName: string): Promise<TransferItem> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  const requested = String(rawName ?? '').trim();
+  if (!requested) throw new Error('名称不能为空');
+  const name = safeName(
+    record.kind === 'file' ? withPreservedExt(record.name, requested) : requested
+  );
+  if (name === record.name) return toTransferItem(record);
+  const from = storedPathOf(record);
+  const to = path.join(path.dirname(from), name);
+  await fs.access(from);
+  // Windows 大小写不敏感：只改大小写时 to 指向同一个文件，不能当成冲突。
+  const samePath = process.platform === 'win32' ? from.toLowerCase() === to.toLowerCase() : from === to;
+  if (!samePath) {
+    try {
+      await fs.access(to);
+      throw new Error('同一位置已经有「' + name + '」了');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  await fs.rename(from, to);
+  record.name = name;
+  thumbCache.delete(record.id);
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  const item = toTransferItem(record);
+  if (item.isImage) {
+    const media = await imageMedia(record);
+    if (media.thumb) item.thumb = media.thumb;
+    if (media.preview) item.preview = media.preview;
+  }
+  return item;
+}
+
+function uniqueActiveName(list: StoredItem[], proposed: string, kind: TransferKind): string {
+  const ext = kind === 'file' ? path.extname(proposed) : '';
+  const base = ext ? proposed.slice(0, -ext.length) : proposed;
+  const taken = new Set(
+    list.filter((record) => !record.deletedAt).map((record) => record.name.toLowerCase())
+  );
+  let name = proposed;
+  let index = 2;
+  while (taken.has(name.toLowerCase())) {
+    name = base + ' (' + index + ')' + ext;
+    index += 1;
+  }
+  return name;
+}
+
+export async function duplicateTransferItem(id: string): Promise<TransferItem> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  if (record.deletedAt) throw new Error('回收站里的内容不能复制');
+  const newId = crypto.randomUUID();
+  const proposed = record.kind === 'folder' ? record.name + ' 副本' : record.name.replace(/(\.[^.]+)?$/, ' 副本$1');
+  const name = uniqueActiveName(list, safeName(proposed), record.kind);
+  const targetDir = path.join(filesRoot(), newId);
+  await fs.mkdir(targetDir, { recursive: true });
+  await fs.cp(storedPathOf(record), path.join(targetDir, name), { recursive: true, force: false, errorOnExist: true });
+  const copy: StoredItem = {
+    id: newId,
+    name,
+    kind: record.kind,
+    size: record.size,
+    createdAt: Date.now(),
+    originalPath: record.originalPath,
+    ...(record.tags?.length ? { tags: [...record.tags] } : {})
+  };
+  list.push(copy);
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  const item = toTransferItem(copy);
+  if (item.isImage) {
+    const media = await imageMedia(copy);
+    if (media.thumb) item.thumb = media.thumb;
+    if (media.preview) item.preview = media.preview;
+  }
+  return item;
+}
+
+/** 把渲染层截图/剪贴板图片直接存进中转站。 */
+export async function addTransferImage(dataUrl: string, rawName?: string): Promise<TransferItem> {
+  const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i.exec(String(dataUrl || ''));
+  if (!match) throw new Error('图片格式不支持');
+  const list = await ensureItems();
+  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+  const stamp = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const fallback =
+    '截图-' +
+    stamp.getFullYear() +
+    pad(stamp.getMonth() + 1) +
+    pad(stamp.getDate()) +
+    '-' +
+    pad(stamp.getHours()) +
+    pad(stamp.getMinutes()) +
+    pad(stamp.getSeconds()) +
+    '.' +
+    ext;
+  const requested = String(rawName || '').trim() || fallback;
+  const withExt = path.extname(requested) ? requested : requested + '.' + ext;
+  const name = uniqueActiveName(list, safeName(withExt), 'file');
+  const buffer = Buffer.from(match[2], 'base64');
+  if (!buffer.length) throw new Error('图片内容为空');
+  if (buffer.length > 30 * 1024 * 1024) throw new Error('图片太大（上限 30 MB）');
+  const id = crypto.randomUUID();
+  const dir = path.join(filesRoot(), id);
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, name), buffer);
+  const record: StoredItem = {
+    id,
+    name,
+    kind: 'file',
+    size: buffer.length,
+    createdAt: Date.now(),
+    originalPath: '',
+    tags: []
+  };
+  list.push(record);
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  const item = toTransferItem(record);
+  const media = await imageMedia(record);
+  if (media.thumb) item.thumb = media.thumb;
+  if (media.preview) item.preview = media.preview;
+  return item;
+}
+
+/** 粘贴系统剪贴板：优先文件列表（Windows），其次图片。 */
+export async function pasteTransferClipboard(): Promise<TransferAddResult> {
+  if (process.platform === 'win32') {
+    try {
+      const { stdout } = await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          'Get-Clipboard -Format FileDropList | ForEach-Object { $_.FullName }'
+        ],
+        { timeout: 2500, windowsHide: true }
+      );
+      const paths = String(stdout || '')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (paths.length) return addTransferPaths(paths);
+    } catch {
+      // 剪贴板里没有文件、或 PowerShell 不可用时继续尝试图片
+    }
+  }
+  const image = await clipboardImage();
+  if (!image.isEmpty()) {
+    const item = await addTransferImage(image.toDataURL());
+    return { added: [item], skipped: [], failed: [] };
+  }
+  return { added: [], skipped: [], failed: [] };
+}
+
+async function clipboardImage(): Promise<Electron.NativeImage> {
+  try {
+    const items = await clipboard.read();
+    for (const item of items) {
+      const type = item.types.find((value) => value.startsWith('image/'));
+      if (!type) continue;
+      const payload = (await item.getType(type)) as Blob;
+      if (!payload || typeof payload.arrayBuffer !== 'function') continue;
+      const image = nativeImage.createFromBuffer(Buffer.from(await payload.arrayBuffer()));
+      if (!image.isEmpty()) return image;
+    }
+  } catch {
+    // 剪贴板没有图片或平台不支持读取
+  }
+  return nativeImage.createEmpty();
+}
+
+export async function toggleTransferFavorite(id: string): Promise<boolean> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  record.favorite = !record.favorite;
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  return Boolean(record.favorite);
+}
+
+export async function setTransferTags(id: string, rawTags: unknown): Promise<string[]> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  record.tags = normalizeTags(rawTags);
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  return record.tags;
+}
+
+export async function touchTransferItem(id: string): Promise<boolean> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  record.lastOpenedAt = Date.now();
+  await scheduleIndexWrite();
+  return true;
 }
 
 export async function pickTransferFolder(): Promise<TransferItem[]> {
@@ -397,7 +950,37 @@ export async function pickTransferFolder(): Promise<TransferItem[]> {
     ? await dialog.showOpenDialog(parent, options)
     : await dialog.showOpenDialog(options);
   if (result.canceled || !result.filePaths.length) return [];
-  return addTransferPaths(result.filePaths);
+  return (await addTransferPaths(result.filePaths)).added;
+}
+
+/** 只选路径，不复制；渲染层拿到后统一走带进度/可取消的 transferAdd。 */
+export async function pickTransferPaths(kind: 'files' | 'folder'): Promise<string[]> {
+  const options: Electron.OpenDialogOptions =
+    kind === 'folder'
+      ? {
+          title: '选择要放入中转站的文件夹',
+          buttonLabel: '选择',
+          properties: ['openDirectory', 'multiSelections']
+        }
+      : {
+          title: '选择要放入中转站的文件',
+          buttonLabel: '选择',
+          properties: ['openFile', 'multiSelections']
+        };
+  const parent = parentWindow();
+  const result = parent
+    ? await dialog.showOpenDialog(parent, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths.length) return [];
+  return result.filePaths;
+}
+
+export async function openTransferRoot(): Promise<boolean> {
+  const root = transferRoot();
+  await fs.mkdir(root, { recursive: true });
+  const error = await shell.openPath(root);
+  if (error) throw new Error(error);
+  return true;
 }
 
 function parentWindow(): BrowserWindow | null {
@@ -408,10 +991,7 @@ function parentWindow(): BrowserWindow | null {
 export async function removeTransferItem(id: string): Promise<boolean> {
   const list = await ensureItems();
   const record = findRecord(list, id);
-  await fs.rm(path.join(filesRoot(), record.id), { recursive: true, force: true });
-  const next = list.filter((item) => item.id !== record.id);
-  items = next;
-  thumbCache.delete(record.id);
+  if (!record.deletedAt) record.deletedAt = Date.now();
   await scheduleIndexWrite();
   emitTransferChanged();
   return true;
@@ -419,28 +999,10 @@ export async function removeTransferItem(id: string): Promise<boolean> {
 
 export async function clearTransferItems(): Promise<boolean> {
   const list = await ensureItems();
+  const now = Date.now();
   for (const record of list) {
-    try {
-      await fs.rm(path.join(filesRoot(), record.id), { recursive: true, force: true });
-    } catch (error) {
-      console.warn('[transfer] 删除失败:', messageOf(error));
-    }
+    if (!record.deletedAt) record.deletedAt = now;
   }
-  // 顺手清掉没有索引记录的孤儿目录。
-  try {
-    const entries = await fs.readdir(filesRoot(), { withFileTypes: true });
-    for (const entry of entries) {
-      try {
-        await fs.rm(path.join(filesRoot(), entry.name), { recursive: true, force: true });
-      } catch {
-        // ignore
-      }
-    }
-  } catch {
-    // files 目录本来就不存在时忽略
-  }
-  items = [];
-  thumbCache.clear();
   await scheduleIndexWrite();
   emitTransferChanged();
   return true;
@@ -449,6 +1011,7 @@ export async function clearTransferItems(): Promise<boolean> {
 export async function revealTransferItem(id: string): Promise<boolean> {
   const list = await ensureItems();
   const record = findRecord(list, id);
+  if (record.deletedAt) throw new Error('这条在回收站里，请先恢复');
   const file = storedPathOf(record);
   await fs.access(file);
   shell.showItemInFolder(file);
@@ -458,8 +1021,11 @@ export async function revealTransferItem(id: string): Promise<boolean> {
 export async function openTransferItem(id: string): Promise<boolean> {
   const list = await ensureItems();
   const record = findRecord(list, id);
+  if (record.deletedAt) throw new Error('这条在回收站里，请先恢复');
   const error = await shell.openPath(storedPathOf(record));
   if (error) throw new Error(error);
+  record.lastOpenedAt = Date.now();
+  await scheduleIndexWrite();
   return true;
 }
 
@@ -468,13 +1034,50 @@ export async function copyTransferPath(id: string, target?: TransferCopyTarget):
   const record = findRecord(list, id);
   const text = target === 'original' ? record.originalPath : storedPathOf(record);
   if (!text) return false;
-  clipboard.writeText(text);
+  if (target === 'original') {
+    try {
+      await fs.access(text);
+    } catch {
+      throw new Error('原文件已经移动或删除，原路径已失效');
+    }
+  }
+  await clipboard.writeText(text);
   return true;
 }
 
 /* ---------------- 本机文件浏览（中转站当文件启动器） ---------------- */
 
-export function transferRoots(): TransferRoot[] {
+let driveCache: { at: number; roots: TransferRoot[] } | null = null;
+
+async function driveRoots(): Promise<TransferRoot[]> {
+  if (process.platform !== 'win32') return [];
+  if (driveCache && Date.now() - driveCache.at < 30_000) return driveCache.roots;
+  try {
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        'Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root }'
+      ],
+      { timeout: 2500, windowsHide: true }
+    );
+    const roots: TransferRoot[] = [];
+    for (const line of String(stdout || '').split(/\r?\n/)) {
+      const value = line.trim();
+      if (!/^[a-zA-Z]:\\$/.test(value)) continue;
+      roots.push({ name: value.slice(0, 2), path: value, kind: 'drive' });
+    }
+    driveCache = { at: Date.now(), roots };
+    return roots;
+  } catch {
+    driveCache = { at: Date.now(), roots: [] };
+    return [];
+  }
+}
+
+export async function transferRoots(): Promise<TransferRoot[]> {
   const roots: TransferRoot[] = [
     { name: '主目录', path: app.getPath('home'), kind: 'home' },
     { name: '桌面', path: app.getPath('desktop'), kind: 'desktop' },
@@ -482,23 +1085,42 @@ export function transferRoots(): TransferRoot[] {
     { name: '文档', path: app.getPath('documents'), kind: 'documents' },
     { name: '图片', path: app.getPath('pictures'), kind: 'pictures' }
   ];
+  const drives = await driveRoots();
   const seen = new Set<string>();
-  return roots.filter((item) => {
-    if (!item.path || seen.has(item.path)) return false;
-    seen.add(item.path);
-    return true;
-  });
+  const result: TransferRoot[] = [];
+  for (const item of [...roots, ...drives]) {
+    if (!item.path) continue;
+    const key = item.path.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(item);
+  }
+  return result;
 }
 
-/** 浏览任意本机目录；不传 path 时从主目录开始。 */
-export async function browseTransferPath(raw?: string): Promise<TransferBrowseResult> {
+/** 浏览任意本机目录；不传 path 时从主目录开始。offset/limit 用于分页。 */
+export async function browseTransferPath(
+  raw?: string,
+  rawOffset = 0,
+  rawLimit = BROWSE_PAGE_SIZE
+): Promise<TransferBrowseResult> {
   const requested = String(raw || '').trim() || app.getPath('home');
   const target = path.resolve(requested);
   const stat = await fs.stat(target);
   if (!stat.isDirectory()) throw new Error('只能打开文件夹');
-  const entries: TransferBrowseEntry[] = [];
   const dirents = await fs.readdir(target, { withFileTypes: true });
-  for (const dirent of dirents.slice(0, 600)) {
+  dirents.sort((left, right) => {
+    const leftFolder = left.isDirectory();
+    const rightFolder = right.isDirectory();
+    if (leftFolder !== rightFolder) return leftFolder ? -1 : 1;
+    return left.name.localeCompare(right.name, 'zh-CN', { numeric: true });
+  });
+  const total = dirents.length;
+  const offset = Math.min(Math.max(0, Math.round(Number(rawOffset) || 0)), total);
+  const limit = Math.min(2000, Math.max(1, Math.round(Number(rawLimit) || BROWSE_PAGE_SIZE)));
+  const page = dirents.slice(offset, offset + limit);
+  const entries: TransferBrowseEntry[] = [];
+  for (const dirent of page) {
     const full = path.join(target, dirent.name);
     try {
       const info = await fs.stat(full);
@@ -516,15 +1138,14 @@ export async function browseTransferPath(raw?: string): Promise<TransferBrowseRe
       // 单个文件无权限不影响整个目录
     }
   }
-  entries.sort((left, right) => {
-    if (left.kind !== right.kind) return left.kind === 'folder' ? -1 : 1;
-    return left.name.localeCompare(right.name, 'zh-CN');
-  });
   const parent = path.dirname(target);
   return {
     path: target,
     parent: parent && parent !== target ? parent : null,
-    entries
+    entries,
+    total,
+    offset,
+    hasMore: offset + page.length < total
   };
 }
 
@@ -564,6 +1185,96 @@ export async function revealAnyPath(raw: string): Promise<boolean> {
   return true;
 }
 
+/** 在指定目录下新建一个不重名的「新建文件夹」。 */
+export async function createFolderInPath(rawParent: string): Promise<string> {
+  const parent = path.resolve(String(rawParent || '').trim());
+  const stat = await fs.stat(parent);
+  if (!stat.isDirectory()) throw new Error('只能在这里新建文件夹');
+  let name = '新建文件夹';
+  let index = 2;
+  for (;;) {
+    const candidate = path.join(parent, name);
+    try {
+      await fs.access(candidate);
+      name = '新建文件夹 (' + index + ')';
+      index += 1;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      await fs.mkdir(candidate);
+      return candidate;
+    }
+  }
+}
+
+/** 重命名本机路径（本机文件浏览用）；返回新路径。 */
+export async function renameAnyPath(raw: string, rawName: string): Promise<string> {
+  const target = path.resolve(String(raw || '').trim());
+  const requested = String(rawName ?? '').trim();
+  if (!requested) throw new Error('名称不能为空');
+  const name = safeName(withPreservedExt(path.basename(String(raw || '')), requested));
+  const from = target;
+  const to = path.join(path.dirname(from), name);
+  if (from === to) return to;
+  await fs.access(from);
+  const samePath = process.platform === 'win32' ? from.toLowerCase() === to.toLowerCase() : from === to;
+  if (!samePath) {
+    try {
+      await fs.access(to);
+      throw new Error('同一位置已经有「' + name + '」了');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  await fs.rename(from, to);
+  return to;
+}
+
+/** 删除中转站副本里的一个子项（只允许 transfer 目录内）；同时刷新所属条目的大小。 */
+export async function removeAnyPath(raw: string): Promise<boolean> {
+  const target = path.resolve(String(raw || '').trim());
+  const root = path.resolve(transferRoot()) + path.sep;
+  if (!target.startsWith(root) || target === path.resolve(transferRoot())) {
+    throw new Error('只能删除中转站里的副本');
+  }
+  const list = await ensureItems();
+  const record = list.find((item) => {
+    const stored = storedPathOf(item);
+    return target === stored || target.startsWith(stored + path.sep);
+  });
+  if (!record) throw new Error('这条内容已经不在中转站里了');
+  if (target === storedPathOf(record)) {
+    if (!record.deletedAt) record.deletedAt = Date.now();
+  } else {
+    await fs.rm(target, { recursive: true, force: true });
+    record.size = record.kind === 'folder' ? await folderSize(storedPathOf(record)) : record.size;
+  }
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  return true;
+}
+
+const DRAG_ICON = nativeImage.createFromBuffer(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64'
+  )
+);
+
+/** 从列表把文件/文件夹拖到资源管理器或聊天窗口。 */
+export async function startDragTransfer(id: string, contents: WebContents): Promise<boolean> {
+  const list = await ensureItems();
+  const record = findRecord(list, id);
+  contents.startDrag({ file: storedPathOf(record), icon: DRAG_ICON });
+  return true;
+}
+
+export async function startDragAnyPath(raw: string, contents: WebContents): Promise<boolean> {
+  const target = path.resolve(String(raw || '').trim());
+  await fs.access(target);
+  contents.startDrag({ file: target, icon: DRAG_ICON });
+  return true;
+}
+
 /* ---------------- 窗口 ---------------- */
 
 export function getTransferWindow(): BrowserWindow | null {
@@ -571,12 +1282,25 @@ export function getTransferWindow(): BrowserWindow | null {
 }
 
 export function emitTransferChanged(): void {
-  const win = getTransferWindow();
-  if (!win) return;
-  try {
-    win.webContents.send('transfer:changed');
-  } catch {
-    // 窗口正在关闭时忽略
+  // 独立窗口和随身窗口里的嵌入视图都要收到。
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed()) continue;
+    try {
+      win.webContents.send('transfer:changed');
+    } catch {
+      // 窗口正在关闭时忽略
+    }
+  }
+}
+
+function broadcastTransferProgress(progress: TransferProgress): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.isDestroyed()) continue;
+    try {
+      win.webContents.send('transfer:progress', progress);
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -638,6 +1362,7 @@ let shareServer: http.Server | null = null;
 let shareToken = '';
 let sharePort = 0;
 let shareUrls: string[] = [];
+let shareExpiresAt = 0;
 const shareSockets = new Set<Socket>();
 
 function lanUrls(port: number, token: string): string[] {
@@ -663,7 +1388,7 @@ function lanUrls(port: number, token: string): string[] {
 
 export async function startTransferShare(): Promise<TransferStartResult> {
   if (shareServer && sharePort) {
-    return { urls: shareUrls, port: sharePort, token: shareToken };
+    return { urls: shareUrls, port: sharePort, token: shareToken, expiresAt: shareExpiresAt };
   }
   const token = crypto.randomBytes(16).toString('hex');
   const server = http.createServer((request, response) => {
@@ -709,8 +1434,9 @@ export async function startTransferShare(): Promise<TransferStartResult> {
   shareToken = token;
   sharePort = port;
   shareUrls = lanUrls(port, token);
+  shareExpiresAt = Date.now() + SHARE_TTL;
   console.log('[transfer] 局域网服务已开启，端口', port);
-  return { urls: shareUrls, port, token };
+  return { urls: shareUrls, port, token, expiresAt: shareExpiresAt };
 }
 
 export function stopTransferShare(): boolean {
@@ -720,6 +1446,7 @@ export function stopTransferShare(): boolean {
   shareToken = '';
   sharePort = 0;
   shareUrls = [];
+  shareExpiresAt = 0;
   for (const socket of shareSockets) {
     try {
       socket.destroy();
@@ -749,8 +1476,15 @@ export function transferShareState(): TransferShareState {
     running: Boolean(shareServer && sharePort),
     urls: shareUrls,
     port: sharePort,
-    token: shareToken
+    token: shareToken,
+    expiresAt: shareExpiresAt
   };
+}
+
+/** 更换局域网令牌：旧地址立即失效，重新生成二维码。 */
+export async function rotateTransferShare(): Promise<TransferStartResult> {
+  stopTransferShare();
+  return startTransferShare();
 }
 
 /** 给渲染层生成二维码；主进程生成可以避开渲染层 canvas/CSP 差异。 */
@@ -828,18 +1562,25 @@ async function handleShareRequest(
       sendJson(response, 401, { ok: false, error: '令牌无效或已过期，请用窗口里显示的地址重新打开' });
       return;
     }
+    if (shareExpiresAt && Date.now() > shareExpiresAt) {
+      sendJson(response, 401, { ok: false, error: '令牌已过期，请在电脑上更换令牌' });
+      return;
+    }
     if (request.method === 'GET' && pathname === '/api/list') {
       const list = await ensureItems();
       sendJson(response, 200, {
         ok: true,
         items: [...list]
+          .filter((item) => !item.deletedAt)
           .sort((a, b) => b.createdAt - a.createdAt)
           .map((item) => ({
             id: item.id,
             name: item.name,
             kind: item.kind,
             size: item.size,
-            createdAt: item.createdAt
+            createdAt: item.createdAt,
+            favorite: Boolean(item.favorite),
+            tags: item.tags || []
           }))
       });
       return;
@@ -850,6 +1591,10 @@ async function handleShareRequest(
     }
     if (request.method === 'GET' && pathname.startsWith('/api/file/')) {
       await serveShareFile(response, pathname.slice('/api/file/'.length));
+      return;
+    }
+    if (request.method === 'GET' && pathname.startsWith('/api/zip/')) {
+      await serveShareZip(response, pathname.slice('/api/zip/'.length));
       return;
     }
     sendJson(response, 404, { ok: false, error: 'not found' });
@@ -927,12 +1672,12 @@ async function serveShareFile(response: http.ServerResponse, rawId: string): Pro
   }
   const list = await ensureItems();
   const record = list.find((item) => item.id === id);
-  if (!record) {
+  if (!record || record.deletedAt) {
     sendJson(response, 404, { ok: false, error: '条目不存在' });
     return;
   }
   if (record.kind === 'folder') {
-    sendJson(response, 400, { ok: false, error: '文件夹不能直接下载，请先在电脑上压缩' });
+    sendJson(response, 400, { ok: false, error: '文件夹请用打包下载' });
     return;
   }
   const file = storedPathOf(record);
@@ -946,6 +1691,37 @@ async function serveShareFile(response: http.ServerResponse, rawId: string): Pro
   const stream = createReadStream(file);
   stream.on('error', () => response.destroy());
   stream.pipe(response);
+}
+
+async function serveShareZip(response: http.ServerResponse, rawId: string): Promise<void> {
+  let id = rawId;
+  try {
+    id = decodeURIComponent(rawId);
+  } catch {
+    id = rawId;
+  }
+  const list = await ensureItems();
+  const record = list.find((item) => item.id === id && !item.deletedAt);
+  if (!record) {
+    sendJson(response, 404, { ok: false, error: '条目不存在' });
+    return;
+  }
+  if (record.kind !== 'folder') {
+    sendJson(response, 400, { ok: false, error: '只有文件夹可以打包下载' });
+    return;
+  }
+  response.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': contentDisposition(zipFileName(record.name)),
+    'Cache-Control': 'no-store'
+  });
+  try {
+    await sendFolderZip(storedPathOf(record), response);
+    response.end();
+  } catch (error) {
+    console.warn('[transfer] 打包下载失败:', messageOf(error));
+    response.destroy();
+  }
 }
 
 /* ---------------- 局域网页面 ---------------- */
@@ -1073,10 +1849,12 @@ const SHARE_PAGE = [
   '          link.textContent = "下载";',
   '          li.appendChild(link);',
   '        } else {',
-  '          var tag = document.createElement("span");',
-  '          tag.className = "tag";',
-  '          tag.textContent = "目录";',
-  '          li.appendChild(tag);',
+  '          var zip = document.createElement("a");',
+  '          zip.className = "dl";',
+  '          zip.href = api("/api/zip/" + encodeURIComponent(item.id));',
+  '          zip.setAttribute("download", item.name + ".zip");',
+  '          zip.textContent = "打包下载";',
+  '          li.appendChild(zip);',
   '        }',
   '        list.appendChild(li);',
   '      });',
@@ -1162,4 +1940,8 @@ export function disposeTransferHub(): void {
   thumbCache.clear();
   items = null;
   loadPromise = null;
+  config = null;
+  autoCleanRan = false;
+  cancelledBatches.clear();
+  driveCache = null;
 }

@@ -1,4 +1,4 @@
-import type { AppSettings } from '../../../../shared/types';
+import type { AppSettings, CompanionViewId } from '../../../../shared/types';
 import {
   USAGE_PROFILES,
   usageProfileOf,
@@ -18,10 +18,11 @@ const EDGE_OPTIONS: Array<{ id: AppSettings['general']['companionDockEdge']; lab
   { id: 'bottom', label: '下边' }
 ];
 
-const VIEW_LABELS: Record<'chat' | 'web' | 'tasks' | 'transfer' | 'toolbox', string> = {
+const VIEW_LABELS: Record<CompanionViewId, string> = {
   chat: '对话',
   web: '网页',
   tasks: '任务',
+  memo: '便签',
   transfer: '中转站',
   toolbox: '小工具'
 };
@@ -34,11 +35,11 @@ export function EdgeDockSection({ value, onChange }: Props) {
   const current = USAGE_PROFILES.find((item) => item.id === profile) || USAGE_PROFILES[2];
   const viewOrder = value.companionViewOrder?.length
     ? value.companionViewOrder
-    : (['chat', 'web', 'tasks', 'transfer', 'toolbox'] as const);
+    : (['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'] as const);
   const hiddenViews = value.companionHiddenViews || [];
   const visibleCount = viewOrder.filter((id) => !hiddenViews.includes(id)).length;
 
-  const toggleView = (id: 'chat' | 'web' | 'tasks' | 'transfer' | 'toolbox', checked: boolean) => {
+  const toggleView = (id: CompanionViewId, checked: boolean) => {
     const next = checked
       ? hiddenViews.filter((item) => item !== id)
       : [...hiddenViews, id];

@@ -422,7 +422,34 @@ export interface CompanionTabInfo {
   error: string;
 }
 
-export type CompanionViewId = 'chat' | 'web' | 'tasks' | 'transfer' | 'toolbox';
+export type CompanionViewId = 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox';
+
+export type MemoColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'gray';
+
+/** 随身窗口的便签/速记。 */
+export interface MemoItem {
+  id: number;
+  title: string;
+  content: string;
+  color: MemoColor;
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface MemoInput {
+  title?: string;
+  content?: string;
+  color?: MemoColor;
+  pinned?: boolean;
+}
+
+export interface MemoPatch {
+  title?: string;
+  content?: string;
+  color?: MemoColor;
+  pinned?: boolean;
+}
 
 export interface CompanionTabsState {
   tabs: CompanionTabInfo[];

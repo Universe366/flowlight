@@ -1,6 +1,6 @@
 # 质量现状与后续重构建议
 
-> 更新：2026-12-13，桌面端 0.225.0 / 插件 2.20.16。
+> 更新：2026-12-13，桌面端 0.227.0 / 插件 2.20.16。
 > 这不是路线图承诺，是对当前代码的真实评估。
 
 ## 当前基线
@@ -10,7 +10,7 @@
 | Git 跟踪文件 | 879 |
 | 当前树体积 | 约 30 MB（FFmpeg.wasm 占 28.7 MB） |
 | 安装包 | **109 MB**（`win-unpacked` 354 MB；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载） |
-| 桌面单测 | 207 个文件 / 1139 个用例（1 跳过；含扩展宿主、插件宿主与市场、Agent 网关、面板布局、深色主题、缩放浮窗、默认浏览器登记、本地 ASR、AI 协议与用量、本地模型、对话库/分支、MCP、TTS/OCR、成片流水线、任务/专注/退出助手等） |
+| 桌面单测 | 213 个文件 / 1161 个用例（1 跳过；含中转站/ZIP、便签 CRUD、颜色与 ASE/GPL 格式、扩展宿主、插件宿主与市场、Agent 网关、面板布局、AI 协议、任务/专注/退出助手等） |
 | 插件测试 | 478 项（panel-test；真实浏览器 13 项） |
 | ESLint | **0 error / 0 warning** |
 | 桌面冒烟 | `npm run smoke`（真实 Electron + CDP，20 条 E2E，含设置页/起始页、桌宠窗口与框选截图） |
@@ -18,6 +18,8 @@
 
 本次已经做掉的：
 
+- 0.227 文件中转站 P0–P2（回收站、只读本机浏览、复制进度/取消、多选/拖出/粘贴、搜索筛选、局域网 ZIP）；
+- 0.227 随身便签（migration 15）与小工具取色卡（含 ASE/GPL/CSS/JSON 迁移）；
 - 随身窗口贴边收起（四边细边、悬停呼出、图标互斥、随身模式按需主窗口）；
 - 安装包 207MB → 109MB：语言包/ARM64/DirectML/旧 pdf.js/katex/sourcemap 排除，FFmpeg/onnxruntime/yt-dlp 改按需下载，插件 FFmpeg.wasm core 用 wasm-opt 压到 28.7MB；
 - 移除 31 个历史发布 zip（约 320MB）和逐版本 release-notes；
@@ -59,6 +61,8 @@
 | `src/main/index.ts` | 346 行 | 托盘/下载/会话/窗口策略/关闭流程已抽出；只剩 `createWindow()` 的 BrowserWindow 与事件接线 |
 | `src/renderer/.../SettingsPanel.tsx` | ~1.30k | 15 个 section 已完成拆出，主文件只剩状态与组装 |
 | `src/renderer/.../LibraryPanel.tsx` | ~1.41k | 15 个 section/弹窗已拆，主文件只剩状态与组装 |
+| `src/renderer/src/TransferWindow.tsx` | **~2.8k** | 中转站工具条/右键菜单/设置/预览/确认框仍在一处；优先拆 `components/transfer/*` |
+| `src/renderer/src/components/tools/ColorCardTool.tsx` | ~0.9k | 颜色实验室/配色/渐变/图片/色板五段，可拆子组件 |
 
 为什么现在没动：`library.ts` 是纯桶文件（102 行），拆分收益已经收口；`index.ts` 的启动/托盘/会话恢复/下载钩子已补 32 条单测（`windowPolicy` / `sessionRestore` / `shell` / `downloadsHook`），但 `createWindow()` 本体的窗口装配仍没有测试，拆它之前要先给工厂补注入点。
 `ipc` 域现在有 11 条 E2E（设置/库/笔记/回收站/任务/AI 校验/历史导出/启动通道）兜底，可以照着同样的节奏来；

@@ -1,31 +1,58 @@
 import { BrowserWindow, ipcMain } from 'electron';
 import type { Result } from '../../shared/types';
 import type {
+  TransferAddResult,
   TransferBrowseResult,
+  TransferConfig,
   TransferCopyTarget,
   TransferItem,
   TransferRoot,
   TransferShareState,
-  TransferStartResult
+  TransferStartResult,
+  TransferUsage
 } from '../../shared/transfer';
 import { failure } from './shared';
 import {
   addTransferPaths,
+  addTransferImage,
   browseTransferPath,
+  cancelTransferAdd,
+  clearTransferTrash,
   clearTransferItems,
   copyTransferPath,
+  createFolderInPath,
+  createTransferFolder,
+  duplicateTransferItem,
+  getTransferConfig,
   listTransferItems,
+  listTransferTrash,
   openTransferItem,
+  openTransferRoot,
   openTransferWindow,
   openAnyPath,
   pickTransferFiles,
   pickTransferFolder,
+  pickTransferPaths,
+  pasteTransferClipboard,
   previewTransferPath,
+  purgeTransferItem,
+  renameAnyPath,
+  renameTransferItem,
+  removeAnyPath,
   removeTransferItem,
+  restoreTransferItem,
   revealAnyPath,
   revealTransferItem,
+  rotateTransferShare,
+  setTransferConfig,
+  setTransferTags,
+  startDragAnyPath,
+  startDragTransfer,
   startTransferShare,
   stopTransferShare,
+  toggleTransferFavorite,
+  touchTransferItem,
+  transferUsage,
   transferShareState,
   transferShareQr,
   transferRoots
@@ -70,15 +97,226 @@ export function registerTransferIpc(): void {
     }
   });
 
-  ipcMain.handle('transfer:add', async (_event, paths: unknown): Promise<Result<TransferItem[]>> => {
+  ipcMain.handle(
+    'transfer:add',
+    async (
+      _event,
+      paths: unknown,
+      options?: unknown
+    ): Promise<Result<TransferAddResult>> => {
+      try {
+        const list = Array.isArray(paths) ? paths.map((item) => String(item || '')) : [];
+        if (!list.length) throw new Error('没有收到要加入中转站的路径');
+        const raw = (options || {}) as { batchId?: unknown; allowDuplicate?: unknown };
+        return ok(
+          await addTransferPaths(list, {
+            batchId: raw.batchId === undefined ? undefined : String(raw.batchId),
+            allowDuplicate: raw.allowDuplicate === true
+          })
+        );
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle('transfer:cancel', (_event, batchId: unknown): Result<boolean> => {
     try {
-      const list = Array.isArray(paths) ? paths.map((item) => String(item || '')) : [];
-      if (!list.length) throw new Error('没有收到要加入中转站的路径');
-      return ok(await addTransferPaths(list));
+      return ok(cancelTransferAdd(String(batchId || '')));
     } catch (error) {
       return failure(error);
     }
   });
+
+  ipcMain.handle('transfer:trash-list', async (): Promise<Result<TransferItem[]>> => {
+    try {
+      return ok(await listTransferTrash());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:restore', async (_event, id: unknown): Promise<Result<boolean>> => {
+    try {
+      return ok(await restoreTransferItem(String(id || '')));
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:purge', async (_event, id: unknown): Promise<Result<boolean>> => {
+    try {
+      return ok(await purgeTransferItem(String(id || '')));
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:trash-clear', async (): Promise<Result<boolean>> => {
+    try {
+      return ok(await clearTransferTrash());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:usage', async (): Promise<Result<TransferUsage>> => {
+    try {
+      return ok(await transferUsage());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:config', async (): Promise<Result<TransferConfig>> => {
+    try {
+      return ok(await getTransferConfig());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle(
+    'transfer:set-config',
+    async (_event, days: unknown): Promise<Result<TransferConfig>> => {
+      try {
+        return ok(await setTransferConfig(Number(days)));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:favorite',
+    async (_event, id: unknown): Promise<Result<boolean>> => {
+      try {
+        return ok(await toggleTransferFavorite(String(id || '')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:tags',
+    async (_event, id: unknown, tags: unknown): Promise<Result<string[]>> => {
+      try {
+        return ok(await setTransferTags(String(id || ''), tags));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:duplicate',
+    async (_event, id: unknown): Promise<Result<TransferItem>> => {
+      try {
+        return ok(await duplicateTransferItem(String(id || '')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:add-image',
+    async (_event, dataUrl: unknown, name: unknown): Promise<Result<TransferItem>> => {
+      try {
+        return ok(
+          await addTransferImage(String(dataUrl || ''), name === undefined ? undefined : String(name))
+        );
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle('transfer:paste-clipboard', async (): Promise<Result<TransferAddResult>> => {
+    try {
+      return ok(await pasteTransferClipboard());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle(
+    'transfer:remove-path',
+    async (_event, target: unknown): Promise<Result<boolean>> => {
+      try {
+        return ok(await removeAnyPath(String(target || '')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:start-drag',
+    async (event, id: unknown): Promise<Result<boolean>> => {
+      try {
+        return ok(await startDragTransfer(String(id || ''), event.sender));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:start-drag-path',
+    async (event, target: unknown): Promise<Result<boolean>> => {
+      try {
+        return ok(await startDragAnyPath(String(target || ''), event.sender));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:create-folder',
+    async (_event, name?: unknown): Promise<Result<TransferItem>> => {
+      try {
+        return ok(await createTransferFolder(name === undefined ? undefined : String(name)));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:rename',
+    async (_event, id: unknown, name: unknown): Promise<Result<TransferItem>> => {
+      try {
+        return ok(await renameTransferItem(String(id || ''), String(name ?? '')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:mkdir',
+    async (_event, parentPath: unknown): Promise<Result<string>> => {
+      try {
+        return ok(await createFolderInPath(String(parentPath || '')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:rename-path',
+    async (_event, target: unknown, name: unknown): Promise<Result<string>> => {
+      try {
+        return ok(await renameAnyPath(String(target || ''), String(name ?? '')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
 
   ipcMain.handle('transfer:pick-files', async (): Promise<Result<TransferItem[]>> => {
     try {
@@ -91,6 +329,33 @@ export function registerTransferIpc(): void {
   ipcMain.handle('transfer:pick-folder', async (): Promise<Result<TransferItem[]>> => {
     try {
       return ok(await pickTransferFolder());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle(
+    'transfer:pick-paths',
+    async (_event, kind: unknown): Promise<Result<string[]>> => {
+      try {
+        return ok(await pickTransferPaths(kind === 'folder' ? 'folder' : 'files'));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle('transfer:open-root', async (): Promise<Result<boolean>> => {
+    try {
+      return ok(await openTransferRoot());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:touch', async (_event, id: unknown): Promise<Result<boolean>> => {
+    try {
+      return ok(await touchTransferItem(String(id || '')));
     } catch (error) {
       return failure(error);
     }
@@ -174,17 +439,34 @@ export function registerTransferIpc(): void {
     }
   );
 
-  ipcMain.handle('transfer:roots', (): Result<TransferRoot[]> => {
+  ipcMain.handle('transfer:roots', async (): Promise<Result<TransferRoot[]>> => {
     try {
-      return ok(transferRoots());
+      return ok(await transferRoots());
     } catch (error) {
       return failure(error);
     }
   });
 
-  ipcMain.handle('transfer:browse', async (_event, path?: unknown): Promise<Result<TransferBrowseResult>> => {
+  ipcMain.handle(
+    'transfer:browse',
+    async (_event, path?: unknown, offset?: unknown, limit?: unknown): Promise<Result<TransferBrowseResult>> => {
+      try {
+        return ok(
+          await browseTransferPath(
+            path ? String(path) : undefined,
+            Number(offset) || 0,
+            Number(limit) || 0
+          )
+        );
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle('transfer:rotate-share', async (): Promise<Result<TransferStartResult>> => {
     try {
-      return ok(await browseTransferPath(path ? String(path) : undefined));
+      return ok(await rotateTransferShare());
     } catch (error) {
       return failure(error);
     }

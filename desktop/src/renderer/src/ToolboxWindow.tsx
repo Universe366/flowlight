@@ -7,6 +7,7 @@ import {
   Dices,
   Hash,
   KeyRound,
+  Palette,
   Plus,
   RotateCw,
   Shuffle,
@@ -16,13 +17,14 @@ import {
   X
 } from "lucide-react";
 import "./toolbox.css";
+import { ColorCardTool } from "./components/tools/ColorCardTool";
 
 const CUSTOM_KEY = "toolbox-custom-tools";
 const TAU = Math.PI * 2;
 const MAX_RANDOM_RANGE = 0x100000000;
 
-type ToolKind = "calculator" | "wheel" | "random" | "dice" | "coin" | "password";
-type CustomKind = Exclude<ToolKind, "calculator">;
+type ToolKind = "calculator" | "color" | "wheel" | "random" | "dice" | "coin" | "password";
+type CustomKind = Exclude<ToolKind, "calculator" | "color">;
 type CoinSide = "正" | "反";
 
 interface CustomTool {
@@ -43,13 +45,17 @@ interface CustomTool {
   excludeAmbiguous?: boolean;
 }
 
-const BUILTIN_KINDS: ToolKind[] = ["calculator", "wheel", "random", "dice", "coin", "password"];
+const BUILTIN_KINDS: ToolKind[] = ["calculator", "color", "wheel", "random", "dice", "coin", "password"];
 const CUSTOM_KINDS: CustomKind[] = ["wheel", "random", "dice", "coin", "password"];
 
 const TOOL_META: Record<ToolKind, { name: string; hint: string }> = {
   calculator: {
     name: "计算器",
     hint: "加减乘除、括号、百分号与正负号；支持键盘直接输入。"
+  },
+  color: {
+    name: "取色卡",
+    hint: "取色、配色方案、渐变、对比度与图片主色提取，支持格式复制与色板收藏。"
   },
   wheel: {
     name: "转盘",
@@ -539,6 +545,8 @@ function ToolIcon({ kind, size = 15 }: { kind: ToolKind; size?: number }) {
   switch (kind) {
     case "calculator":
       return <Calculator size={size} aria-hidden />;
+    case "color":
+      return <Palette size={size} aria-hidden />;
     case "wheel":
       return <Shuffle size={size} aria-hidden />;
     case "random":
@@ -1780,6 +1788,8 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
     switch (activeKind) {
       case "calculator":
         return <CalculatorTool key={activeId} keyboardEnabled={!customOpen} />;
+      case "color":
+        return <ColorCardTool key={activeId} />;
       case "wheel":
         return <WheelTool key={activeId} preset={activeCustom ?? undefined} />;
       case "random":
