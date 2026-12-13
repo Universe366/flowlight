@@ -123,14 +123,28 @@ export function prepareQuitReminders(now = Date.now()): number {
   const args = app.isPackaged
     ? [REMINDER_HELPER_ARG, data]
     : [app.getAppPath(), REMINDER_HELPER_ARG, data];
+  // 打包后 app.getAppPath() 是 resources/app.asar（文件，不是目录）。
+  // 把它当 cwd 会让 spawn 异步抛 ENOENT；没有 error 监听时就是一个未捕获异常，
+  // Electron 会弹出“主进程发生 JavaScript 错误”的报错窗口。
+  const cwd = app.getPath('userData');
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   const child = spawn(process.execPath, args, {
-    cwd: app.getAppPath(),
+    cwd,
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
     env
+  });
+  child.on('error', (error) => {
+    console.warn('[quit-reminder] 助手启动失败:', (error as Error).message);
+    for (const file of [dataPath(), pidPath()]) {
+      try {
+        fs.rmSync(file, { force: true });
+      } catch {
+        // ignore
+      }
+    }
   });
   child.unref();
   return reminders.length;

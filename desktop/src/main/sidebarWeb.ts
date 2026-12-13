@@ -6,7 +6,10 @@ import { mediaSiteKey } from '../shared/media';
 import { applyPageDarkMode } from './pageTheme';
 import type { SidebarPage } from '../shared/types';
 
-/** 所有侧栏网页共用一个独立分区：登录态与普通标签页隔离。 */
+/**
+ * 侧栏网页与主窗口标签页共用默认 session：同一站点登录一次，主窗口 / 侧栏 / 随身窗口都通用。
+ * 旧版 persist:sidebar-web 分区里的登录态不会自动迁移，升级后需要重新登录一次。
+ */
 export const SIDEBAR_WEB_PARTITION = 'persist:sidebar-web';
 /** 同时最多保留几个“醒着”的页面；其余销毁，切回时重新加载。 */
 const AWAKE_LIMIT = 3;
@@ -44,7 +47,7 @@ export class SidebarWebManager {
   private lastBounds: Rectangle | null = null;
   private pendingSiteZoomSave: { site: string; zoom: number } | null = null;
   private siteZoomSaveTimer: ReturnType<typeof setTimeout> | null = null;
-  private readonly ses = session.fromPartition(SIDEBAR_WEB_PARTITION);
+  private readonly ses = session.defaultSession;
 
   setWebDarkMode(): void {
     for (const entry of this.entries.values()) {
@@ -352,7 +355,7 @@ export class SidebarWebManager {
     this.evictIfNeeded(page.id);
     const view = new WebContentsView({
       webPreferences: {
-        partition: SIDEBAR_WEB_PARTITION,
+        session: session.defaultSession,
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false

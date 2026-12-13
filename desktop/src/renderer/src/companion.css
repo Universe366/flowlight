@@ -47,11 +47,44 @@ body,
   display: flex;
   gap: 2px;
   margin-left: auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 2px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   -webkit-app-region: no-drag;
+}
+
+.companion-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.companion-tabs button {
+  flex: none;
+}
+
+.companion-embedded {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.companion-embedded > * {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .companion-title {
+    display: none;
+  }
+  .companion-font-controls {
+    display: none;
+  }
 }
 
 .companion-tabs button {
@@ -66,6 +99,10 @@ body,
   font: inherit;
   font-size: var(--fs-xs);
   cursor: pointer;
+}
+
+.companion-tabs button.is-dragging {
+  opacity: 0.45;
 }
 
 .companion-tabs button.is-active {
@@ -172,9 +209,52 @@ body,
 }
 
 .companion-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
   padding: 0 4px;
   color: var(--danger);
   font-size: var(--fs-xs);
+}
+
+.companion-error button {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-jump {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  font: inherit;
+  font-size: 10px;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+
+.companion-status {
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .companion-welcome {
@@ -443,6 +523,16 @@ body,
   border-color: var(--border-strong);
 }
 
+.companion-address button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.companion-address button.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .companion-engine {
   max-width: 64px;
   height: 34px;
@@ -676,7 +766,7 @@ body,
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: var(--bg);
 }
 
 .companion-web-settings-head {
@@ -732,6 +822,53 @@ body,
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
+}
+
+.companion-start-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 2px 6px;
+  padding: 0 12px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.companion-start-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.companion-start-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+.companion-start-search button {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-start-search button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .companion-start-section {
@@ -1076,7 +1213,9 @@ body,
   position: fixed;
   z-index: 60;
   pointer-events: none;
-  background: var(--accent);
+  /* 细边就是窗口本身露出的那条边：跟窗口底色一致，不要用外观强调色。 */
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .companion[data-dock-edge='right'] .companion-edge {
@@ -1098,7 +1237,7 @@ body,
   left: 0;
   right: 0;
   height: 6px;
-  background: var(--accent);
+  background: var(--bg);
 }
 
 .companion[data-dock-edge='top'] .companion-edge {
@@ -2136,6 +2275,45 @@ body,
   line-height: 1.4;
 }
 
+/* 倒计时视图的「快速计时」：这就是原来专注里的计时器，一键创建 N 分钟后的提醒。 */
+.companion-agenda-quick-timers {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 8px;
+  background: var(--surface);
+}
+
+.companion-agenda-quick-timers > span {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.companion-agenda-quick-timers button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.companion-agenda-quick-timers button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.companion-agenda-quick-timers button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .companion-agenda-filter {
   display: flex;
   flex: none;
@@ -2316,7 +2494,8 @@ body,
   align-self: flex-start;
 }
 
-.companion-focus-tabs button {
+.companion-focus-tabs button,
+.companion-focus-tab {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2330,10 +2509,32 @@ body,
   cursor: pointer;
 }
 
-.companion-focus-tabs button.is-active {
+.companion-focus-tabs button.is-active,
+.companion-focus-tab.is-active {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-sm);
+}
+
+.companion-focus-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: stretch;
+  justify-content: center;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.companion-focus-link:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .companion-focus-card {

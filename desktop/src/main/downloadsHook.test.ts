@@ -6,20 +6,25 @@ import { installDownloadHook } from './downloadsHook';
 
 const mocks = vi.hoisted(() => {
   type Handler = (...args: any[]) => void;
-  const listeners: Record<string, Handler[]> = {};
-  const defaultSession = {
-    on(event: string, handler: Handler) {
-      (listeners[event] ||= []).push(handler);
-    },
-    emit(event: string, ...args: any[]) {
-      (listeners[event] || []).forEach((handler) => handler({}, ...args));
-    },
-    reset() {
-      Object.keys(listeners).forEach((key) => delete listeners[key]);
-    }
+  const createSession = () => {
+    const listeners: Record<string, Handler[]> = {};
+    return {
+      on(event: string, handler: Handler) {
+        (listeners[event] ||= []).push(handler);
+      },
+      emit(event: string, ...args: any[]) {
+        (listeners[event] || []).forEach((handler) => handler({}, ...args));
+      },
+      reset() {
+        Object.keys(listeners).forEach((key) => delete listeners[key]);
+      }
+    };
   };
+  const defaultSession = createSession();
+  const sidebarSession = createSession();
   return {
     defaultSession,
+    sidebarSession,
     addDownload: vi.fn(),
     updateDownload: vi.fn(),
     registerDownloadItem: vi.fn(),
@@ -30,7 +35,17 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('electron', () => ({
   app: { getPath: mocks.getPath },
-  session: { defaultSession: mocks.defaultSession }
+  Notification: class {
+    static isSupported() {
+      return false;
+    }
+    on() {}
+    show() {}
+  },
+  session: {
+    defaultSession: mocks.defaultSession,
+    fromPartition: vi.fn(() => mocks.sidebarSession)
+  }
 }));
 
 vi.mock('./library', () => ({

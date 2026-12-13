@@ -9,7 +9,7 @@
 
 - **任务**：时间段（开始 + 结束，可跨天），支持提前提醒、重复、分组、标签、子任务；
 - **倒计时**：一个目标时间点，到点提醒；
-- **专注**：计时器与番茄钟，共用一份单例状态。
+- **专注**：番茄钟（单次计时已并入倒计时）。
 
 它不是独立 BrowserWindow。入口：携带窗口标题栏「任务」、随身窗口「更多」、托盘「任务与倒计时」、桌宠「任务与倒计时」。
 
@@ -21,7 +21,7 @@
 |---|---|
 | `agenda_items` | 任务与倒计时。migration 11 建表；12 加 `lead_minutes` / `repeat_kind`；13 加 `group_name` / `tags` / `completed_at` / `repeat_mode`；14 加 `repeat_interval` / `repeat_unit` |
 | `agenda_subtasks` | 任务下的勾选清单；migration 14 加 `parent_id`，支持多层嵌套 |
-| `focus_state` | 单行（id=1）：计时器/番茄钟状态、自定义工作/短休/长休分钟数 |
+| `focus_state` | 单行（id=1）：番茄钟状态、自定义工作/短休/长休分钟数；旧 `mode='timer'` 仅作兼容 |
 | `focus_sessions` | 已完成的专注时段，用于统计 |
 
 - `kind`：`task` / `countdown`；
@@ -69,6 +69,8 @@
 
 注意：这是“界面完全退出 + 隐藏助手进程”，不是绝对零进程；只覆盖 30 天内；助手通知点击暂不打开应用；番茄钟退出后只提醒当前阶段，不会后台继续切阶段。
 
+助手进程的 cwd 必须是真实目录（`app.getPath('userData')`）。打包后 `app.getAppPath()` 指向 `app.asar` 文件，拿来当 cwd 会抛 ENOENT 并弹报错窗口。
+
 ## 6. AI 快速添加
 
 - 先走 `parseAgendaQuickAdd`（规则）；
@@ -82,6 +84,7 @@
 - 起始页旧 `start-clean-todos` 在 `StartPageClean` 挂载时一次性导入 agenda，并清空 localStorage；
 - 起始页待办小部件读写 agenda；
 - 起始页番茄钟小部件已移除（在起始页不方便操作），专注统一在随身窗口。
+- 单次计时不再单独维护：倒计时视图的「快速计时」一键创建 N 分钟后的提醒，和倒计时共用同一张表、同一套通知。
 
 ## 8. 验证
 

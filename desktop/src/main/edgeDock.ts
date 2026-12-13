@@ -202,42 +202,50 @@ export class EdgeDock {
   }
 
   private async ensureIcon(): Promise<void> {
-    if (this.suppressed) return;
-    if (this.options.dockSurface) {
-      await this.options.dockSurface.show(this.iconPos.x, this.iconPos.y, this.offsets);
-      return;
-    }
-    if (this.iconWin && !this.iconWin.isDestroyed()) {
-      this.iconWin.setBounds({ ...this.iconPos, width: ICON_SIZE, height: ICON_SIZE });
-      this.iconWin.showInactive();
+    try {
+      if (this.suppressed) return;
+      if (this.options.dockSurface) {
+        await this.options.dockSurface.show(this.iconPos.x, this.iconPos.y, this.offsets);
+        return;
+      }
+      if (this.iconWin && !this.iconWin.isDestroyed()) {
+        this.iconWin.setBounds({ ...this.iconPos, width: ICON_SIZE, height: ICON_SIZE });
+        this.iconWin.showInactive();
+        this.applyIdleOpacity();
+        this.sendOffset();
+        return;
+      }
+      const icon = new BrowserWindow({
+        ...this.iconPos,
+        width: ICON_SIZE,
+        height: ICON_SIZE,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        resizable: false,
+        movable: false,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        hasShadow: false,
+        show: false,
+        webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false }
+      });
+      this.iconWin = icon;
+      icon.setAlwaysOnTop(true, 'floating');
+      await icon.loadURL(this.iconHtml()).catch(() => undefined);
+      if (icon.isDestroyed()) return;
+      icon.showInactive();
       this.applyIdleOpacity();
       this.sendOffset();
-      return;
+      icon.on('closed', () => {
+        if (this.iconWin === icon) this.iconWin = null;
+      });
+    } catch (error) {
+      // 窗口/桌宠在启动或退出过程中被销毁是正常竞态，不要让未捕获拒绝弹报错窗口。
+      if (!/destroyed/i.test((error as Error)?.message || '')) {
+        console.warn('[edge-dock] 图标初始化失败:', (error as Error)?.message || error);
+      }
     }
-    const icon = new BrowserWindow({
-      ...this.iconPos,
-      width: ICON_SIZE,
-      height: ICON_SIZE,
-      frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
-      resizable: false,
-      movable: false,
-      skipTaskbar: true,
-      alwaysOnTop: true,
-      hasShadow: false,
-      show: false,
-      webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false }
-    });
-    this.iconWin = icon;
-    icon.setAlwaysOnTop(true, 'floating');
-    await icon.loadURL(this.iconHtml()).catch(() => undefined);
-    icon.showInactive();
-    this.applyIdleOpacity();
-    this.sendOffset();
-    icon.on('closed', () => {
-      if (this.iconWin === icon) this.iconWin = null;
-    });
   }
 
   private sendOffset(): void {

@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Settings2, SkipForward, Timer, Flame } from 'lucide-react';
-import type { FocusMode, FocusState } from '../../../shared/types';
+import { Pause, Play, RotateCcw, Settings2, SkipForward, Flame, Timer } from 'lucide-react';
+import type { FocusState } from '../../../shared/types';
 import { FOCUS_PHASE_LABELS, formatFocusClock } from '../../../shared/agenda';
 
-const TIMER_PRESETS = [5, 15, 25, 45, 60];
-
-export function CompanionFocus() {
+/**
+ * 专注只保留番茄钟。
+ *
+ * 单次「N 分钟后提醒我」已经由倒计时承担（倒计时视图里有一键快速计时），
+ * 不再维护第二套计时器状态，避免同一件事有两个入口、两份剩余时间和两套提醒。
+ */
+export function CompanionFocus({ onOpenCountdown }: { onOpenCountdown?: () => void }) {
   const [focus, setFocus] = useState<FocusState | null>(null);
-  const [tab, setTab] = useState<FocusMode>('timer');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [workDraft, setWorkDraft] = useState(25);
   const [shortDraft, setShortDraft] = useState(5);
   const [longDraft, setLongDraft] = useState(15);
-  const [timerDraft, setTimerDraft] = useState(25);
-  const loadedMode = useRef(false);
+  const loadedOnce = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -23,9 +25,14 @@ export function CompanionFocus() {
       const response = await window.bsub.focusState();
       if (!alive || !response.ok) return;
       setFocus(response.data);
-      if (!loadedMode.current) {
-        loadedMode.current = true;
-        setTab(response.data.mode);
+      if (!loadedOnce.current) {
+        loadedOnce.current = true;
+        // 兼容 0.225.0 留下的「计时器」状态：没在跑就切回番茄钟；
+        // 正在跑的旧计时器保持运行，结束后下一次「开始」会落到番茄钟。
+        if (response.data.mode === 'timer' && !response.data.running) {
+          const migrated = await window.bsub.focusSetMode('pomodoro');
+          if (alive && migrated.ok) setFocus(migrated.data);
+        }
       }
     };
     void poll();
@@ -41,8 +48,7 @@ export function CompanionFocus() {
     setWorkDraft(focus.workMinutes);
     setShortDraft(focus.shortMinutes);
     setLongDraft(focus.longMinutes);
-    setTimerDraft(focus.timerMinutes);
-  }, [focus?.workMinutes, focus?.shortMinutes, focus?.longMinutes, focus?.timerMinutes]);
+  }, [focus?.workMinutes, focus?.shortMinutes, focus?.longMinutes]);
 
   const apply = (response: Awaited<ReturnType<typeof window.bsub.focusState>>) => {
     if (response.ok) setFocus(response.data);
@@ -58,19 +64,18 @@ export function CompanionFocus() {
     apply(response);
   };
 
-  const switchTab = async (next: FocusMode) => {
-    if (next === tab) return;
-    if (focus?.running) {
-      setError('先暂停当前计时，再切换模式');
-      return;
-    }
-    setTab(next);
-    await act(() => window.bsub.focusSetMode(next));
-  };
-
   const toggle = async () => {
     if (!focus) return;
-    if (focus.mode !== tab) await act(() => window.bsub.focusSetMode(tab));
+    if (focus.mode !== 'pomodoro' && !focus.running) {
+      const switched = await window.bsub.focusSetMode('pomodoro');
+      if (!switched.ok) {
+        setError(switched.error);
+        return;
+      }
+      setFocus(switched.data);
+      await act(() => window.bsub.focusStart());
+      return;
+    }
     await act(() => (focus.running ? window.bsub.focusPause() : window.bsub.focusStart()));
   };
 
@@ -81,105 +86,60 @@ export function CompanionFocus() {
   return (
     <div className="companion-focus">
       <div className="companion-focus-tabs">
-        <button type="button" className={tab === 'timer' ? 'is-active' : ''} onClick={() => void switchTab('timer')}>
-          <Timer size={12} /> 计时器
-        </button>
-        <button type="button" className={tab === 'pomodoro' ? 'is-active' : ''} onClick={() => void switchTab('pomodoro')}>
+        <span className="companion-focus-tab is-active">
           <Flame size={12} /> 番茄钟
-        </button>
+        </span>
       </div>
 
       <div className="companion-focus-card">
-        {tab === 'timer' ? (
-          <>
-            <div className="companion-focus-presets">
-              {TIMER_PRESETS.map((minutes) => (
-                <button
-                  key={minutes}
-                  type="button"
-                  className={focus?.mode === 'timer' && focus.timerMinutes === minutes ? 'is-active' : ''}
-                  disabled={busy || focus?.running}
-                  onClick={() => void act(() => window.bsub.focusSetTimer(minutes))}
-                >
-                  {minutes} 分钟
-                </button>
-              ))}
-            </div>
-            <div className="companion-focus-timer-custom">
-              <input
-                type="number"
-                min={1}
-                max={180}
-                value={timerDraft}
-                onChange={(event) => setTimerDraft(Number(event.target.value))}
-                aria-label="自定义计时分钟数"
-              />
-              <span>分钟</span>
+        <div className="companion-focus-phase">
+          <span className={`companion-focus-pill is-${focus?.phase || 'work'}`}>
+            {FOCUS_PHASE_LABELS[focus?.phase || 'work']}
+          </span>
+          <span>第 {focus?.rounds || 0} 轮</span>
+          <button
+            type="button"
+            className="companion-focus-config"
+            title="自定义番茄钟时长"
+            onClick={() => setCustomOpen((value) => !value)}
+          >
+            <Settings2 size={12} /> 时长
+          </button>
+        </div>
+        {customOpen ? (
+          <div className="companion-focus-custom">
+            <label>
+              工作
+              <input type="number" min={1} max={180} value={workDraft} onChange={(event) => setWorkDraft(Number(event.target.value))} />
+            </label>
+            <label>
+              短休
+              <input type="number" min={1} max={180} value={shortDraft} onChange={(event) => setShortDraft(Number(event.target.value))} />
+            </label>
+            <label>
+              长休
+              <input type="number" min={1} max={180} value={longDraft} onChange={(event) => setLongDraft(Number(event.target.value))} />
+            </label>
+            <div className="companion-focus-custom-actions">
+              <button type="button" onClick={() => setCustomOpen(false)}>取消</button>
               <button
                 type="button"
-                disabled={busy || focus?.running}
-                onClick={() => void act(() => window.bsub.focusSetTimer(timerDraft))}
+                className="is-primary"
+                disabled={busy}
+                onClick={() => {
+                  void act(() => window.bsub.focusSetPhases(workDraft, shortDraft, longDraft));
+                  setCustomOpen(false);
+                }}
               >
-                设定
+                保存
               </button>
             </div>
-            <div className="companion-focus-clock">{formatFocusClock(seconds)}</div>
-            <div className="companion-focus-hint">
-              {focus?.running ? '计时中，先去忙别的' : seconds > 0 ? '准备好后开始计时' : '计时结束'}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="companion-focus-phase">
-              <span className={`companion-focus-pill is-${focus?.phase || 'work'}`}>
-                {FOCUS_PHASE_LABELS[focus?.phase || 'work']}
-              </span>
-              <span>第 {focus?.rounds || 0} 轮</span>
-              <button
-                type="button"
-                className="companion-focus-config"
-                title="自定义番茄钟时长"
-                onClick={() => setCustomOpen((value) => !value)}
-              >
-                <Settings2 size={12} /> 时长
-              </button>
-            </div>
-            {customOpen ? (
-              <div className="companion-focus-custom">
-                <label>
-                  工作
-                  <input type="number" min={1} max={180} value={workDraft} onChange={(event) => setWorkDraft(Number(event.target.value))} />
-                </label>
-                <label>
-                  短休
-                  <input type="number" min={1} max={180} value={shortDraft} onChange={(event) => setShortDraft(Number(event.target.value))} />
-                </label>
-                <label>
-                  长休
-                  <input type="number" min={1} max={180} value={longDraft} onChange={(event) => setLongDraft(Number(event.target.value))} />
-                </label>
-                <div className="companion-focus-custom-actions">
-                  <button type="button" onClick={() => setCustomOpen(false)}>取消</button>
-                  <button
-                    type="button"
-                    className="is-primary"
-                    disabled={busy}
-                    onClick={() => {
-                      void act(() => window.bsub.focusSetPhases(workDraft, shortDraft, longDraft));
-                      setCustomOpen(false);
-                    }}
-                  >
-                    保存
-                  </button>
-                </div>
-              </div>
-            ) : null}
-            <div className="companion-focus-clock">{formatFocusClock(seconds)}</div>
-            <div className="companion-focus-hint">
-              工作 {focus?.workMinutes || 25} 分钟，短休 {focus?.shortMinutes || 5} 分钟；每 4 轮长休 {focus?.longMinutes || 15} 分钟
-            </div>
-          </>
-        )}
+          </div>
+        ) : null}
+        <div className="companion-focus-clock">{formatFocusClock(seconds)}</div>
+        <div className="companion-focus-hint">
+          工作 {focus?.workMinutes || 25} 分钟，短休 {focus?.shortMinutes || 5} 分钟；每 4 轮长休 {focus?.longMinutes || 15} 分钟
+        </div>
 
         {error ? <div className="companion-agenda-error">{error}</div> : null}
 
@@ -191,11 +151,9 @@ export function CompanionFocus() {
           <button type="button" disabled={busy} onClick={() => void act(() => window.bsub.focusReset())}>
             <RotateCcw size={13} /> 重置
           </button>
-          {tab === 'pomodoro' ? (
-            <button type="button" disabled={busy} onClick={() => void act(() => window.bsub.focusSkip())}>
-              <SkipForward size={13} /> 跳过
-            </button>
-          ) : null}
+          <button type="button" disabled={busy} onClick={() => void act(() => window.bsub.focusSkip())}>
+            <SkipForward size={13} /> 跳过
+          </button>
         </div>
       </div>
 
@@ -203,6 +161,12 @@ export function CompanionFocus() {
         <span>今日专注 {minutesToday} 分钟</span>
         <span>近 7 天 {minutesWeek} 分钟</span>
       </div>
+
+      {onOpenCountdown ? (
+        <button type="button" className="companion-focus-link" onClick={onOpenCountdown}>
+          <Timer size={12} /> 只想计时 N 分钟？用「倒计时」的快速计时，到点会提醒你
+        </button>
+      ) : null}
     </div>
   );
 }

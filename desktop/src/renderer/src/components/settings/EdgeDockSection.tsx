@@ -18,12 +18,41 @@ const EDGE_OPTIONS: Array<{ id: AppSettings['general']['companionDockEdge']; lab
   { id: 'bottom', label: '下边' }
 ];
 
+const VIEW_LABELS: Record<'chat' | 'web' | 'tasks' | 'transfer' | 'toolbox', string> = {
+  chat: '对话',
+  web: '网页',
+  tasks: '任务',
+  transfer: '中转站',
+  toolbox: '小工具'
+};
+
 /** 随身窗口 + 贴边图标：同一时刻只出现一个边缘入口，用“使用方式”预设切换重心。 */
 export function EdgeDockSection({ value, onChange }: Props) {
   const enabled = value.edgeDock !== false && value.edgeDockIconVisible !== false;
   const companionDock = value.companionEdgeDock !== false;
   const profile = usageProfileOf(value);
   const current = USAGE_PROFILES.find((item) => item.id === profile) || USAGE_PROFILES[2];
+  const viewOrder = value.companionViewOrder?.length
+    ? value.companionViewOrder
+    : (['chat', 'web', 'tasks', 'transfer', 'toolbox'] as const);
+  const hiddenViews = value.companionHiddenViews || [];
+  const visibleCount = viewOrder.filter((id) => !hiddenViews.includes(id)).length;
+
+  const toggleView = (id: 'chat' | 'web' | 'tasks' | 'transfer' | 'toolbox', checked: boolean) => {
+    const next = checked
+      ? hiddenViews.filter((item) => item !== id)
+      : [...hiddenViews, id];
+    if (viewOrder.every((item) => next.includes(item))) return;
+    onChange({ companionHiddenViews: next });
+  };
+
+  const moveView = (index: number, delta: number) => {
+    const next = [...viewOrder];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange({ companionViewOrder: next });
+  };
 
   return (
     <>
@@ -104,6 +133,66 @@ export function EdgeDockSection({ value, onChange }: Props) {
         </label>
         <div className="settings-hint">
           关闭后每次打开随身窗口都从对话页开始；缩放会按站点记住。
+        </div>
+        <div className="settings-label">显示的功能与顺序</div>
+        <div className="settings-hint">
+          勾选要显示的功能，至少保留一个；箭头调整顺序，也可以直接在随身窗口标题栏拖动。
+        </div>
+        {viewOrder.map((id, index) => (
+          <div className="settings-inline" key={id}>
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={!hiddenViews.includes(id)}
+                disabled={!hiddenViews.includes(id) && visibleCount <= 1}
+                onChange={(event) => toggleView(id, event.target.checked)}
+              />
+              {VIEW_LABELS[id]}
+            </label>
+            <button
+              type="button"
+              className="mini-btn"
+              disabled={index === 0}
+              title="上移"
+              onClick={() => moveView(index, -1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="mini-btn"
+              disabled={index === viewOrder.length - 1}
+              title="下移"
+              onClick={() => moveView(index, 1)}
+            >
+              ↓
+            </button>
+          </div>
+        ))}
+      </SettingsSection>
+
+      <SettingsSection title="文件中转站与小工具" defaultOpen={false}>
+        <div className="settings-group-desc">
+          中转站把文件/文件夹复制到应用自己的暂存目录，之后不用再回原路径找；同一 WiFi 下还能用手机或另一台电脑上传下载。
+        </div>
+        <div className="settings-inline">
+          <button
+            type="button"
+            className="mini-btn"
+            onClick={() => void window.bsub.openTransferWindow?.()}
+          >
+            打开文件中转站
+          </button>
+          <button
+            type="button"
+            className="mini-btn"
+            onClick={() => void window.bsub.openToolboxWindow?.()}
+          >
+            打开小工具
+          </button>
+        </div>
+        <div className="settings-hint">
+          小工具包含计算器、转盘、随机数、骰子、硬币和密码生成；可以保存自己的转盘选项，后续还会支持更多自定义工具。
         </div>
       </SettingsSection>
 

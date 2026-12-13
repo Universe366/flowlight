@@ -151,8 +151,9 @@ import type {
   SiteMeta
 } from './types';
 import type { PluginInfo, PluginListState, PluginMarketResult } from './plugins';
+import type { TransferApi } from './transfer';
 
-export interface BsubApi {
+export interface BsubApi extends TransferApi {
   listTabs(): Promise<TabInfo[]>;
   newTab(url?: string): Promise<string>;
   /** 打开链接：同一视频已打开时复用标签；start 为秒级播放位置。 */
@@ -726,6 +727,8 @@ export interface BsubApi {
     filters?: Array<{ name: string; extensions: string[] }>;
   }): Promise<Result<string | null>>;
   openExternal(url: string): Promise<void>;
+  openTransferWindow(): Promise<Result<boolean>>;
+  openToolboxWindow(): Promise<Result<boolean>>;
   dockWindow(): Promise<import('./types').Result<boolean>>;
   companionOpen(): Promise<import('./types').Result<boolean>>;
   companionOpenAgenda(): Promise<import('./types').Result<boolean>>;
@@ -742,6 +745,11 @@ export interface BsubApi {
   companionWebBack(): Promise<import('./types').Result<boolean>>;
   companionWebForward(): Promise<import('./types').Result<boolean>>;
   companionWebReload(): Promise<import('./types').Result<boolean>>;
+  companionWebStop(): Promise<import('./types').Result<boolean>>;
+  companionWebExternal(): Promise<import('./types').Result<boolean>>;
+  companionPageContext(withText?: boolean): Promise<
+    import('./types').Result<{ url: string; title: string; selection: string; text: string } | null>
+  >;
   companionOpenUrl(url: string): Promise<import('./types').Result<boolean>>;
   companionOpenPage(pageId: string): Promise<import('./types').Result<boolean>>;
   companionClosePage(): Promise<import('./types').Result<boolean>>;
@@ -891,6 +899,7 @@ export interface BsubApi {
   ): Promise<Result<ChatConversation | null>>;
   chatHistoryTruncate(conversationId: number, keep: number): Promise<Result<boolean>>;
   chatHistoryDelete(id: number): Promise<Result<boolean>>;
+  chatHistoryClear(videoKey?: string): Promise<Result<number>>;
   chatHistoryExport(id: number): Promise<Result<{ canceled: boolean; path?: string }>>;
   chatMessageFavorite(messageId: number, favorite: boolean): Promise<Result<boolean>>;
   chatFavorites(limit?: number): Promise<Result<FavoriteChatMessage[]>>;

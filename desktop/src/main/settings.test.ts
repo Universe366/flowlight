@@ -381,4 +381,24 @@ describe('设置的持久化字段', () => {
     expect(active.text).toContain('我的自定义格式规则');
     expect(isBuiltinSummaryFormatRules('我的自定义格式规则')).toBe(false);
   });
+
+  it('随身视图顺序与隐藏项会补齐、去重，且至少保留一个视图', () => {
+    const settings = loadSettings();
+    settings.general.companionViewOrder = ['tasks', 'chat', 'tasks', 'bad' as never];
+    settings.general.companionHiddenViews = ['web', 'bad' as never];
+    saveSettings(settings);
+    const loaded = loadSettings();
+    expect(loaded.general.companionViewOrder).toEqual([
+      'tasks',
+      'chat',
+      'web',
+      'transfer',
+      'toolbox'
+    ]);
+    expect(loaded.general.companionHiddenViews).toEqual(['web']);
+
+    loaded.general.companionHiddenViews = ['chat', 'web', 'tasks', 'transfer', 'toolbox'];
+    saveSettings(loaded);
+    expect(loadSettings().general.companionHiddenViews).toEqual([]);
+  });
 });

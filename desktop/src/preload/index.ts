@@ -153,6 +153,12 @@ import type {
   PageDocument,
   SiteMeta
 } from '../shared/types';
+import type {
+  TransferCopyTarget,
+  TransferItem,
+  TransferShareState,
+  TransferStartResult
+} from '../shared/transfer';
 
 const on = <T>(channel: string, cb: (payload: T) => void) => {
   const handler = (_event: IpcRendererEvent, payload: T) => cb(payload);
@@ -899,6 +905,9 @@ const api: BsubApi = {
   pickFile: (options?: { title?: string; filters?: Array<{ name: string; extensions: string[] }> }) =>
     ipcRenderer.invoke('dialog:pick-file', options) as Promise<Result<string | null>>,
   openExternal: (url: string) => ipcRenderer.invoke('system:open-external', url) as Promise<void>,
+  openTransferWindow: () =>
+    ipcRenderer.invoke('transfer:open-window') as Promise<Result<boolean>>,
+  openToolboxWindow: () => ipcRenderer.invoke('toolbox:open') as Promise<Result<boolean>>,
   dockWindow: () => ipcRenderer.invoke('window:dock') as Promise<Result<boolean>>,
   companionOpen: () => ipcRenderer.invoke('companion:open') as Promise<Result<boolean>>,
   companionOpenAgenda: () =>
@@ -926,6 +935,14 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:web-forward') as Promise<Result<boolean>>,
   companionWebReload: () =>
     ipcRenderer.invoke('companion:web-reload') as Promise<Result<boolean>>,
+  companionWebStop: () =>
+    ipcRenderer.invoke('companion:web-stop') as Promise<Result<boolean>>,
+  companionWebExternal: () =>
+    ipcRenderer.invoke('companion:web-external') as Promise<Result<boolean>>,
+  companionPageContext: (withText?: boolean) =>
+    ipcRenderer.invoke('companion:page-context', withText === true) as Promise<
+      Result<{ url: string; title: string; selection: string; text: string } | null>
+    >,
   companionOpenUrl: (url: string) =>
     ipcRenderer.invoke('companion:open-url', url) as Promise<Result<boolean>>,
   companionOpenPage: (pageId: string) =>
@@ -1176,6 +1193,8 @@ const api: BsubApi = {
     >,
   chatHistoryDelete: (id: number) =>
     ipcRenderer.invoke('chat:history-delete', id) as Promise<Result<boolean>>,
+  chatHistoryClear: (videoKey?: string) =>
+    ipcRenderer.invoke('chat:history-clear', videoKey) as Promise<Result<number>>,
   chatHistoryExport: (id: number) =>
     ipcRenderer.invoke('chat:history-export', id) as Promise<
       Result<{ canceled: boolean; path?: string }>
@@ -1499,7 +1518,52 @@ const api: BsubApi = {
   onSynthesizeError: (cb: (event: { requestId: string; error: string }) => void) =>
     on<{ requestId: string; error: string }>('synthesize:error', cb),
   saveTextFile: (payload: SaveTextPayload) =>
-    ipcRenderer.invoke('file:save-text', payload) as Promise<Result<SaveTextResult>>
+    ipcRenderer.invoke('file:save-text', payload) as Promise<Result<SaveTextResult>>,
+  transferList: () =>
+    ipcRenderer.invoke('transfer:list') as Promise<Result<TransferItem[]>>,
+  transferAdd: (paths: string[]) =>
+    ipcRenderer.invoke('transfer:add', paths) as Promise<Result<TransferItem[]>>,
+  transferPickFiles: () =>
+    ipcRenderer.invoke('transfer:pick-files') as Promise<Result<TransferItem[]>>,
+  transferPickFolder: () =>
+    ipcRenderer.invoke('transfer:pick-folder') as Promise<Result<TransferItem[]>>,
+  transferReveal: (id: string) =>
+    ipcRenderer.invoke('transfer:reveal', id) as Promise<Result<boolean>>,
+  transferOpen: (id: string) =>
+    ipcRenderer.invoke('transfer:open', id) as Promise<Result<boolean>>,
+  transferCopyPath: (id: string, target?: TransferCopyTarget) =>
+    ipcRenderer.invoke('transfer:copy-path', id, target) as Promise<Result<boolean>>,
+  transferRemove: (id: string) =>
+    ipcRenderer.invoke('transfer:remove', id) as Promise<Result<boolean>>,
+  transferClear: () =>
+    ipcRenderer.invoke('transfer:clear') as Promise<Result<boolean>>,
+  transferStartShare: () =>
+    ipcRenderer.invoke('transfer:start-share') as Promise<Result<TransferStartResult>>,
+  transferStopShare: () =>
+    ipcRenderer.invoke('transfer:stop-share') as Promise<Result<boolean>>,
+  transferShareState: () =>
+    ipcRenderer.invoke('transfer:share-state') as Promise<Result<TransferShareState>>,
+  transferShareQr: (url: string) =>
+    ipcRenderer.invoke('transfer:share-qr', url) as Promise<Result<{ dataUrl: string }>>,
+  transferRoots: () =>
+    ipcRenderer.invoke('transfer:roots') as Promise<Result<import('../shared/transfer').TransferRoot[]>>,
+  transferBrowse: (path?: string) =>
+    ipcRenderer.invoke('transfer:browse', path) as Promise<
+      Result<import('../shared/transfer').TransferBrowseResult>
+    >,
+  transferPreviewPath: (path: string) =>
+    ipcRenderer.invoke('transfer:preview-path', path) as Promise<
+      Result<{ dataUrl: string } | null>
+    >,
+  transferOpenPath: (path: string) =>
+    ipcRenderer.invoke('transfer:open-path', path) as Promise<Result<boolean>>,
+  transferRevealPath: (path: string) =>
+    ipcRenderer.invoke('transfer:reveal-path', path) as Promise<Result<boolean>>,
+  transferMinimize: () =>
+    ipcRenderer.invoke('transfer:minimize') as Promise<Result<boolean>>,
+  transferClose: () =>
+    ipcRenderer.invoke('transfer:close') as Promise<Result<boolean>>,
+  onTransferChanged: (cb: () => void) => on<null>('transfer:changed', () => cb())
 };
 
 contextBridge.exposeInMainWorld('bsub', api);

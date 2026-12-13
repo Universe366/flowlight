@@ -2375,6 +2375,12 @@ progress {
   margin-bottom: 2px;
 }
 
+.chat-history-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .chat-history-search {
   height: 26px;
   font-size: var(--fs-xs);

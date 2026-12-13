@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, WebContentsView, clipboard, session } from 'electron';
+import { BrowserWindow, Menu, WebContentsView, clipboard, session, shell } from 'electron';
 import { applyPageDarkMode } from './pageTheme';
 import { loadSettings, saveSettings } from './settings';
 import {
@@ -12,6 +12,7 @@ import {
   loadCompanionSession,
   scheduleCompanionSessionSave
 } from './companionSession';
+import { companionDockState, noteCompanionActivity, undockCompanion } from './companionDock';
 
 /** 随身窗口的浏览器部分：多标签 + 地址栏数据 + 倍速/缩放。 */
 export interface CompanionTabInfo {
@@ -20,6 +21,8 @@ export interface CompanionTabInfo {
   title: string;
   favicon: string;
   loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
   rate: number;
   zoom: number;
   audible: boolean;
@@ -48,6 +51,8 @@ interface TabRecord {
   suspended: boolean;
   error: string;
   lastActiveAt: number;
+  /** 连续崩溃次数；超过上限后不自动重载，避免 900ms 一次的死循环。 */
+  crashCount: number;
 }
 
 /** 渲染层会按真实头部高度发回来；这个常量只做首帧兜底。 */
@@ -146,6 +151,7 @@ export function state(): CompanionTabsState {
         title: tab.title,
         favicon: tab.favicon,
         loading: tab.loading,
+        ...navState(tab),
         rate: tab.rate,
         zoom: tab.zoom,
         audible: tab.audible,
@@ -154,6 +160,19 @@ export function state(): CompanionTabsState {
         error: tab.error
       }))
   };
+}
+
+function navState(tab: TabRecord): { canGoBack: boolean; canGoForward: boolean } {
+  const wc = tab.view?.webContents;
+  if (!wc || wc.isDestroyed()) return { canGoBack: false, canGoForward: false };
+  try {
+    return {
+      canGoBack: wc.navigationHistory.canGoBack(),
+      canGoForward: wc.navigationHistory.canGoForward()
+    };
+  } catch {
+    return { canGoBack: false, canGoForward: false };
+  }
 }
 
 export function activeTab(): CompanionTabInfo | null {
@@ -166,6 +185,7 @@ export function activeTab(): CompanionTabInfo | null {
     title: tab.title,
     favicon: tab.favicon,
     loading: tab.loading,
+    ...navState(tab),
     rate: tab.rate,
     zoom: tab.zoom,
     audible: tab.audible,
@@ -280,7 +300,9 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     emit();
   });
   wc.on('render-process-gone', () => {
-    tab.error = '页面已崩溃，正在重载…';
+    tab.crashCount = (tab.crashCount || 0) + 1;
+    const retry = tab.crashCount <= 3;
+    tab.error = retry ? '页面已崩溃，正在重载…' : '页面连续崩溃，点刷新重试';
     tab.audible = false;
     emit();
     if (tab.view) {
@@ -291,7 +313,7 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
       }
       tab.view = null;
     }
-    if (/^https?:/i.test(tab.url)) {
+    if (retry && /^https?:/i.test(tab.url)) {
       setTimeout(() => {
         if (!tabs.has(tab.id) || tab.view) return;
         ensureView(tab, tab.url);
@@ -299,7 +321,15 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     }
   });
   wc.on('did-navigate', (_event, next) => {
+    const previousOrigin = originKey(tab.url);
     tab.url = next;
+    // 换站时按站点记忆重设缩放/倍速；站内跳转保持当前值。
+    if (originKey(next) && originKey(next) !== previousOrigin) {
+      tab.zoom = siteZoom(next);
+      tab.rate = resolveMediaRate(loadSettings().general, next);
+      applyZoom(tab);
+      applyRate(tab);
+    }
     emit();
   });
   wc.on('did-navigate-in-page', (_event, next) => {
@@ -317,6 +347,7 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     }
   });
   wc.on('did-finish-load', () => {
+    tab.crashCount = 0;
     void applyPageDarkMode(wc);
     applyRate(tab);
     applyZoom(tab);
@@ -335,6 +366,9 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
   });
   wc.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown') return;
+    // 原生网页视图里的键盘事件到不了渲染层；在这里刷新贴边自动收起计时，
+    // 否则在网页搜索框打字时窗口会被收走。
+    noteCompanionActivity();
     if (input.control && (input.key === '=' || input.key === '+')) {
       event.preventDefault();
       setZoom(tab, tab.zoom + 0.1);
@@ -387,10 +421,14 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     }
     if (input.key === 'F11') {
       event.preventDefault();
+      if (companionDockState().docked) undockCompanion();
       win?.setFullScreen(!win.isFullScreen());
       return;
     }
-    if (input.key === 'Escape' && win?.isFullScreen()) {
+    if (input.key === 'Escape') {
+      // 网页播放器自己的全屏优先退出，否则会出现“窗口退出了、页面还铺满”。
+      void wc.executeJavaScript('document.fullscreenElement ? document.exitFullscreen() : null').catch(() => undefined);
+      if (!win?.isFullScreen()) return;
       event.preventDefault();
       win.setFullScreen(false);
       return;
@@ -400,6 +438,7 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
       setRate(tab.id, stepMediaRate(tab.rate, input.key === 'ArrowRight' ? 0.1 : -0.1));
     }
   });
+  wc.on('focus', () => noteCompanionActivity());
   wc.on('context-menu', (_event, params) => {
     const template: Electron.MenuItemConstructorOptions[] = [];
     const selected = String(params.selectionText || '').trim();
@@ -459,6 +498,21 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     if (/^https?:\/\//i.test(next)) openCompanionTab(next);
     return { action: 'deny' };
   });
+
+  wc.on('enter-html-full-screen', () => {
+    // 网页请求 HTML 全屏时不要连窗口一起全屏（随身窗口还有贴边几何）。
+    const target = win;
+    if (!target || target.isDestroyed()) return;
+    if (target.isFullScreen()) target.setFullScreen(false);
+    setTimeout(() => {
+      if (target.isDestroyed()) return;
+      if (target.isFullScreen()) target.setFullScreen(false);
+      layoutCompanionTabs();
+    }, 120);
+  });
+  wc.on('leave-html-full-screen', () => {
+    setTimeout(() => layoutCompanionTabs(), 180);
+  });
 }
 
 function ensureView(tab: TabRecord, url: string): void {
@@ -468,7 +522,8 @@ function ensureView(tab: TabRecord, url: string): void {
   }
   const view = new WebContentsView({
     webPreferences: {
-      session: session.fromPartition('persist:sidebar-web'),
+      // 与主窗口共用登录态：同一站点登录一次，随身窗口不用再登。
+      session: session.defaultSession,
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false
@@ -517,7 +572,8 @@ export function newCompanionTab(): boolean {
     muted: false,
     suspended: false,
     error: '',
-    lastActiveAt: Date.now()
+    lastActiveAt: Date.now(),
+    crashCount: 0
   };
   tab.lastActiveAt = Date.now();
   tabs.set(tab.id, tab);
@@ -554,7 +610,8 @@ export function openCompanionTab(rawUrl: string, activate = true): boolean {
     muted: false,
     suspended: false,
     error: '',
-    lastActiveAt: Date.now()
+    lastActiveAt: Date.now(),
+    crashCount: 0
   };
   tabs.set(tab.id, tab);
   order.push(tab.id);
@@ -588,7 +645,8 @@ export function closeCompanionTab(id?: string): boolean {
   order = order.filter((item) => item !== targetId);
   tabs.delete(targetId);
   if (activeId === targetId) {
-    activeId = order[Math.max(0, Math.min(index - 1, order.length - 1))] || null;
+    // 和 Chrome 一致：优先激活右邻居，关掉最后一个再退回左邻居。
+    activeId = order[Math.min(index, order.length - 1)] || null;
   }
   if (tab.view) {
     try {
@@ -666,6 +724,63 @@ export function navigateCompanionTab(action: 'back' | 'forward' | 'reload'): voi
   }
 }
 
+/** 地址栏在加载中时，刷新按钮变成停止。 */
+export function stopCompanionTab(): boolean {
+  const tab = activeId ? tabs.get(activeId) : null;
+  const wc = tab?.view?.webContents;
+  if (!wc || wc.isDestroyed() || !wc.isLoading()) return false;
+  wc.stop();
+  return true;
+}
+
+/** 当前网页上下文：给「问 AI」用；只取标题、网址和选中的文字，不抓整页正文。 */
+export async function companionPageContext(withText = false): Promise<{
+  url: string;
+  title: string;
+  selection: string;
+  text: string;
+} | null> {
+  const tab = activeId ? tabs.get(activeId) : null;
+  if (!tab || !/^https?:/i.test(tab.url)) return null;
+  const wc = tab.view?.webContents;
+  let selection = '';
+  let text = '';
+  if (wc && !wc.isDestroyed()) {
+    try {
+      const value = await wc.executeJavaScript(
+        'String(window.getSelection ? window.getSelection().toString() : "")'
+      );
+      selection = String(value || '').slice(0, 4000);
+    } catch {
+      selection = '';
+    }
+    if (withText) {
+      try {
+        const value = await wc.executeJavaScript(
+          `(() => { const body = document.body; if (!body) return ""; return String(body.innerText || "").replace(/\\s+/g, " ").trim().slice(0, 6000); })()`
+        );
+        text = String(value || '');
+      } catch {
+        text = '';
+      }
+    }
+  }
+  return {
+    url: (wc && !wc.isDestroyed() ? wc.getURL() : '') || tab.url,
+    title: (wc && !wc.isDestroyed() ? wc.getTitle() : '') || tab.title,
+    selection,
+    text
+  };
+}
+
+/** 用系统默认浏览器打开当前页。 */
+export function openCompanionTabExternal(): boolean {
+  const tab = activeId ? tabs.get(activeId) : null;
+  if (!tab || !/^https?:/i.test(tab.url)) return false;
+  void shell.openExternal(tab.url).catch(() => undefined);
+  return true;
+}
+
 export function toggleMuteCompanionTab(id?: string): boolean {
   const tab = id ? tabs.get(id) : activeId ? tabs.get(activeId) : null;
   if (!tab) return false;
@@ -681,15 +796,22 @@ export function toggleMuteCompanionTab(id?: string): boolean {
   return tab.muted;
 }
 
+let lastFind: { tabId: string | null; text: string } = { tabId: null, text: '' };
+
 export function findInCompanionTab(text: string, forward = true): boolean {
   const tab = activeId ? tabs.get(activeId) : null;
   const wc = tab?.view?.webContents;
   if (!wc || wc.isDestroyed() || !text) return false;
-  wc.findInPage(text, { forward, findNext: true });
+  // 第一次搜索要 findNext=false，否则 Chromium 不启动新的查找会话，
+  // 匹配序号不会前进。后续同词同标签的“下一个/上一个”才用 true。
+  const findNext = lastFind.tabId === tab.id && lastFind.text === text;
+  lastFind = { tabId: tab.id, text };
+  wc.findInPage(text, { forward, findNext });
   return true;
 }
 
 export function stopCompanionFind(): void {
+  lastFind = { tabId: null, text: '' };
   const tab = activeId ? tabs.get(activeId) : null;
   const wc = tab?.view?.webContents;
   if (!wc || wc.isDestroyed()) return;
@@ -757,6 +879,13 @@ export function showCompanionTabMenu(id: string): void {
       click: () => {
         if (tab.url) openInMainHandler?.(tab.url);
       }
+    },
+    {
+      label: '用系统浏览器打开',
+      enabled: /^https?:/i.test(tab.url),
+      click: () => {
+        if (tab.url) void shell.openExternal(tab.url).catch(() => undefined);
+      }
     }
   ]);
   menu.popup({ window: winTarget || undefined });
@@ -823,10 +952,12 @@ export function attachCompanionTabs(target: BrowserWindow): void {
         rate: resolveMediaRate(loadSettings().general, url),
         zoom: siteZoom(url),
         audible: false,
-        muted: false,
+        // 恢复的标签先静音，避免一打开“网页”就自动出声；标签角标可手动取消。
+        muted: true,
         suspended: true,
         error: '',
-        lastActiveAt: 0
+        lastActiveAt: 0,
+        crashCount: 0
       };
       tabs.set(tab.id, tab);
       order.push(tab.id);

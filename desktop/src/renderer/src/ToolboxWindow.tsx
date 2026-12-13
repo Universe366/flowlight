@@ -1,0 +1,1917 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Calculator,
+  Check,
+  Coins,
+  Copy,
+  Dices,
+  Hash,
+  KeyRound,
+  Plus,
+  RotateCw,
+  Shuffle,
+  Sparkles,
+  Trash2,
+  Wrench,
+  X
+} from "lucide-react";
+import "./toolbox.css";
+
+const CUSTOM_KEY = "toolbox-custom-tools";
+const TAU = Math.PI * 2;
+const MAX_RANDOM_RANGE = 0x100000000;
+
+type ToolKind = "calculator" | "wheel" | "random" | "dice" | "coin" | "password";
+type CustomKind = Exclude<ToolKind, "calculator">;
+type CoinSide = "正" | "反";
+
+interface CustomTool {
+  id: string;
+  name: string;
+  kind: CustomKind;
+  createdAt: number;
+  options?: string[];
+  min?: number;
+  max?: number;
+  count?: number;
+  unique?: boolean;
+  length?: number;
+  lower?: boolean;
+  upper?: boolean;
+  digits?: boolean;
+  symbols?: boolean;
+  excludeAmbiguous?: boolean;
+}
+
+const BUILTIN_KINDS: ToolKind[] = ["calculator", "wheel", "random", "dice", "coin", "password"];
+const CUSTOM_KINDS: CustomKind[] = ["wheel", "random", "dice", "coin", "password"];
+
+const TOOL_META: Record<ToolKind, { name: string; hint: string }> = {
+  calculator: {
+    name: "计算器",
+    hint: "加减乘除、括号、百分号与正负号；支持键盘直接输入。"
+  },
+  wheel: {
+    name: "转盘",
+    hint: "每行一个选项，点一下随机转起来；角度由系统安全随机数决定。"
+  },
+  random: {
+    name: "随机数",
+    hint: "指定范围和个数，可选择是否去重；使用拒绝采样保证均匀。"
+  },
+  dice: {
+    name: "掷骰子",
+    hint: "一次掷 1 到 6 颗骰子，显示每颗点数和总和。"
+  },
+  coin: {
+    name: "抛硬币",
+    hint: "一次抛多枚硬币，累计统计正面与反面的次数和占比。"
+  },
+  password: {
+    name: "密码生成器",
+    hint: "8 到 64 位，可组合大小写、数字、符号，并可排除易混淆字符。"
+  }
+};
+
+const CUSTOM_KIND_META: Record<CustomKind, { label: string }> = {
+  wheel: { label: "转盘" },
+  random: { label: "随机数" },
+  dice: { label: "掷骰子" },
+  coin: { label: "抛硬币" },
+  password: { label: "密码" }
+};
+
+const WHEEL_PALETTE_VARS = [
+  "--accent",
+  "--brand",
+  "--ok",
+  "--warn",
+  "--group-blue",
+  "--group-purple",
+  "--group-green",
+  "--group-red",
+  "--group-yellow"
+];
+const WHEEL_FALLBACK = [
+  "#22637a",
+  "#d94f7d",
+  "#2f7d5a",
+  "#a66a17",
+  "#4c8dff",
+  "#9a6bff",
+  "#35b57a",
+  "#e5544b",
+  "#d9a21b"
+];
+
+const LOWER_CHARS = "abcdefghijklmnopqrstuvwxyz";
+const UPPER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const DIGIT_CHARS = "0123456789";
+const SYMBOL_CHARS = "!@#$%^&*()-_=+[]{};:,.?/";
+const AMBIGUOUS_CHARS = new Set(["O", "0", "o", "I", "l", "1", "|"]);
+const DICE_PIPS: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8]
+};
+
+function isToolKind(value: string): value is ToolKind {
+  return (BUILTIN_KINDS as string[]).includes(value);
+}
+
+function isCustomKind(value: unknown): value is CustomKind {
+  return value === "wheel" || value === "random" || value === "dice" || value === "coin" || value === "password";
+}
+
+function numberOption(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function booleanOption(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function loadCustomTools(): CustomTool[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const tools: CustomTool[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const record = item as Record<string, unknown>;
+      const kind = record.kind;
+      if (typeof record.id !== "string" || typeof record.name !== "string" || !isCustomKind(kind)) {
+        continue;
+      }
+      const name = record.name.trim();
+      if (!name) continue;
+      tools.push({
+        id: record.id,
+        name: name.slice(0, 24),
+        kind,
+        createdAt: numberOption(record.createdAt) ?? Date.now(),
+        options: Array.isArray(record.options)
+          ? record.options.filter((value): value is string => typeof value === "string").slice(0, 24)
+          : undefined,
+        min: numberOption(record.min),
+        max: numberOption(record.max),
+        count: numberOption(record.count),
+        unique: booleanOption(record.unique),
+        length: numberOption(record.length),
+        lower: booleanOption(record.lower),
+        upper: booleanOption(record.upper),
+        digits: booleanOption(record.digits),
+        symbols: booleanOption(record.symbols),
+        excludeAmbiguous: booleanOption(record.excludeAmbiguous)
+      });
+      if (tools.length >= 50) break;
+    }
+    return tools;
+  } catch (error) {
+    console.warn("[toolbox] 读取自定义工具失败:", error);
+    return [];
+  }
+}
+
+function createId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+}
+
+function randomUint32(): number {
+  const buffer = new Uint32Array(1);
+  crypto.getRandomValues(buffer);
+  return buffer[0];
+}
+
+/** 无偏随机整数：拒绝掉落在最后一个不完整区间里的采样。 */
+function secureRandomInt(min: number, max: number): number {
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || max < min) {
+    throw new Error("随机范围不正确");
+  }
+  const range = max - min + 1;
+  if (!Number.isSafeInteger(range) || range <= 0) throw new Error("随机范围不正确");
+  if (range > MAX_RANDOM_RANGE) throw new Error("范围过大，最多支持 2^32 个整数");
+  if (range === 1) return min;
+  const limit = Math.floor(MAX_RANDOM_RANGE / range) * range;
+  let value = randomUint32();
+  while (value >= limit) value = randomUint32();
+  return min + (value % range);
+}
+
+function secureRandomFloat(): number {
+  return randomUint32() / MAX_RANDOM_RANGE;
+}
+
+function secureShuffle<T>(items: T[]): T[] {
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const swap = secureRandomInt(0, index);
+    const current = items[index];
+    items[index] = items[swap];
+    items[swap] = current;
+  }
+  return items;
+}
+
+function parseInteger(raw: string): number | null {
+  const text = raw.trim();
+  if (!/^-?\d+$/.test(text)) return null;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : null;
+}
+
+function clampInteger(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function sanitizePool(pool: string, excludeAmbiguous: boolean): string {
+  if (!excludeAmbiguous) return pool;
+  return Array.from(pool).filter((char) => !AMBIGUOUS_CHARS.has(char)).join("");
+}
+
+/* ---------------- 计算器：tokenizer + 递归下降，不走 eval ---------------- */
+
+type CalcToken =
+  | { type: "number"; value: number }
+  | { type: "operator"; value: "+" | "-" | "*" | "/" }
+  | { type: "lparen" }
+  | { type: "rparen" }
+  | { type: "percent" };
+
+class ExpressionError extends Error {}
+
+function tokenize(expression: string): CalcToken[] {
+  const tokens: CalcToken[] = [];
+  let index = 0;
+  while (index < expression.length) {
+    const char = expression[index];
+    if (char === " ") {
+      index += 1;
+      continue;
+    }
+    if ((char >= "0" && char <= "9") || char === ".") {
+      let cursor = index;
+      let dots = 0;
+      let digits = 0;
+      while (cursor < expression.length) {
+        const current = expression[cursor];
+        if (current === ".") {
+          dots += 1;
+          cursor += 1;
+        } else if (current >= "0" && current <= "9") {
+          digits += 1;
+          cursor += 1;
+        } else {
+          break;
+        }
+      }
+      if (dots > 1) throw new ExpressionError("数字格式不正确");
+      if (digits === 0) throw new ExpressionError("数字格式不正确");
+      const raw = expression.slice(index, cursor);
+      const value = Number(raw);
+      if (!Number.isFinite(value)) throw new ExpressionError("数字超出可计算范围");
+      tokens.push({ type: "number", value });
+      index = cursor;
+      continue;
+    }
+    if (char === "+" || char === "-" || char === "*" || char === "/") {
+      tokens.push({ type: "operator", value: char });
+      index += 1;
+      continue;
+    }
+    if (char === "(") {
+      tokens.push({ type: "lparen" });
+      index += 1;
+      continue;
+    }
+    if (char === ")") {
+      tokens.push({ type: "rparen" });
+      index += 1;
+      continue;
+    }
+    if (char === "%") {
+      tokens.push({ type: "percent" });
+      index += 1;
+      continue;
+    }
+    throw new ExpressionError("包含无法识别的字符");
+  }
+  return tokens;
+}
+
+class CalcParser {
+  private index = 0;
+
+  constructor(private readonly tokens: CalcToken[]) {}
+
+  parse(): number {
+    if (this.tokens.length === 0) throw new ExpressionError("表达式不完整");
+    const value = this.expression();
+    const rest = this.tokens[this.index];
+    if (rest) {
+      if (rest.type === "rparen") throw new ExpressionError("括号不匹配");
+      throw new ExpressionError("表达式不完整");
+    }
+    return value;
+  }
+
+  private peek(): CalcToken | undefined {
+    return this.tokens[this.index];
+  }
+
+  private expression(): number {
+    let value = this.term();
+    for (;;) {
+      const token = this.peek();
+      if (!token || token.type !== "operator" || (token.value !== "+" && token.value !== "-")) break;
+      this.index += 1;
+      const right = this.term();
+      value = token.value === "+" ? value + right : value - right;
+    }
+    return value;
+  }
+
+  private term(): number {
+    let value = this.unary();
+    for (;;) {
+      const token = this.peek();
+      if (!token || token.type !== "operator" || (token.value !== "*" && token.value !== "/")) break;
+      this.index += 1;
+      const right = this.unary();
+      if (token.value === "/" && right === 0) throw new ExpressionError("不能除以零");
+      value = token.value === "*" ? value * right : value / right;
+    }
+    return value;
+  }
+
+  private unary(): number {
+    const token = this.peek();
+    if (token && token.type === "operator" && (token.value === "+" || token.value === "-")) {
+      this.index += 1;
+      const value = this.unary();
+      return token.value === "-" ? -value : value;
+    }
+    return this.postfix();
+  }
+
+  private postfix(): number {
+    let value = this.primary();
+    while (this.peek()?.type === "percent") {
+      this.index += 1;
+      value /= 100;
+    }
+    return value;
+  }
+
+  private primary(): number {
+    const token = this.peek();
+    if (!token) throw new ExpressionError("表达式不完整");
+    if (token.type === "number") {
+      this.index += 1;
+      return token.value;
+    }
+    if (token.type === "lparen") {
+      this.index += 1;
+      const value = this.expression();
+      const close = this.peek();
+      if (!close || close.type !== "rparen") throw new ExpressionError("缺少右括号");
+      this.index += 1;
+      return value;
+    }
+    if (token.type === "rparen") throw new ExpressionError("括号不匹配");
+    throw new ExpressionError("表达式不完整");
+  }
+}
+
+function evaluateExpression(expression: string): number {
+  return new CalcParser(tokenize(expression)).parse();
+}
+
+function formatNumber(value: number): string {
+  if (!Number.isFinite(value)) throw new ExpressionError("结果超出可计算范围");
+  const rounded = Math.abs(value) < 1e-12 ? 0 : Number(value.toPrecision(12));
+  if (Number.isInteger(rounded) && Math.abs(rounded) < 1e15) return String(rounded);
+  return String(rounded);
+}
+
+/* ---------------- 画布转盘 ---------------- */
+
+interface WheelTheme {
+  palette: string[];
+  surface: string;
+  text: string;
+  border: string;
+  accent: string;
+}
+
+function cssVariable(styles: CSSStyleDeclaration, name: string, fallback: string): string {
+  return styles.getPropertyValue(name).trim() || fallback;
+}
+
+function readWheelTheme(): WheelTheme {
+  const styles = getComputedStyle(document.documentElement);
+  return {
+    palette: WHEEL_PALETTE_VARS.map((name, index) => cssVariable(styles, name, WHEEL_FALLBACK[index])),
+    surface: cssVariable(styles, "--surface", "#ffffff"),
+    text: cssVariable(styles, "--text", "#1b1c19"),
+    border: cssVariable(styles, "--border", "#e7e4dc"),
+    accent: cssVariable(styles, "--accent", "#22637a")
+  };
+}
+
+function contrastInk(color: string): string {
+  const hex = color.trim();
+  if (!hex.startsWith("#")) return "#ffffff";
+  const raw = hex.slice(1);
+  const expanded = raw.length === 3 ? raw.split("").map((char) => char + char).join("") : raw;
+  if (expanded.length !== 6) return "#ffffff";
+  const red = parseInt(expanded.slice(0, 2), 16);
+  const green = parseInt(expanded.slice(2, 4), 16);
+  const blue = parseInt(expanded.slice(4, 6), 16);
+  if (!Number.isFinite(red) || !Number.isFinite(green) || !Number.isFinite(blue)) return "#ffffff";
+  const luminance = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+  return luminance > 0.62 ? "#1b1c19" : "#ffffff";
+}
+
+function drawWheel(
+  canvas: HTMLCanvasElement | null,
+  options: string[],
+  rotation: number,
+  highlight: number,
+  theme: WheelTheme
+): void {
+  if (!canvas) return;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  const size = canvas.width;
+  const center = size / 2;
+  const radius = size / 2 - 12;
+  context.clearRect(0, 0, size, size);
+
+  if (options.length === 0) {
+    context.beginPath();
+    context.arc(center, center, radius, 0, TAU);
+    context.fillStyle = theme.surface;
+    context.fill();
+    context.lineWidth = 4;
+    context.strokeStyle = theme.border;
+    context.stroke();
+    context.fillStyle = theme.text;
+    context.font = "600 28px 'Microsoft YaHei UI', 'Segoe UI', sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText("添加选项", center, center);
+    return;
+  }
+
+  const step = TAU / options.length;
+  for (let index = 0; index < options.length; index += 1) {
+    const start = -Math.PI / 2 + rotation + index * step;
+    const end = start + step;
+    const fill = theme.palette[index % theme.palette.length];
+    context.beginPath();
+    context.moveTo(center, center);
+    context.arc(center, center, radius, start, end);
+    context.closePath();
+    context.fillStyle = fill;
+    context.fill();
+    context.lineWidth = 2;
+    context.strokeStyle = "rgba(0, 0, 0, 0.12)";
+    context.stroke();
+
+    const fontSize =
+      options.length <= 5 ? 30 : options.length <= 9 ? 26 : options.length <= 14 ? 22 : 18;
+    const labelText = options[index];
+    const maxChars = Math.max(5, Math.floor((radius - 60) / (fontSize * 0.62)));
+    const label = labelText.length > maxChars ? labelText.slice(0, maxChars - 1) + "…" : labelText;
+    context.save();
+    context.translate(center, center);
+    context.rotate(start + step / 2);
+    context.fillStyle = contrastInk(fill);
+    context.font = "600 " + fontSize + "px 'Microsoft YaHei UI', 'Segoe UI', sans-serif";
+    context.textAlign = "right";
+    context.textBaseline = "middle";
+    context.fillText(label, radius - 28, 0);
+    context.restore();
+  }
+
+  if (highlight >= 0 && highlight < options.length) {
+    const start = -Math.PI / 2 + rotation + highlight * step + 0.012;
+    const end = start + step - 0.024;
+    context.beginPath();
+    context.arc(center, center, radius - 5, start, end);
+    context.strokeStyle = theme.accent;
+    context.lineWidth = 8;
+    context.stroke();
+  }
+
+  context.beginPath();
+  context.arc(center, center, radius, 0, TAU);
+  context.lineWidth = 3;
+  context.strokeStyle = theme.border;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(center, center, radius * 0.16, 0, TAU);
+  context.fillStyle = theme.surface;
+  context.fill();
+  context.lineWidth = 4;
+  context.strokeStyle = theme.border;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(center, center, radius * 0.055, 0, TAU);
+  context.fillStyle = theme.accent;
+  context.fill();
+}
+
+/* ---------------- 通用小组件 ---------------- */
+
+function ToolIcon({ kind, size = 15 }: { kind: ToolKind; size?: number }) {
+  switch (kind) {
+    case "calculator":
+      return <Calculator size={size} aria-hidden />;
+    case "wheel":
+      return <Shuffle size={size} aria-hidden />;
+    case "random":
+      return <Hash size={size} aria-hidden />;
+    case "dice":
+      return <Dices size={size} aria-hidden />;
+    case "coin":
+      return <Coins size={size} aria-hidden />;
+    case "password":
+      return <KeyRound size={size} aria-hidden />;
+    default:
+      return <Wrench size={size} aria-hidden />;
+  }
+}
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  disabled
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  return (
+    <label className="toolbox-toggle">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function DieFace({ value }: { value: number }) {
+  const pips = DICE_PIPS[value] ?? [];
+  return (
+    <div className="toolbox-die" aria-label={String(value) + " 点"}>
+      {Array.from({ length: 9 }, (_, index) => (
+        <span key={index} className={pips.includes(index) ? "is-on" : ""} />
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- 计算器 ---------------- */
+
+function CalculatorTool({ keyboardEnabled }: { keyboardEnabled: boolean }) {
+  const [expression, setExpression] = useState("");
+  const [error, setError] = useState("");
+  const [justEvaluated, setJustEvaluated] = useState(false);
+
+  const clear = () => {
+    setExpression("");
+    setError("");
+    setJustEvaluated(false);
+  };
+
+  const append = (token: string) => {
+    setError("");
+    setExpression((previous) => {
+      if (justEvaluated) {
+        if (token === ".") return "0.";
+        if (/^[0-9]$/.test(token) || token === "(") return token;
+        return previous + token;
+      }
+      if (previous.length >= 80) return previous;
+      return previous + token;
+    });
+    setJustEvaluated(false);
+  };
+
+  const backspace = () => {
+    setError("");
+    setJustEvaluated(false);
+    setExpression((previous) => previous.slice(0, -1));
+  };
+
+  const toggleSign = () => {
+    setError("");
+    setJustEvaluated(false);
+    setExpression((previous) => {
+      if (!previous) return "-";
+      const wrapped = previous.match(/\(-(\d*\.?\d+)\)$/);
+      if (wrapped) {
+        return previous.slice(0, previous.length - wrapped[0].length) + wrapped[1];
+      }
+      const trailing = previous.match(/(\d*\.?\d+)$/);
+      if (trailing) {
+        const start = previous.length - trailing[0].length;
+        const before = previous.slice(0, start);
+        if (before.endsWith("-") && (start === 1 || /[+*/(]$/.test(before.slice(0, -1)))) {
+          return before.slice(0, -1) + trailing[0];
+        }
+        return before + "(-" + trailing[0] + ")";
+      }
+      return previous + "-";
+    });
+  };
+
+  const evaluate = () => {
+    if (!expression.trim()) {
+      setError("表达式不完整");
+      return;
+    }
+    try {
+      const value = evaluateExpression(expression);
+      setExpression(formatNumber(value));
+      setJustEvaluated(true);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "无法计算");
+      setJustEvaluated(false);
+    }
+  };
+
+  const preview = useMemo(() => {
+    if (!expression.trim() || error) return "";
+    try {
+      return formatNumber(evaluateExpression(expression));
+    } catch {
+      return "";
+    }
+  }, [expression, error]);
+
+  useEffect(() => {
+    if (!keyboardEnabled) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = event.key;
+      if (key === "Enter" || key === "=") {
+        event.preventDefault();
+        evaluate();
+        return;
+      }
+      if (key === "Backspace") {
+        event.preventDefault();
+        backspace();
+        return;
+      }
+      if (key === "Escape" || key === "Delete") {
+        event.preventDefault();
+        clear();
+        return;
+      }
+      if (key.length === 1 && "0123456789.+-*/()%".includes(key)) {
+        event.preventDefault();
+        append(key);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
+
+  return (
+    <div className="toolbox-calc">
+      <div className="toolbox-calc-readout">
+        <div className="toolbox-calc-display" aria-live="polite">
+          {expression || "0"}
+        </div>
+        <div className={error ? "toolbox-calc-preview is-error" : "toolbox-calc-preview"}>
+          {error || (preview && !justEvaluated ? "= " + preview : "支持 + − × ÷ ( ) % 和键盘输入")}
+        </div>
+      </div>
+
+      <div className="toolbox-calc-grid">
+        <button type="button" className="toolbox-key is-fn" onClick={clear}>
+          AC
+        </button>
+        <button type="button" className="toolbox-key is-fn" onClick={() => append("(")}>
+          (
+        </button>
+        <button type="button" className="toolbox-key is-fn" onClick={() => append(")")}>
+          )
+        </button>
+        <button type="button" className="toolbox-key is-fn" title="退格" onClick={backspace}>
+          ⌫
+        </button>
+        <button type="button" className="toolbox-key is-op" onClick={() => append("/")}>
+          ÷
+        </button>
+
+        <button type="button" className="toolbox-key" onClick={() => append("7")}>
+          7
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append("8")}>
+          8
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append("9")}>
+          9
+        </button>
+        <button type="button" className="toolbox-key is-fn" onClick={() => append("%")}>
+          %
+        </button>
+        <button type="button" className="toolbox-key is-op" onClick={() => append("*")}>
+          ×
+        </button>
+
+        <button type="button" className="toolbox-key" onClick={() => append("4")}>
+          4
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append("5")}>
+          5
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append("6")}>
+          6
+        </button>
+        <button type="button" className="toolbox-key is-fn" title="正负号" onClick={toggleSign}>
+          ±
+        </button>
+        <button type="button" className="toolbox-key is-op" onClick={() => append("-")}>
+          −
+        </button>
+
+        <button type="button" className="toolbox-key" onClick={() => append("1")}>
+          1
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append("2")}>
+          2
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append("3")}>
+          3
+        </button>
+        <button type="button" className="toolbox-key" onClick={() => append(".")}>
+          .
+        </button>
+        <button type="button" className="toolbox-key is-op" onClick={() => append("+")}>
+          +
+        </button>
+
+        <button type="button" className="toolbox-key span-2" onClick={() => append("0")}>
+          0
+        </button>
+        <button type="button" className="toolbox-key is-eq" onClick={evaluate}>
+          =
+        </button>
+      </div>
+
+      <p className="toolbox-hint">
+        回车求值，退格删除，Esc / Delete 清空。计算由本地解析器完成，不使用 eval。
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- 转盘 ---------------- */
+
+function WheelTool({ preset }: { preset?: CustomTool }) {
+  const defaultOptions = ["今天吃什么", "随便走走", "看部电影", "早点睡觉"];
+  const [optionsText, setOptionsText] = useState(() => {
+    const options = preset?.options?.filter((item) => item.trim());
+    return (options && options.length >= 2 ? options : defaultOptions).join("\n");
+  });
+  const [spinning, setSpinning] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [resultIndex, setResultIndex] = useState(-1);
+  const [theme] = useState<WheelTheme>(readWheelTheme);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rotationRef = useRef(0);
+  const frameRef = useRef<number | null>(null);
+
+  const options = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const line of optionsText.split(/\r?\n/)) {
+      const value = line.trim();
+      if (!value || seen.has(value)) continue;
+      seen.add(value);
+      list.push(value);
+      if (list.length >= 24) break;
+    }
+    return list;
+  }, [optionsText]);
+
+  useEffect(() => {
+    drawWheel(canvasRef.current, options, rotationRef.current, resultIndex, theme);
+  }, [options, resultIndex, theme]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    },
+    []
+  );
+
+  const changeOptions = (value: string) => {
+    if (spinning) return;
+    setOptionsText(value);
+    setResult(null);
+    setResultIndex(-1);
+    rotationRef.current = 0;
+  };
+
+  const spin = () => {
+    if (spinning || options.length < 2) return;
+    const index = secureRandomInt(0, options.length - 1);
+    const step = TAU / options.length;
+    const jitter = 0.2 + secureRandomFloat() * 0.6;
+    const targetNorm = (((-(index + jitter) * step) % TAU) + TAU) % TAU;
+    const current = rotationRef.current;
+    const currentNorm = ((current % TAU) + TAU) % TAU;
+    const delta = (((targetNorm - currentNorm) % TAU) + TAU) % TAU;
+    const turns = 3 + secureRandomInt(0, 2);
+    const from = current;
+    const to = current + turns * TAU + delta;
+    const duration = 3000 + secureRandomInt(0, 500);
+    let startedAt = 0;
+
+    setSpinning(true);
+    setResult(null);
+    setResultIndex(-1);
+
+    const tick = (now: number) => {
+      if (!startedAt) startedAt = now;
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      rotationRef.current = from + (to - from) * eased;
+      drawWheel(canvasRef.current, options, rotationRef.current, -1, theme);
+      if (progress < 1) {
+        frameRef.current = requestAnimationFrame(tick);
+        return;
+      }
+      rotationRef.current = to % TAU;
+      frameRef.current = null;
+      setResultIndex(index);
+      setResult(options[index]);
+      setSpinning(false);
+    };
+
+    frameRef.current = requestAnimationFrame(tick);
+  };
+
+  return (
+    <div className="toolbox-wheel-layout">
+      <div className="toolbox-wheel-panel">
+        <div className="toolbox-wheel-stage">
+          <span className="toolbox-wheel-pointer" aria-hidden />
+          <canvas
+            ref={canvasRef}
+            className="toolbox-wheel-canvas"
+            width={720}
+            height={720}
+            role="img"
+            aria-label="转盘"
+          />
+        </div>
+        <div className="toolbox-wheel-result" aria-live="polite">
+          {result ? (
+            <>
+              <span>本次结果</span>
+              <strong>{result}</strong>
+            </>
+          ) : (
+            <span>{spinning ? "转动中…" : "点击开始旋转"}</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="toolbox-btn primary toolbox-spin-btn"
+          onClick={spin}
+          disabled={spinning || options.length < 2}
+        >
+          <RotateCw size={15} className={spinning ? "toolbox-spin" : ""} />
+          {spinning ? "转动中…" : "开始旋转"}
+        </button>
+      </div>
+
+      <div className="toolbox-card">
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-wheel-options">
+            选项（每行一个，最多 24 个，至少 2 个）
+          </label>
+          <textarea
+            id="toolbox-wheel-options"
+            className="toolbox-textarea toolbox-wheel-options"
+            value={optionsText}
+            disabled={spinning}
+            onChange={(event) => changeOptions(event.target.value)}
+            spellCheck={false}
+          />
+        </div>
+        <p className={options.length < 2 ? "toolbox-error" : "toolbox-hint"}>
+          {options.length < 2
+            ? "至少需要两个选项才能转动"
+            : "已识别 " + options.length + " 个选项；重复项会自动合并。"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- 随机数 ---------------- */
+
+function RandomTool({ preset }: { preset?: CustomTool }) {
+  const [min, setMin] = useState(String(preset?.min ?? 1));
+  const [max, setMax] = useState(String(preset?.max ?? 100));
+  const [count, setCount] = useState(String(preset?.count ?? 5));
+  const [unique, setUnique] = useState(preset?.unique === true);
+  const [results, setResults] = useState<number[]>([]);
+  const [error, setError] = useState("");
+
+  const generate = () => {
+    const low = parseInteger(min);
+    const high = parseInteger(max);
+    const amount = parseInteger(count);
+    if (low === null || high === null) {
+      setError("请输入整数的最小值和最大值");
+      return;
+    }
+    if (low > high) {
+      setError("最小值不能大于最大值");
+      return;
+    }
+    if (amount === null || amount < 1 || amount > 100) {
+      setError("个数需在 1 到 100 之间");
+      return;
+    }
+    const range = high - low + 1;
+    if (!Number.isSafeInteger(range) || range <= 0 || range > MAX_RANDOM_RANGE) {
+      setError("范围过大，最多支持 2^32 个整数");
+      return;
+    }
+    if (unique && amount > range) {
+      setError("不允许重复时，个数不能超过范围内的整数总数");
+      return;
+    }
+    try {
+      const values: number[] = [];
+      if (unique) {
+        const seen = new Set<number>();
+        while (values.length < amount) {
+          const value = secureRandomInt(low, high);
+          if (seen.has(value)) continue;
+          seen.add(value);
+          values.push(value);
+        }
+      } else {
+        for (let index = 0; index < amount; index += 1) {
+          values.push(secureRandomInt(low, high));
+        }
+      }
+      setResults(values);
+      setError("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "生成失败");
+    }
+  };
+
+  return (
+    <div className="toolbox-card">
+      <div className="toolbox-row">
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-random-min">最小值</label>
+          <input
+            id="toolbox-random-min"
+            className="toolbox-input"
+            type="number"
+            step={1}
+            value={min}
+            onChange={(event) => {
+              setMin(event.target.value);
+              setError("");
+            }}
+          />
+        </div>
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-random-max">最大值</label>
+          <input
+            id="toolbox-random-max"
+            className="toolbox-input"
+            type="number"
+            step={1}
+            value={max}
+            onChange={(event) => {
+              setMax(event.target.value);
+              setError("");
+            }}
+          />
+        </div>
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-random-count">个数</label>
+          <input
+            id="toolbox-random-count"
+            className="toolbox-input"
+            type="number"
+            min={1}
+            max={100}
+            step={1}
+            value={count}
+            onChange={(event) => {
+              setCount(event.target.value);
+              setError("");
+            }}
+          />
+        </div>
+      </div>
+
+      <div className="toolbox-actions">
+        <Toggle checked={unique} onChange={setUnique} label="不允许重复" />
+        <button type="button" className="toolbox-btn primary" onClick={generate}>
+          <Hash size={15} /> 生成随机数
+        </button>
+      </div>
+
+      {error ? <p className="toolbox-error">{error}</p> : null}
+
+      {results.length > 0 ? (
+        <div className="toolbox-chips" aria-live="polite">
+          {results.map((value, index) => (
+            <span key={String(index) + "-" + String(value)} className="toolbox-chip">
+              {value}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="toolbox-empty">设置范围后点击生成。</p>
+      )}
+
+      <p className="toolbox-hint">
+        采用 crypto.getRandomValues + 拒绝采样，范围均匀且不依赖 Math.random。
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- 骰子 ---------------- */
+
+function DiceTool({ preset }: { preset?: CustomTool }) {
+  const [count, setCount] = useState(() =>
+    clampInteger(preset?.count ?? 2, 1, 6, 2)
+  );
+  const [values, setValues] = useState<number[]>([]);
+
+  const roll = () => {
+    const next: number[] = [];
+    for (let index = 0; index < count; index += 1) {
+      next.push(secureRandomInt(1, 6));
+    }
+    setValues(next);
+  };
+
+  const total = values.reduce((sum, value) => sum + value, 0);
+
+  return (
+    <div className="toolbox-card">
+      <div className="toolbox-field">
+        <span className="toolbox-label">骰子数量</span>
+        <div className="toolbox-seg">
+          {[1, 2, 3, 4, 5, 6].map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={count === value ? "is-active" : ""}
+              onClick={() => setCount(value)}
+            >
+              {value} 颗
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="toolbox-actions">
+        <button type="button" className="toolbox-btn primary" onClick={roll}>
+          <Dices size={15} /> 掷骰子
+        </button>
+        {values.length > 0 ? (
+          <span className="toolbox-total">
+            合计 <strong>{total}</strong> 点
+          </span>
+        ) : null}
+      </div>
+
+      <div className="toolbox-dice">
+        {values.length > 0 ? (
+          values.map((value, index) => <DieFace key={index} value={value} />)
+        ) : (
+          <p className="toolbox-empty">按「掷骰子」开始。</p>
+        )}
+      </div>
+      <p className="toolbox-hint">每颗骰子 1–6 点，点数由 crypto.getRandomValues 生成。</p>
+    </div>
+  );
+}
+
+/* ---------------- 硬币 ---------------- */
+
+function CoinTool({ preset }: { preset?: CustomTool }) {
+  const [count, setCount] = useState(() =>
+    clampInteger(preset?.count ?? 1, 1, 20, 1)
+  );
+  const [tosses, setTosses] = useState<CoinSide[]>([]);
+  const [stats, setStats] = useState({ heads: 0, tails: 0 });
+
+  const toss = () => {
+    const batch: CoinSide[] = [];
+    for (let index = 0; index < count; index += 1) {
+      batch.push(secureRandomInt(0, 1) === 0 ? "正" : "反");
+    }
+    let heads = 0;
+    for (const side of batch) if (side === "正") heads += 1;
+    setTosses(batch);
+    setStats((previous) => ({
+      heads: previous.heads + heads,
+      tails: previous.tails + (batch.length - heads)
+    }));
+  };
+
+  const reset = () => {
+    setTosses([]);
+    setStats({ heads: 0, tails: 0 });
+  };
+
+  const total = stats.heads + stats.tails;
+  const headsPercent = total === 0 ? 0 : Math.round((stats.heads / total) * 100);
+  const tailsPercent = total === 0 ? 0 : 100 - headsPercent;
+
+  return (
+    <div className="toolbox-card">
+      <div className="toolbox-row">
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-coin-count">每次抛几枚</label>
+          <input
+            id="toolbox-coin-count"
+            className="toolbox-input"
+            type="number"
+            min={1}
+            max={20}
+            step={1}
+            value={count}
+            onChange={(event) =>
+              setCount(clampInteger(Number(event.target.value), 1, 20, count))
+            }
+          />
+        </div>
+        <div className="toolbox-actions">
+          <button type="button" className="toolbox-btn primary" onClick={toss}>
+            <Coins size={15} /> 抛硬币
+          </button>
+          <button type="button" className="toolbox-btn" onClick={reset} disabled={total === 0}>
+            清空统计
+          </button>
+        </div>
+      </div>
+
+      <div className="toolbox-coins">
+        {tosses.length > 0 ? (
+          tosses.map((side, index) => (
+            <span
+              key={String(index) + "-" + side}
+              className={side === "正" ? "toolbox-coin" : "toolbox-coin is-tail"}
+            >
+              {side}
+            </span>
+          ))
+        ) : (
+          <p className="toolbox-empty">按「抛硬币」开始，统计会累计。</p>
+        )}
+      </div>
+
+      <div className="toolbox-stats">
+        <div className="toolbox-stat">
+          <span>正面</span>
+          <strong>{stats.heads} 次</strong>
+          <small>{headsPercent}%</small>
+        </div>
+        <div className="toolbox-stat">
+          <span>反面</span>
+          <strong>{stats.tails} 次</strong>
+          <small>{tailsPercent}%</small>
+        </div>
+      </div>
+      <p className="toolbox-hint">每次结果独立随机，统计从本次打开工具起累计。</p>
+    </div>
+  );
+}
+
+/* ---------------- 密码 ---------------- */
+
+function PasswordTool({ preset }: { preset?: CustomTool }) {
+  const [length, setLength] = useState(String(clampInteger(preset?.length ?? 16, 8, 64, 16)));
+  const [lower, setLower] = useState(preset?.lower !== false);
+  const [upper, setUpper] = useState(preset?.upper !== false);
+  const [digits, setDigits] = useState(preset?.digits !== false);
+  const [symbols, setSymbols] = useState(preset?.symbols === true);
+  const [excludeAmbiguous, setExcludeAmbiguous] = useState(preset?.excludeAmbiguous !== false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+    },
+    []
+  );
+
+  const generate = () => {
+    const lengthValue = parseInteger(length);
+    if (lengthValue === null || lengthValue < 8 || lengthValue > 64) {
+      setError("长度需在 8 到 64 之间");
+      return;
+    }
+    const pools: string[] = [];
+    if (lower) pools.push(sanitizePool(LOWER_CHARS, excludeAmbiguous));
+    if (upper) pools.push(sanitizePool(UPPER_CHARS, excludeAmbiguous));
+    if (digits) pools.push(sanitizePool(DIGIT_CHARS, excludeAmbiguous));
+    if (symbols) pools.push(SYMBOL_CHARS);
+    if (pools.length === 0) {
+      setError("至少启用一种字符");
+      return;
+    }
+    const all = pools.join("");
+    const characters: string[] = pools.map((pool) => pool[secureRandomInt(0, pool.length - 1)]);
+    while (characters.length < lengthValue) {
+      characters.push(all[secureRandomInt(0, all.length - 1)]);
+    }
+    secureShuffle(characters);
+    setPassword(characters.join(""));
+    setError("");
+    setCopied(false);
+  };
+
+  const copy = async () => {
+    if (!password) return;
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError("复制失败，请手动选中密码复制");
+    }
+  };
+
+  return (
+    <div className="toolbox-card">
+      <div className="toolbox-password-output">
+        <div className={password ? "toolbox-password-value" : "toolbox-password-value is-empty"}>
+          {password || "点击下方按钮生成密码"}
+        </div>
+        <button
+          type="button"
+          className="toolbox-btn toolbox-copy-btn"
+          title="复制密码"
+          disabled={!password}
+          onClick={() => void copy()}
+        >
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+          {copied ? "已复制" : "复制"}
+        </button>
+      </div>
+
+      <div className="toolbox-row">
+        <div className="toolbox-field toolbox-length-field">
+          <label htmlFor="toolbox-password-length">长度（8–64）</label>
+          <input
+            id="toolbox-password-length"
+            className="toolbox-input"
+            type="number"
+            min={8}
+            max={64}
+            step={1}
+            value={length}
+            onChange={(event) => {
+              setLength(event.target.value);
+              setError("");
+            }}
+          />
+        </div>
+        <div className="toolbox-field">
+          <span className="toolbox-label">字符组合</span>
+          <div className="toolbox-toggle-grid">
+            <Toggle checked={lower} onChange={setLower} label="小写字母" />
+            <Toggle checked={upper} onChange={setUpper} label="大写字母" />
+            <Toggle checked={digits} onChange={setDigits} label="数字" />
+            <Toggle checked={symbols} onChange={setSymbols} label="符号" />
+            <Toggle
+              checked={excludeAmbiguous}
+              onChange={setExcludeAmbiguous}
+              label="排除易混淆字符（O0Il1|）"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="toolbox-actions">
+        <button type="button" className="toolbox-btn primary" onClick={generate}>
+          <KeyRound size={15} /> 生成密码
+        </button>
+        {copied ? <span className="toolbox-ok">已复制到剪贴板</span> : null}
+      </div>
+      {error ? <p className="toolbox-error">{error}</p> : null}
+      <p className="toolbox-hint">使用 crypto.getRandomValues 逐位生成，保证每种启用的字符至少出现一次。</p>
+    </div>
+  );
+}
+
+/* ---------------- 自定义工具表单 ---------------- */
+
+interface CustomDraft {
+  name: string;
+  kind: CustomKind;
+  wheelOptions: string;
+  randomMin: string;
+  randomMax: string;
+  randomCount: string;
+  randomUnique: boolean;
+  diceCount: string;
+  coinCount: string;
+  passwordLength: string;
+  passwordLower: boolean;
+  passwordUpper: boolean;
+  passwordDigits: boolean;
+  passwordSymbols: boolean;
+  passwordExclude: boolean;
+}
+
+function defaultDraft(): CustomDraft {
+  return {
+    name: "",
+    kind: "wheel",
+    wheelOptions: "今天吃什么\n随便走走\n看部电影",
+    randomMin: "1",
+    randomMax: "100",
+    randomCount: "5",
+    randomUnique: true,
+    diceCount: "2",
+    coinCount: "1",
+    passwordLength: "16",
+    passwordLower: true,
+    passwordUpper: true,
+    passwordDigits: true,
+    passwordSymbols: false,
+    passwordExclude: true
+  };
+}
+
+function CustomToolDialog({
+  draft,
+  error,
+  onPatch,
+  onClose,
+  onSave
+}: {
+  draft: CustomDraft;
+  error: string;
+  onPatch: (patch: Partial<CustomDraft>) => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  return (
+    <div
+      className="toolbox-modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <form
+        className="toolbox-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="toolbox-custom-title"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSave();
+        }}
+      >
+        <div className="toolbox-modal-head">
+          <h2 id="toolbox-custom-title">
+            <Sparkles size={17} /> 新建自定义工具
+          </h2>
+          <button
+            type="button"
+            className="toolbox-win-btn"
+            title="关闭"
+            aria-label="关闭自定义工具表单"
+            onClick={onClose}
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-custom-name">工具名称</label>
+          <input
+            id="toolbox-custom-name"
+            className="toolbox-input"
+            value={draft.name}
+            maxLength={24}
+            autoFocus
+            placeholder="例如：今天吃什么"
+            onChange={(event) => onPatch({ name: event.target.value })}
+          />
+        </div>
+
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-custom-kind">内置类型</label>
+          <select
+            id="toolbox-custom-kind"
+            className="toolbox-select"
+            value={draft.kind}
+            onChange={(event) => onPatch({ kind: event.target.value as CustomKind })}
+          >
+            {CUSTOM_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {CUSTOM_KIND_META[kind].label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {draft.kind === "wheel" ? (
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-custom-wheel">转盘选项（每行一个，至少 2 个）</label>
+            <textarea
+              id="toolbox-custom-wheel"
+              className="toolbox-textarea"
+              value={draft.wheelOptions}
+              onChange={(event) => onPatch({ wheelOptions: event.target.value })}
+              spellCheck={false}
+            />
+          </div>
+        ) : null}
+
+        {draft.kind === "random" ? (
+          <>
+            <div className="toolbox-form-grid">
+              <div className="toolbox-field">
+                <label htmlFor="toolbox-custom-random-min">最小值</label>
+                <input
+                  id="toolbox-custom-random-min"
+                  className="toolbox-input"
+                  type="number"
+                  step={1}
+                  value={draft.randomMin}
+                  onChange={(event) => onPatch({ randomMin: event.target.value })}
+                />
+              </div>
+              <div className="toolbox-field">
+                <label htmlFor="toolbox-custom-random-max">最大值</label>
+                <input
+                  id="toolbox-custom-random-max"
+                  className="toolbox-input"
+                  type="number"
+                  step={1}
+                  value={draft.randomMax}
+                  onChange={(event) => onPatch({ randomMax: event.target.value })}
+                />
+              </div>
+              <div className="toolbox-field">
+                <label htmlFor="toolbox-custom-random-count">个数</label>
+                <input
+                  id="toolbox-custom-random-count"
+                  className="toolbox-input"
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={draft.randomCount}
+                  onChange={(event) => onPatch({ randomCount: event.target.value })}
+                />
+              </div>
+            </div>
+            <Toggle
+              checked={draft.randomUnique}
+              onChange={(value) => onPatch({ randomUnique: value })}
+              label="不允许重复"
+            />
+          </>
+        ) : null}
+
+        {draft.kind === "dice" ? (
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-custom-dice">骰子数量（1–6）</label>
+            <input
+              id="toolbox-custom-dice"
+              className="toolbox-input"
+              type="number"
+              min={1}
+              max={6}
+              step={1}
+              value={draft.diceCount}
+              onChange={(event) => onPatch({ diceCount: event.target.value })}
+            />
+          </div>
+        ) : null}
+
+        {draft.kind === "coin" ? (
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-custom-coin">每次抛几枚（1–20）</label>
+            <input
+              id="toolbox-custom-coin"
+              className="toolbox-input"
+              type="number"
+              min={1}
+              max={20}
+              step={1}
+              value={draft.coinCount}
+              onChange={(event) => onPatch({ coinCount: event.target.value })}
+            />
+          </div>
+        ) : null}
+
+        {draft.kind === "password" ? (
+          <>
+            <div className="toolbox-field">
+              <label htmlFor="toolbox-custom-password-length">密码长度（8–64）</label>
+              <input
+                id="toolbox-custom-password-length"
+                className="toolbox-input"
+                type="number"
+                min={8}
+                max={64}
+                step={1}
+                value={draft.passwordLength}
+                onChange={(event) => onPatch({ passwordLength: event.target.value })}
+              />
+            </div>
+            <div className="toolbox-toggle-grid">
+              <Toggle
+                checked={draft.passwordLower}
+                onChange={(value) => onPatch({ passwordLower: value })}
+                label="小写字母"
+              />
+              <Toggle
+                checked={draft.passwordUpper}
+                onChange={(value) => onPatch({ passwordUpper: value })}
+                label="大写字母"
+              />
+              <Toggle
+                checked={draft.passwordDigits}
+                onChange={(value) => onPatch({ passwordDigits: value })}
+                label="数字"
+              />
+              <Toggle
+                checked={draft.passwordSymbols}
+                onChange={(value) => onPatch({ passwordSymbols: value })}
+                label="符号"
+              />
+              <Toggle
+                checked={draft.passwordExclude}
+                onChange={(value) => onPatch({ passwordExclude: value })}
+                label="排除易混淆字符"
+              />
+            </div>
+          </>
+        ) : null}
+
+        {error ? <p className="toolbox-error">{error}</p> : null}
+
+        <div className="toolbox-modal-foot">
+          <button type="button" className="toolbox-btn" onClick={onClose}>
+            取消
+          </button>
+          <button type="submit" className="toolbox-btn primary">
+            <Plus size={15} /> 保存工具
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* ---------------- 窗口主组件 ---------------- */
+
+export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
+  const [customTools, setCustomTools] = useState<CustomTool[]>(loadCustomTools);
+  const [activeId, setActiveId] = useState<string>("calculator");
+  const [customOpen, setCustomOpen] = useState(false);
+  const [draft, setDraft] = useState<CustomDraft>(defaultDraft);
+  const [formError, setFormError] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_KEY, JSON.stringify(customTools));
+    } catch (error) {
+      console.warn("[toolbox] 保存自定义工具失败:", error);
+    }
+  }, [customTools]);
+
+  const activeCustom = activeId.startsWith("custom:")
+    ? customTools.find((tool) => "custom:" + tool.id === activeId) ?? null
+    : null;
+  const activeKind: ToolKind = activeCustom
+    ? activeCustom.kind
+    : isToolKind(activeId)
+      ? activeId
+      : "calculator";
+  const meta = TOOL_META[activeKind];
+
+  const openCustomForm = () => {
+    setDraft(defaultDraft());
+    setFormError("");
+    setCustomOpen(true);
+  };
+
+  const deleteCustom = (tool: CustomTool) => {
+    if (!window.confirm("确定删除「" + tool.name + "」吗？")) return;
+    setCustomTools((previous) => previous.filter((item) => item.id !== tool.id));
+    if (activeId === "custom:" + tool.id) setActiveId(tool.kind);
+  };
+
+  const patchDraft = (patch: Partial<CustomDraft>) => {
+    setDraft((previous) => ({ ...previous, ...patch }));
+    setFormError("");
+  };
+
+  const saveCustom = () => {
+    const name = draft.name.trim();
+    if (!name) {
+      setFormError("请填写工具名称");
+      return;
+    }
+    if (customTools.length >= 50) {
+      setFormError("自定义工具最多保存 50 个");
+      return;
+    }
+    const tool: CustomTool = {
+      id: createId(),
+      name: name.slice(0, 24),
+      kind: draft.kind,
+      createdAt: Date.now()
+    };
+
+    if (draft.kind === "wheel") {
+      const seen = new Set<string>();
+      const options: string[] = [];
+      for (const line of draft.wheelOptions.split(/\r?\n/)) {
+        const value = line.trim();
+        if (!value || seen.has(value)) continue;
+        seen.add(value);
+        options.push(value);
+        if (options.length >= 24) break;
+      }
+      if (options.length < 2) {
+        setFormError("转盘至少需要两个不同的选项");
+        return;
+      }
+      tool.options = options;
+    }
+
+    if (draft.kind === "random") {
+      const low = parseInteger(draft.randomMin);
+      const high = parseInteger(draft.randomMax);
+      const amount = parseInteger(draft.randomCount);
+      if (low === null || high === null) {
+        setFormError("请输入整数的最小值和最大值");
+        return;
+      }
+      if (low > high) {
+        setFormError("最小值不能大于最大值");
+        return;
+      }
+      if (amount === null || amount < 1 || amount > 100) {
+        setFormError("个数需在 1 到 100 之间");
+        return;
+      }
+      const range = high - low + 1;
+      if (!Number.isSafeInteger(range) || range <= 0 || range > MAX_RANDOM_RANGE) {
+        setFormError("范围过大，最多支持 2^32 个整数");
+        return;
+      }
+      if (draft.randomUnique && amount > range) {
+        setFormError("不允许重复时，个数不能超过范围内的整数总数");
+        return;
+      }
+      tool.min = low;
+      tool.max = high;
+      tool.count = amount;
+      tool.unique = draft.randomUnique;
+    }
+
+    if (draft.kind === "dice") {
+      const amount = parseInteger(draft.diceCount);
+      if (amount === null || amount < 1 || amount > 6) {
+        setFormError("骰子数量需在 1 到 6 之间");
+        return;
+      }
+      tool.count = amount;
+    }
+
+    if (draft.kind === "coin") {
+      const amount = parseInteger(draft.coinCount);
+      if (amount === null || amount < 1 || amount > 20) {
+        setFormError("硬币数量需在 1 到 20 之间");
+        return;
+      }
+      tool.count = amount;
+    }
+
+    if (draft.kind === "password") {
+      const length = parseInteger(draft.passwordLength);
+      if (length === null || length < 8 || length > 64) {
+        setFormError("密码长度需在 8 到 64 之间");
+        return;
+      }
+      if (!draft.passwordLower && !draft.passwordUpper && !draft.passwordDigits && !draft.passwordSymbols) {
+        setFormError("至少启用一种字符");
+        return;
+      }
+      tool.length = length;
+      tool.lower = draft.passwordLower;
+      tool.upper = draft.passwordUpper;
+      tool.digits = draft.passwordDigits;
+      tool.symbols = draft.passwordSymbols;
+      tool.excludeAmbiguous = draft.passwordExclude;
+    }
+
+    setCustomTools((previous) => [tool, ...previous]);
+    setActiveId("custom:" + tool.id);
+    setCustomOpen(false);
+  };
+
+  const renderTool = () => {
+    switch (activeKind) {
+      case "calculator":
+        return <CalculatorTool key={activeId} keyboardEnabled={!customOpen} />;
+      case "wheel":
+        return <WheelTool key={activeId} preset={activeCustom ?? undefined} />;
+      case "random":
+        return <RandomTool key={activeId} preset={activeCustom ?? undefined} />;
+      case "dice":
+        return <DiceTool key={activeId} preset={activeCustom ?? undefined} />;
+      case "coin":
+        return <CoinTool key={activeId} preset={activeCustom ?? undefined} />;
+      case "password":
+        return <PasswordTool key={activeId} preset={activeCustom ?? undefined} />;
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className={'toolbox' + (embedded ? ' is-embedded' : '')}>
+      {!embedded ? (
+      <header className="toolbox-bar">
+        <div className="toolbox-brand">
+          <Wrench size={16} aria-hidden />
+          <span>小工具</span>
+        </div>
+        <span className="toolbox-bar-sub">摸鱼 / 日常</span>
+        <span className="toolbox-bar-spacer" />
+        <button
+          type="button"
+          className="toolbox-win-btn is-close"
+          title="关闭"
+          aria-label="关闭小工具窗口"
+          onClick={() => window.close()}
+        >
+          <X size={16} />
+        </button>
+      </header>
+      ) : null}
+
+      <div className="toolbox-body">
+        <aside className="toolbox-side">
+          <div className="toolbox-side-group">
+            <span className="toolbox-side-label">工具</span>
+            <div className="toolbox-side-list">
+              {BUILTIN_KINDS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={activeId === kind ? "toolbox-nav-item is-active" : "toolbox-nav-item"}
+                  title={TOOL_META[kind].hint}
+                  onClick={() => setActiveId(kind)}
+                >
+                  <ToolIcon kind={kind} />
+                  <span className="toolbox-nav-label">{TOOL_META[kind].name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="toolbox-side-group">
+            <span className="toolbox-side-label">我的工具</span>
+            <div className="toolbox-side-list">
+              {customTools.length === 0 ? (
+                <span className="toolbox-side-empty">还没有自定义工具</span>
+              ) : (
+                customTools.map((tool) => (
+                  <div
+                    key={tool.id}
+                    className={
+                      activeId === "custom:" + tool.id
+                        ? "toolbox-nav-row is-active"
+                        : "toolbox-nav-row"
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="toolbox-nav-item"
+                      title={tool.name + " · " + CUSTOM_KIND_META[tool.kind].label}
+                      onClick={() => setActiveId("custom:" + tool.id)}
+                    >
+                      <ToolIcon kind={tool.kind} size={14} />
+                      <span className="toolbox-nav-label">{tool.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="toolbox-nav-delete"
+                      title={"删除「" + tool.name + "」"}
+                      aria-label={"删除" + tool.name}
+                      onClick={() => deleteCustom(tool)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="toolbox-side-foot">
+            <button type="button" className="toolbox-new-btn" onClick={openCustomForm}>
+              <Plus size={14} /> 新建自定义工具
+            </button>
+          </div>
+        </aside>
+
+        <main className="toolbox-main">
+          <div className="toolbox-main-inner">
+            <header className="toolbox-head">
+              <span className="toolbox-head-icon">
+                <ToolIcon kind={activeKind} size={20} />
+              </span>
+              <div className="toolbox-head-text">
+                <h1>{activeCustom ? activeCustom.name : meta.name}</h1>
+                <p>
+                  {activeCustom
+                    ? "自定义预设 · 基于「" + meta.name + "」，选择后以保存的参数作为初始值。"
+                    : meta.hint}
+                </p>
+              </div>
+            </header>
+            <div className="toolbox-work">{renderTool()}</div>
+          </div>
+        </main>
+      </div>
+
+      {customOpen ? (
+        <CustomToolDialog
+          draft={draft}
+          error={formError}
+          onPatch={patchDraft}
+          onClose={() => setCustomOpen(false)}
+          onSave={saveCustom}
+        />
+      ) : null}
+    </div>
+  );
+}

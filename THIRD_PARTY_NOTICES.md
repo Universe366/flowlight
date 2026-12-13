@@ -55,6 +55,11 @@ SOFTWARE.
 浏览器插件内置 [KaTeX](https://github.com/KaTeX/KaTeX)（MIT，Copyright (c) 2013-2020 Khan Academy and other contributors），
 用于在总结中渲染 LaTeX 公式；文件位于 `shizi-extension/vendor/katex/`，许可证随目录分发。
 
+## qrcode
+
+桌面端使用 [node-qrcode](https://github.com/soldair/node-qrcode)（MIT，Copyright (c) 2012 Ryan Day）
+在中转站的局域网分享里生成二维码；通过 npm 依赖分发，不修改其源码。
+
 ## FFmpeg / FFmpeg.wasm
 
 浏览器插件内置 FFmpeg.wasm（GPL）处理音轨，文件位于 `shizi-extension/vendor/ffmpeg/`。

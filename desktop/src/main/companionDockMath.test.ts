@@ -55,4 +55,5 @@ describe('companionDockMath', () => {
     expect(isPointInBounds({ x: area.width - 3, y: win.y + 100 }, placement.strip, 4)).toBe(true);
     expect(isPointInBounds({ x: 100, y: 100 }, placement.strip, 4)).toBe(false);
   });
+
 });

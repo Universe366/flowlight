@@ -19,6 +19,7 @@ import {
   conversationMarkdown,
   createConversation,
   deleteConversation,
+  clearConversations,
   latestConversationForVideo,
   listConversations,
   listFavoriteMessages,
@@ -232,6 +233,14 @@ export function registerChatHistoryIpc(): void {
       return ok(deleteConversation(Number(id)));
     } catch (error) {
       return failure<boolean>(error);
+    }
+  });
+
+  ipcMain.handle('chat:history-clear', (_event, videoKey?: string) => {
+    try {
+      return ok<number>(clearConversations(videoKey ? String(videoKey) : undefined));
+    } catch (error) {
+      return failure<number>(error);
     }
   });
 

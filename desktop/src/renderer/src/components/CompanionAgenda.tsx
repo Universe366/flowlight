@@ -496,6 +496,26 @@ export function CompanionAgenda({
     if (!title.trim()) setTitle(`专注 ${minutes < 60 ? `${minutes} 分钟` : '1 小时'}`);
   };
 
+  /** 倒计时就是计时器：一键创建从现在起 N 分钟的提醒，不再维护第二套计时状态。 */
+  const startQuickTimer = async (minutes: number) => {
+    if (quickBusy) return;
+    setQuickBusy(true);
+    setQuickError('');
+    const response = await window.bsub.agendaCreate({
+      kind: 'countdown',
+      title: `计时 ${minutes < 60 ? `${minutes} 分钟` : '1 小时'}`,
+      endAt: Date.now() + minutes * MINUTE,
+      leadMinutes: 0
+    });
+    setQuickBusy(false);
+    if (!response.ok) {
+      setQuickError(response.error);
+      return;
+    }
+    setMode('countdown');
+    await refresh();
+  };
+
   const shiftTaskDay = (days: number) => {
     const start = fromInputValue(taskStart);
     const end = fromInputValue(taskEnd);
@@ -557,7 +577,7 @@ export function CompanionAgenda({
       </div>
 
       {mode === 'focus' ? (
-        <CompanionFocus />
+        <CompanionFocus onOpenCountdown={() => setMode('countdown')} />
       ) : (
         <>
           <div className="companion-agenda-quick-add">
@@ -580,6 +600,22 @@ export function CompanionAgenda({
             </button>
           </div>
           {quickError ? <div className="companion-agenda-quick-error">{quickError}</div> : null}
+
+          {mode === 'countdown' ? (
+            <div className="companion-agenda-quick-timers">
+              <span>快速计时</span>
+              {QUICK_MINUTES.map((minutes) => (
+                <button
+                  key={minutes}
+                  type="button"
+                  disabled={quickBusy}
+                  onClick={() => void startQuickTimer(minutes)}
+                >
+                  {minutes < 60 ? `${minutes} 分钟` : '1 小时'}
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           <div className="companion-agenda-filter">
             <span className="companion-agenda-search">

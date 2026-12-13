@@ -412,6 +412,8 @@ export interface CompanionTabInfo {
   title: string;
   favicon: string;
   loading: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
   rate: number;
   zoom: number;
   audible: boolean;
@@ -419,6 +421,8 @@ export interface CompanionTabInfo {
   suspended: boolean;
   error: string;
 }
+
+export type CompanionViewId = 'chat' | 'web' | 'tasks' | 'transfer' | 'toolbox';
 
 export interface CompanionTabsState {
   tabs: CompanionTabInfo[];
@@ -1560,6 +1564,10 @@ export interface AppSettings {
     companionRestoreTabs?: boolean;
     /** 随身窗口按站点记住的缩放：origin -> zoom */
     companionSiteZoom?: Record<string, number>;
+    /** 随身窗口顶部三个视图的显示顺序 */
+    companionViewOrder?: CompanionViewId[];
+    /** 随身窗口里被用户关掉的视图 */
+    companionHiddenViews?: CompanionViewId[];
     /** 网页内选中文字时显示解释/翻译/总结工具条 */
     selectionToolbar: boolean;
     /** 桌面宠物悬浮窗 */

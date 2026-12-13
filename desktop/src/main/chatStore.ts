@@ -619,6 +619,24 @@ export function deleteConversation(id: number): boolean {
   }
 }
 
+/** 按 videoKey 清空对话（不传则清空全部）；返回删除的会话数。 */
+export function clearConversations(videoKey?: string): number {
+  try {
+    const store = db();
+    if (!store) return 0;
+    const key = String(videoKey || '');
+    const rows = (
+      key
+        ? store.prepare('SELECT id FROM conversations WHERE video_key = ?').all(key)
+        : store.prepare('SELECT id FROM conversations').all()
+    ) as Array<{ id: number }>;
+    for (const row of rows) deleteConversation(Number(row.id));
+    return rows.length;
+  } catch {
+    return 0;
+  }
+}
+
 export function setMessageFavorite(messageId: number, favorite: boolean): boolean {
   try {
     const result = db()

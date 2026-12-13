@@ -185,6 +185,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     companionDockEdge: 'right',
     companionRestoreTabs: true,
     companionSiteZoom: {},
+    companionViewOrder: ['chat', 'web', 'tasks', 'transfer', 'toolbox'],
+    companionHiddenViews: [],
     selectionToolbar: true,
     petEnabled: false,
     petX: 0,
@@ -995,6 +997,21 @@ function normalize(input: unknown): AppSettings {
     base.general.companionDockEdge =
       dockEdge === 'left' || dockEdge === 'top' || dockEdge === 'bottom' ? dockEdge : 'right';
     base.general.companionRestoreTabs = raw.general.companionRestoreTabs !== false;
+    const allViews = ['chat', 'web', 'tasks', 'transfer', 'toolbox'] as const;
+    const rawOrder = Array.isArray(raw.general.companionViewOrder)
+      ? raw.general.companionViewOrder
+      : [];
+    const order: Array<(typeof allViews)[number]> = [];
+    for (const id of [...rawOrder, ...allViews]) {
+      if (allViews.includes(id) && !order.includes(id)) order.push(id);
+    }
+    base.general.companionViewOrder = order;
+    const rawHidden = Array.isArray(raw.general.companionHiddenViews)
+      ? raw.general.companionHiddenViews
+      : [];
+    const hidden = allViews.filter((id) => rawHidden.includes(id));
+    // 至少保留一个视图，避免用户把随身窗口关成空白。
+    base.general.companionHiddenViews = hidden.length >= allViews.length ? [] : hidden;
     const companionZoomMap = raw.general.companionSiteZoom;
     if (companionZoomMap && typeof companionZoomMap === 'object') {
       const next: Record<string, number> = {};

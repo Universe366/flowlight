@@ -18,6 +18,8 @@ interface Props {
   onCancelRename: () => void;
   onExport: (id: number) => void;
   onRemove: (id: number) => void;
+  /** 只在允许“清空全部”的窗口传入；主窗口不传，避免误删全部历史。 */
+  onClearAll?: () => void;
 }
 
 /** 历史对话面板：搜索、重命名、导出 Markdown、删除。 */
@@ -37,7 +39,8 @@ export function ChatHistoryPanel({
   onSaveTitle,
   onCancelRename,
   onExport,
-  onRemove
+  onRemove,
+  onClearAll
 }: Props) {
   const keyword = historyQuery.trim().toLowerCase();
   const visible = conversations.filter((conversation) => {
@@ -51,9 +54,16 @@ export function ChatHistoryPanel({
     <div className="chat-history-panel">
       <div className="chat-history-head">
         <span>历史对话（{conversations.length}）</span>
-        <button className="mini-btn" onClick={onRefresh}>
-          刷新
-        </button>
+        <span className="chat-history-head-actions">
+          {onClearAll && conversations.length > 0 ? (
+            <button className="mini-btn" onClick={onClearAll}>
+              清空全部
+            </button>
+          ) : null}
+          <button className="mini-btn" onClick={onRefresh}>
+            刷新
+          </button>
+        </span>
       </div>
       <input
         className="settings-input chat-history-search"

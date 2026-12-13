@@ -32,6 +32,9 @@ import {
   setCompanionAlwaysOnTop,
   companionWebNavigate,
   companionWebOpen,
+  companionWebStop,
+  companionPageInfo,
+  companionWebOpenExternal,
   getCompanionWindow,
   openCompanionWindow,
   restoreFromCompanion,
@@ -40,6 +43,8 @@ import {
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
+import { openTransferWindow } from '../transferHub';
+import { openToolboxWindow } from '../toolboxWindow';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -116,6 +121,11 @@ export function registerCompanionIpc(): void {
     companionWebNavigate('reload');
     return ok(true);
   });
+  ipcMain.handle('companion:web-stop', () => ok(companionWebStop()));
+  ipcMain.handle('companion:page-context', (_event, withText?: boolean) =>
+    companionPageInfo(withText === true).then((data) => ok(data))
+  );
+  ipcMain.handle('companion:web-external', () => ok(companionWebOpenExternal()));
   ipcMain.handle('companion:set-always-on-top', (_event, enabled: boolean) => {
     return ok(setCompanionAlwaysOnTop(enabled === true));
   });
@@ -167,6 +177,15 @@ export function registerCompanionIpc(): void {
           target.show();
           target.focus();
         }
+      },
+      { type: 'separator' },
+      {
+        label: '文件中转站',
+        click: () => openTransferWindow()
+      },
+      {
+        label: '小工具',
+        click: () => openToolboxWindow()
       },
       { type: 'separator' },
       {

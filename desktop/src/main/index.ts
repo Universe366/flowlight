@@ -58,6 +58,8 @@ import { unregisterPetShortcuts } from './petShortcuts';
 import { setPetSuppressed } from './petWindow';
 import { startAgendaNotifier } from './agendaNotifier';
 import { migratePetTodosToAgenda } from './agendaMigration';
+import { disposeTransferHub, openTransferWindow } from './transferHub';
+import { openToolboxWindow } from './toolboxWindow';
 import {
   isReminderHelper,
   prepareQuitReminders,
@@ -249,6 +251,8 @@ function createTray(): void {
     onHide: () => mainWindow?.hide(),
     onCompanion: () => openCompanionWindow(),
     onAgenda: () => showCompanionAgenda(),
+    onTransfer: () => openTransferWindow(),
+    onToolbox: () => openToolboxWindow(),
     onStart: () => sendTrayAction('start'),
     onLibrary: () => sendTrayAction('library'),
     onSettings: () => sendTrayAction('settings'),
@@ -707,6 +711,7 @@ app.on('before-quit', () => {
   disposeUpdater();
   stopBridge();
   stopAgent();
+  disposeTransferHub();
   disposeMcpClients();
   disposeMcpSubscriptions();
   disposeDictation();

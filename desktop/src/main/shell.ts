@@ -15,6 +15,8 @@ export interface TrayOptions {
   onHide?: () => void;
   onCompanion?: () => void;
   onAgenda?: () => void;
+  onTransfer?: () => void;
+  onToolbox?: () => void;
   onQuit: () => void;
   onStart?: () => void;
   onLibrary?: () => void;
@@ -31,6 +33,8 @@ export function createTray(options: TrayOptions): Tray | null {
     onHide,
     onCompanion,
     onAgenda,
+    onTransfer,
+    onToolbox,
     onQuit,
     onStart,
     onLibrary,
@@ -49,6 +53,8 @@ export function createTray(options: TrayOptions): Tray | null {
     const template: MenuItemConstructorOptions[] = [];
     if (onCompanion) template.push({ label: '打开随身窗口', click: onCompanion });
     if (onAgenda) template.push({ label: '任务与倒计时', click: onAgenda });
+    if (onTransfer) template.push({ label: '文件中转站', click: onTransfer });
+    if (onToolbox) template.push({ label: '小工具', click: onToolbox });
     template.push(
       {
         label: '显示 / 隐藏主窗口',

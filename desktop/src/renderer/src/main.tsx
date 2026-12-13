@@ -15,6 +15,12 @@ const CompanionWindow = lazy(() =>
 const ShotOverlay = lazy(() =>
   import('./ShotOverlay').then((module) => ({ default: module.ShotOverlay }))
 );
+const TransferWindow = lazy(() =>
+  import('./TransferWindow').then((module) => ({ default: module.TransferWindow }))
+);
+const ToolboxWindow = lazy(() =>
+  import('./ToolboxWindow').then((module) => ({ default: module.ToolboxWindow }))
+);
 const root = document.getElementById('root');
 if (!root) throw new Error('找不到 #root');
 
@@ -26,6 +32,8 @@ const windowKind = new URLSearchParams(window.location.search).get('window');
 if (windowKind === 'pet') document.documentElement.classList.add('is-pet-window');
 if (windowKind === 'companion') document.documentElement.classList.add('is-companion-window');
 if (windowKind === 'shot') document.documentElement.classList.add('is-shot-window');
+if (windowKind === 'transfer') document.documentElement.classList.add('is-transfer-window');
+if (windowKind === 'toolbox') document.documentElement.classList.add('is-toolbox-window');
 
 createRoot(root).render(
   <React.StrictMode>
@@ -45,6 +53,18 @@ createRoot(root).render(
       <ErrorBoundary label="截图">
         <Suspense fallback={null}>
           <ShotOverlay />
+        </Suspense>
+      </ErrorBoundary>
+    ) : windowKind === 'transfer' ? (
+      <ErrorBoundary label="文件中转站">
+        <Suspense fallback={null}>
+          <TransferWindow />
+        </Suspense>
+      </ErrorBoundary>
+    ) : windowKind === 'toolbox' ? (
+      <ErrorBoundary label="小工具">
+        <Suspense fallback={null}>
+          <ToolboxWindow />
         </Suspense>
       </ErrorBoundary>
     ) : (

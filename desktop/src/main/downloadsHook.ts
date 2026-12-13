@@ -18,7 +18,7 @@ export function installDownloadHook(getWindow: () => BrowserWindow | null): void
     if (win && !win.isDestroyed()) win.webContents.send('downloads:changed');
   };
 
-  session.defaultSession.on('will-download', (_event, item: DownloadItem) => {
+  const handleDownload = (item: DownloadItem): void => {
     const configuredDir = String(process.env.BSUB_DOWNLOAD_DIR || '').trim();
     let autoDir = configuredDir;
     if (!autoDir) {
@@ -104,5 +104,8 @@ export function installDownloadHook(getWindow: () => BrowserWindow | null): void
       else sync('interrupted', true);
       unregisterDownloadItem(downloadId);
     });
-  });
+  };
+
+  // 主窗口、侧栏网页、随身窗口现在共用默认 session，一次安装即可覆盖。
+  session.defaultSession.on('will-download', (_event, item) => handleDownload(item));
 }

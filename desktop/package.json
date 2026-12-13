@@ -1,6 +1,6 @@
 {
   "name": "shizi",
-  "version": "0.225.0",
+  "version": "0.226.0",
   "private": true,
   "description": "B站字幕助手桌面端",
   "author": "bsub",
@@ -36,7 +36,8 @@
     "katex": "^0.16.11",
     "onnxruntime-node": "^1.31.1",
     "opencc-js": "^1.4.2",
-    "pdf-parse": "^1.1.1"
+    "pdf-parse": "^1.1.1",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -45,6 +46,7 @@
     "@types/katex": "^0.16.8",
     "@types/node": "^24.9.0",
     "@types/pdf-parse": "^1.1.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.1.2",

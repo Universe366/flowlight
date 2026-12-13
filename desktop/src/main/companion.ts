@@ -25,6 +25,9 @@ import {
   setCompanionOpenInMainHandler as setOpenInMainHandler,
   setCompanionTabsVisible,
   setRate,
+  stopCompanionTab,
+  companionPageContext,
+  openCompanionTabExternal,
   stopCompanionFind,
   toggleMuteCompanionTab,
   state as companionTabsState
@@ -66,6 +69,18 @@ export function companionWebNavigate(action: 'back' | 'forward' | 'reload' | 'cl
     return;
   }
   navigateCompanionTab(action);
+}
+
+export function companionWebStop(): boolean {
+  return stopCompanionTab();
+}
+
+export function companionPageInfo(withText = false): ReturnType<typeof companionPageContext> {
+  return companionPageContext(withText);
+}
+
+export function companionWebOpenExternal(): boolean {
+  return openCompanionTabExternal();
 }
 
 export function companionTabsSnapshot(): ReturnType<typeof companionTabsState> {
