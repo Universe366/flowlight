@@ -1097,14 +1097,27 @@ export function SettingsPanel({
     setMessage(response.data.canceled ? '已取消' : `已导出到 ${response.data.path}`);
   };
 
-  const backupAll = async () => {
+    const backupAll = async () => {
     const response = await window.bsub.backupData();
     if (!response.ok) {
       setError(response.error);
       return;
     }
     setMessage(response.data.canceled ? '已取消' : `数据已备份到：${response.data.path || ''}`);
-  };
+    };
+
+    const backupFull = async () => {
+      const response = await window.bsub.backupData({ includeAssets: true });
+      if (!response.ok) {
+        setError(response.error);
+        return;
+      }
+      setMessage(
+        response.data.canceled
+          ? '已取消'
+          : `完整数据已导出到：${response.data.path || ''}（换机后用「恢复备份」导入）`
+      );
+    };
 
   const changeDataLocation = async () => {
     if (migrating) return;
@@ -1602,6 +1615,7 @@ export function SettingsPanel({
         onExportSettings={() => void exportSettings()}
         onImportSettings={() => void importSettings()}
         onBackup={() => void backupAll()}
+        onBackupFull={() => void backupFull()}
         onRestore={() => void restoreAll()}
         onCompact={() => void compactDatabase()}
         onClearBrowsingData={() => setClearDataOpen(true)}

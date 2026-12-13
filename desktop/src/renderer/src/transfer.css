@@ -1155,7 +1155,7 @@ html.is-transfer-window * {
 /* 列表视图 */
 .transfer-file-head {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 74px 72px 104px 30px;
+  grid-template-columns: 16px 30px minmax(0, 1fr) 74px 72px 104px 30px;
   align-items: center;
   gap: 4px;
   flex: none;
@@ -1205,7 +1205,7 @@ html.is-transfer-window * {
 
 .transfer-file-row {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) 74px 72px 104px 30px;
+  grid-template-columns: 16px 30px minmax(0, 1fr) 74px 72px 104px 30px;
   align-items: center;
   gap: 4px;
   padding: 4px 9px;
@@ -1463,7 +1463,7 @@ html.is-transfer-window * {
   }
   .transfer-file-head,
   .transfer-file-row {
-    grid-template-columns: 22px minmax(0, 1fr) 58px 30px;
+    grid-template-columns: 16px 30px minmax(0, 1fr) 30px;
   }
   .transfer-file-head .transfer-file-type,
   .transfer-file-row .transfer-file-type,
@@ -1804,6 +1804,58 @@ html.is-transfer-window * {
 
 .transfer-settings-usage strong {
   font-size: var(--fs-sm);
+}
+
+.transfer-settings-path {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.transfer-settings-path > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.transfer-settings-path code {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-reorder-handle {
+  display: inline-grid;
+  width: 14px;
+  height: 20px;
+  flex: none;
+  color: var(--muted);
+  cursor: grab;
+  opacity: 0.45;
+  place-items: center;
+}
+
+.transfer-file-row:hover .transfer-reorder-handle,
+.transfer-file-card:hover .transfer-reorder-handle {
+  opacity: 1;
+}
+
+.transfer-file-card .transfer-reorder-handle {
+  position: absolute;
+  z-index: 2;
+  top: 3px;
+  left: 3px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+}
+
+.transfer-reorder-handle:active {
+  cursor: grabbing;
 }
 
 .transfer-settings-row {

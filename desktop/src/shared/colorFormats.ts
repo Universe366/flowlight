@@ -378,17 +378,47 @@ export function exportAse(palettes: NamedPalette[]): Uint8Array {
 
 /* ---------------- CSS / JSON / 纯文本 ---------------- */
 
-export function exportCss(palette: NamedPalette): string {
-  const slug =
-    palette.name
+function paletteSlug(name: string): string {
+  return (
+    name
       .toLowerCase()
       .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'palette';
+      .replace(/^-+|-+$/g, '') || 'palette'
+  );
+}
+
+export function exportCss(palette: NamedPalette): string {
+  const slug = paletteSlug(palette.name);
   const lines = [':root {', '  /* ' + palette.name + ' */'];
   palette.colors.forEach((color, index) => {
     lines.push('  --' + slug + '-' + (index + 1) + ': ' + color + ';');
   });
   lines.push('}');
+  return lines.join('\n') + '\n';
+}
+
+/** 导出 Tailwind 配置片段：每组色板一个颜色对象，键为 1..N。 */
+export function exportTailwind(palettes: NamedPalette[]): string {
+  const used = new Map<string, number>();
+  const lines = [
+    '/** @type {import(\'tailwindcss\').Config} */',
+    'module.exports = {',
+    '  theme: {',
+    '    extend: {',
+    '      colors: {'
+  ];
+  for (const palette of palettes) {
+    const slug = paletteSlug(palette.name);
+    const seen = (used.get(slug) || 0) + 1;
+    used.set(slug, seen);
+    const key = seen === 1 ? slug : slug + '-' + seen;
+    lines.push("        '" + key + "': {");
+    palette.colors.forEach((color, index) => {
+      lines.push('          ' + (index + 1) + ": '" + color + "',");
+    });
+    lines.push('        },');
+  }
+  lines.push('      }', '    }', '  }', '};');
   return lines.join('\n') + '\n';
 }
 

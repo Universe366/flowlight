@@ -563,9 +563,10 @@ export function registerSettingsIpc(ctx: IpcContext): void {
     ctx.tabs.setActiveViewVisible(visible === true);
   });
 
-  ipcMain.handle('data:backup', async () => {
+  ipcMain.handle('data:backup', async (_event, options?: unknown) => {
     try {
-      return { ok: true, data: await backupData() };
+      const full = Boolean((options as { includeAssets?: unknown } | undefined)?.includeAssets);
+      return { ok: true, data: await backupData({ includeAssets: full }) };
     } catch (error) {
       return failure(error);
     }

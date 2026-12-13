@@ -14,6 +14,7 @@ import type {
   MemoInput,
   MemoItem,
   MemoPatch,
+  MemoImageResult,
   AiDeltaEvent,
   AiDoneEvent,
   AiErrorEvent,
@@ -265,7 +266,7 @@ const api: BsubApi = {
       width: number;
       height: number;
     } | null>,
-  onPetShot: (cb) => on<{ action: 'image' | 'chat' | 'ocr' | 'copy'; dataUrl: string; width: number; height: number }>('pet:shot', cb),
+  onPetShot: (cb) => on<{ action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer'; dataUrl: string; width: number; height: number }>('pet:shot', cb),
   openSettings: () => ipcRenderer.invoke('app:open-settings') as Promise<void>,
   onOpenSettings: (cb: () => void) => on<null>('ui:open-settings', () => cb()),
   onShortcut: (cb: (action: string) => void) => on<string>('app:shortcut', cb),
@@ -548,9 +549,9 @@ const api: BsubApi = {
     >,
   capturePage: () =>
     ipcRenderer.invoke('page:capture') as Promise<Result<{ dataUrl: string }>>,
-  captureRegion: () =>
-    ipcRenderer.invoke('shot:capture-region') as Promise<{
-      action: 'image' | 'chat' | 'ocr' | 'copy';
+  captureRegion: (mode?: 'chat' | 'transfer') =>
+    ipcRenderer.invoke('shot:capture-region', mode) as Promise<{
+      action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
       dataUrl: string;
       width: number;
       height: number;
@@ -560,6 +561,7 @@ const api: BsubApi = {
       dataUrl: string;
       width: number;
       height: number;
+      mode: 'chat' | 'transfer';
     } | null>,
   shotDone: (payload) => ipcRenderer.invoke('shot:done', payload) as Promise<void>,
   triggerSubtitleMenu: () =>
@@ -981,6 +983,8 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:tab-mute', id) as Promise<Result<boolean>>,
   companionTabMenu: (id: string) =>
     ipcRenderer.invoke('companion:tab-menu', id) as Promise<Result<boolean>>,
+  companionTabListMenu: () =>
+    ipcRenderer.invoke('companion:tab-list-menu') as Promise<Result<boolean>>,
   companionFind: (text: string, forward?: boolean) =>
     ipcRenderer.invoke('companion:find', text, forward) as Promise<Result<boolean>>,
   companionFindStop: () =>
@@ -1005,6 +1009,8 @@ const api: BsubApi = {
   companionTabVisible: (visible: boolean) => ipcRenderer.send('companion:tab-visible', visible),
   companionDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>
     ipcRenderer.invoke('companion:dock', edge) as Promise<Result<boolean>>,
+  companionDockMenu: () =>
+    ipcRenderer.invoke('companion:dock-menu') as Promise<Result<boolean>>,
   companionUndock: () =>
     ipcRenderer.invoke('companion:undock') as Promise<Result<boolean>>,
   companionToggleDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>
@@ -1043,6 +1049,8 @@ const api: BsubApi = {
     ipcRenderer.invoke('memo:update', id, patch) as Promise<Result<MemoItem>>,
   memoRemove: (id: number) =>
     ipcRenderer.invoke('memo:remove', id) as Promise<Result<boolean>>,
+  memoAddImage: (dataBase64: string) =>
+    ipcRenderer.invoke('memo:add-image', dataBase64) as Promise<Result<MemoImageResult>>,
   focusState: () => ipcRenderer.invoke('focus:state') as Promise<Result<FocusState>>,
   focusStart: () => ipcRenderer.invoke('focus:start') as Promise<Result<FocusState>>,
   focusPause: () => ipcRenderer.invoke('focus:pause') as Promise<Result<FocusState>>,
@@ -1056,6 +1064,13 @@ const api: BsubApi = {
     ipcRenderer.invoke('focus:set-phases', work, short, long) as Promise<Result<FocusState>>,
   onCompanionShowAgenda: (cb: () => void) => on<null>('companion:show-agenda', () => cb()),
   onCompanionShowFocus: (cb: () => void) => on<null>('companion:show-focus', () => cb()),
+  onCompanionShowView: (
+    cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void
+  ) =>
+    on<'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox'>(
+      'companion:show-view',
+      (view) => cb(view)
+    ),
   companionDockState: () =>
     ipcRenderer.invoke('companion:dock-state') as Promise<
       Result<{ docked: boolean; hidden: boolean; edge: 'left' | 'right' | 'top' | 'bottom' }>
@@ -1073,8 +1088,8 @@ const api: BsubApi = {
     ),
   openInWindow: (url: string) =>
     ipcRenderer.invoke('window:open-url', url) as Promise<Result<boolean>>,
-  backupData: () =>
-    ipcRenderer.invoke('data:backup') as Promise<
+  backupData: (options?: { includeAssets?: boolean }) =>
+    ipcRenderer.invoke('data:backup', options) as Promise<
       Result<{ canceled: boolean; path?: string }>
     >,
   restoreData: () =>
@@ -1551,8 +1566,16 @@ const api: BsubApi = {
     ipcRenderer.invoke('transfer:usage') as Promise<Result<TransferUsage>>,
   transferConfig: () =>
     ipcRenderer.invoke('transfer:config') as Promise<Result<TransferConfig>>,
-  transferSetConfig: (autoCleanDays: number) =>
-    ipcRenderer.invoke('transfer:set-config', autoCleanDays) as Promise<Result<TransferConfig>>,
+    transferSetConfig: (autoCleanDays: number) =>
+      ipcRenderer.invoke('transfer:set-config', autoCleanDays) as Promise<Result<TransferConfig>>,
+    transferPickStorageDir: () =>
+      ipcRenderer.invoke('transfer:pick-storage-dir') as Promise<
+        Result<{ canceled: boolean; dir?: string }>
+      >,
+    transferSetStorageDir: (dir: string | null) =>
+      ipcRenderer.invoke('transfer:set-storage-dir', dir) as Promise<Result<TransferConfig>>,
+    transferReorder: (ids: string[]) =>
+      ipcRenderer.invoke('transfer:reorder', ids) as Promise<Result<boolean>>,
   transferToggleFavorite: (id: string) =>
     ipcRenderer.invoke('transfer:favorite', id) as Promise<Result<boolean>>,
   transferSetTags: (id: string, tags: string[]) =>

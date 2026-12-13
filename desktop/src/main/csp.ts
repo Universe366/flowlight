@@ -10,7 +10,7 @@ const POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https: shizi-memo:",
   "font-src 'self' data:",
   "media-src 'self' blob: data:",
   "connect-src 'self' https: http://127.0.0.1:* ws://127.0.0.1:*",

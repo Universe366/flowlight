@@ -31,6 +31,21 @@ export interface LAB {
   b: number;
 }
 
+export interface OKLCH {
+  l: number;
+  c: number;
+  h: number;
+}
+
+export type ColorBlindness = 'normal' | 'protanopia' | 'deuteranopia' | 'tritanopia';
+
+export const COLOR_BLINDNESS_LABELS: Record<ColorBlindness, string> = {
+  normal: '正常',
+  protanopia: '红色盲',
+  deuteranopia: '绿色盲',
+  tritanopia: '蓝色盲'
+};
+
 export type HarmonyScheme =
   | 'mono'
   | 'analogous'
@@ -227,6 +242,65 @@ export function labToRgb(lab: LAB): RGB {
   const g = inversePivotRgb(x * -0.9689 + y * 1.8758 + z * 0.0415);
   const b = inversePivotRgb(x * 0.0557 + y * -0.204 + z * 1.057);
   return { r: clamp(r * 255, 0, 255), g: clamp(g * 255, 0, 255), b: clamp(b * 255, 0, 255) };
+}
+
+/** sRGB → OKLCH（Oklab 近似公式，CSS Color 4 参考实现）。 */
+export function rgbToOklch(rgb: RGB): OKLCH {
+  const r = pivotRgb(rgb.r);
+  const g = pivotRgb(rgb.g);
+  const b = pivotRgb(rgb.b);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const lightness = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const axisA = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const axisB = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  const chroma = Math.sqrt(axisA * axisA + axisB * axisB);
+  let hue = (Math.atan2(axisB, axisA) * 180) / Math.PI;
+  if (hue < 0) hue += 360;
+  return { l: lightness * 100, c: chroma, h: hue };
+}
+
+export function formatOklch(oklch: OKLCH): string {
+  return 'oklch(' + oklch.l.toFixed(1) + '% ' + oklch.c.toFixed(3) + ' ' + oklch.h.toFixed(1) + ')';
+}
+
+/**
+ * 色觉缺陷模拟矩阵（Machado et al. 2009，severity 1.0），作用在线性 sRGB 上。
+ * 行和都约等于 1，因此灰色在模拟后仍然是灰色。
+ */
+const COLOR_BLINDNESS_MATRICES: Record<Exclude<ColorBlindness, 'normal'>, number[][]> = {
+  protanopia: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998]
+  ],
+  deuteranopia: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881]
+  ],
+  tritanopia: [
+    [1.255528, -0.076749, -0.178779],
+    [-0.078411, 0.930809, 0.147602],
+    [0.004733, 0.691367, 0.3039]
+  ]
+};
+
+/** 对单个颜色做色盲模拟；normal 原样返回。 */
+export function simulateColorBlindness(rgb: RGB, type: ColorBlindness = 'normal'): RGB {
+  if (type === 'normal') return { r: rgb.r, g: rgb.g, b: rgb.b };
+  const matrix = COLOR_BLINDNESS_MATRICES[type];
+  if (!matrix) return { r: rgb.r, g: rgb.g, b: rgb.b };
+  const linear = [pivotRgb(rgb.r), pivotRgb(rgb.g), pivotRgb(rgb.b)];
+  const converted = matrix.map((row) =>
+    clamp(row[0] * linear[0] + row[1] * linear[1] + row[2] * linear[2], 0, 1)
+  );
+  return {
+    r: clamp(inversePivotRgb(converted[0]) * 255, 0, 255),
+    g: clamp(inversePivotRgb(converted[1]) * 255, 0, 255),
+    b: clamp(inversePivotRgb(converted[2]) * 255, 0, 255)
+  };
 }
 
 export function parseColor(input: string): RGB | null {

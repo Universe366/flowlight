@@ -10,7 +10,8 @@ function props(overrides: Record<string, unknown> = {}) {
     onChangeLocation: vi.fn(),
     onExportSettings: vi.fn(),
     onImportSettings: vi.fn(),
-    onBackup: vi.fn(),
+      onBackup: vi.fn(),
+      onBackupFull: vi.fn(),
     onRestore: vi.fn(),
     onCompact: vi.fn(),
     onClearBrowsingData: vi.fn(),
@@ -60,11 +61,13 @@ describe('DataBackupSection', () => {
   it('备份 / 恢复 / 压缩 / 清浏览数据回调', () => {
     const p = props();
     render(<DataBackupSection {...p} />);
-    fireEvent.click(button('备份数据'));
+      fireEvent.click(button('备份核心数据'));
     fireEvent.click(button('恢复备份'));
     fireEvent.click(button('压缩数据库'));
     fireEvent.click(button('清除浏览数据'));
-    expect(p.onBackup).toHaveBeenCalled();
+      expect(p.onBackup).toHaveBeenCalled();
+      fireEvent.click(button('导出完整数据'));
+      expect(p.onBackupFull).toHaveBeenCalled();
     expect(p.onRestore).toHaveBeenCalled();
     expect(p.onCompact).toHaveBeenCalled();
     expect(p.onClearBrowsingData).toHaveBeenCalled();

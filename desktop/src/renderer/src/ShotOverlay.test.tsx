@@ -92,6 +92,25 @@ describe('ShotOverlay', () => {
     expect(api.shotDone).toHaveBeenCalledWith(null);
   });
 
+  it('中转站模式只提供「保存到中转站」', async () => {
+    const api = installBsub();
+    api.shotInit.mockResolvedValueOnce({
+      dataUrl: IMAGE,
+      width: 800,
+      height: 600,
+      mode: 'transfer'
+    } as never);
+    render(<ShotOverlay />);
+    await screen.findByAltText('屏幕截图');
+    await drag([10, 10], [110, 90]);
+    expect(screen.queryByText('对话')).toBeNull();
+    expect(screen.queryByText('识别图片')).toBeNull();
+    fireEvent.click(screen.getByText('保存到中转站'));
+    expect(api.shotDone).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: 'transfer' })
+    );
+  });
+
   it('没有拿到屏幕画面时立即取消', async () => {
     const api = installBsub();
     api.shotInit.mockResolvedValueOnce(null as never);

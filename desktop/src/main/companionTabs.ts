@@ -891,6 +891,29 @@ export function showCompanionTabMenu(id: string): void {
   menu.popup({ window: winTarget || undefined });
 }
 
+/** 标签很多时，用一个原生菜单列出全部标签；原生菜单不会被网页视图盖住。 */
+export function showCompanionTabListMenu(): void {
+  const winTarget = win;
+  const list = [...tabs.values()];
+  if (!list.length) return;
+  const menu = Menu.buildFromTemplate([
+    { label: `标签页（${list.length}）`, enabled: false },
+    { type: 'separator' },
+    ...list.map((tab) => ({
+      label: `${tab.id === activeId ? '● ' : '　'}${(tab.title || tab.url || '新标签页').slice(0, 80)}`,
+      click: () => activateCompanionTab(tab.id)
+    })),
+    { type: 'separator' },
+    { label: '新建标签页', click: () => newCompanionTab() },
+    {
+      label: '重新打开关闭的标签页',
+      enabled: closedUrls.length > 0,
+      click: () => reopenClosedCompanionTab()
+    }
+  ]);
+  menu.popup({ window: winTarget || undefined });
+}
+
 function destroyTabView(tab: TabRecord): void {
   if (!tab.view) return;
   try {

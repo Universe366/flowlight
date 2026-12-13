@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   contrastRatio,
+  formatOklch,
   gradient,
   harmony,
   hexToRgb,
@@ -13,6 +14,8 @@ import {
   rgbToHsl,
   rgbToHsv,
   rgbToLab,
+  rgbToOklch,
+  simulateColorBlindness,
   wcagLevel
 } from './color';
 
@@ -70,5 +73,44 @@ describe('color', () => {
     const lab = rgbToLab({ r: 255, g: 0, b: 0 });
     expect(lab.l).toBeCloseTo(53.24, 1);
     expect(lab.a).toBeCloseTo(80.09, 0);
+  });
+
+  it('计算 OKLCH 近似值（黑白与红色参考值）', () => {
+    const white = rgbToOklch({ r: 255, g: 255, b: 255 });
+    expect(white.l).toBeCloseTo(100, 1);
+    expect(white.c).toBeCloseTo(0, 3);
+
+    const black = rgbToOklch({ r: 0, g: 0, b: 0 });
+    expect(black.l).toBeCloseTo(0, 3);
+
+    const red = rgbToOklch({ r: 255, g: 0, b: 0 });
+    expect(red.l).toBeCloseTo(62.8, 0);
+    expect(red.c).toBeCloseTo(0.2577, 2);
+    expect(red.h).toBeCloseTo(29.23, 0);
+    expect(formatOklch(red)).toBe('oklch(62.8% 0.258 29.2)');
+  });
+
+  it('色盲模拟：正常原样、灰色仍为灰色、红色盲改变红绿通道', () => {
+    const red = { r: 255, g: 0, b: 0 };
+    expect(simulateColorBlindness(red, 'normal')).toEqual(red);
+
+    const gray = simulateColorBlindness({ r: 128, g: 128, b: 128 }, 'deuteranopia');
+    expect(Math.round(gray.r)).toBe(Math.round(gray.g));
+    expect(Math.round(gray.g)).toBe(Math.round(gray.b));
+
+    const protan = simulateColorBlindness(red, 'protanopia');
+    expect(rgbToHex(protan)).not.toBe('#FF0000');
+    expect(protan.r).toBeGreaterThan(protan.g);
+    expect(protan.g).toBeGreaterThan(protan.b);
+    expect(protan.r).toBeGreaterThan(0);
+    expect(protan.r).toBeLessThan(255);
+
+    for (const type of ['protanopia', 'deuteranopia', 'tritanopia'] as const) {
+      const result = simulateColorBlindness(red, type);
+      for (const channel of [result.r, result.g, result.b]) {
+        expect(channel).toBeGreaterThanOrEqual(0);
+        expect(channel).toBeLessThanOrEqual(255);
+      }
+    }
   });
 });

@@ -35,6 +35,17 @@ function userData(): string {
   return app.getPath('userData');
 }
 
+/** 与 transferHub 的 storage.txt 约定一致；这里独立读取，避免把整个中转站模块带进备份测试。 */
+function transferFilesDir(dataDir = userData()): string {
+  try {
+    const raw = fs.readFileSync(path.join(dataDir, 'transfer', 'storage.txt'), 'utf8').trim();
+    if (raw && path.isAbsolute(raw) && fs.existsSync(raw)) return path.join(raw, 'files');
+  } catch {
+    // 默认目录
+  }
+  return path.join(dataDir, 'transfer', 'files');
+}
+
 function digest(file: string): FileDigest {
   const hash = createHash('sha256');
   hash.update(fs.readFileSync(file));
@@ -51,7 +62,28 @@ function manifest(files: Record<string, FileDigest>): BackupManifest {
   };
 }
 
-export async function backupData(): Promise<{ canceled: boolean; path?: string }> {
+function copyTree(source: string, target: string, files: Record<string, FileDigest>, prefix: string): void {
+  const walk = (current: string, relative: string) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const from = path.join(current, entry.name);
+      const rel = path.posix.join(relative, entry.name);
+      if (entry.isDirectory()) {
+        walk(from, rel);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const to = path.join(target, rel);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(from, to);
+      files[path.posix.join(prefix, rel)] = digest(to);
+    }
+  };
+  walk(source, '');
+}
+
+export async function backupData(
+  options: { includeAssets?: boolean } = {}
+): Promise<{ canceled: boolean; path?: string }> {
   const direct = String(process.env.BSUB_BACKUP_DIR || '').trim();
   let parent = direct;
   if (!parent) {
@@ -95,6 +127,29 @@ export async function backupData(): Promise<{ canceled: boolean; path?: string }
     if (backupUsage(usageTarget)) files['usage.db'] = digest(usageTarget);
   }
 
+  if (options.includeAssets) {
+    const transferSource = path.join(dataDir, 'transfer');
+    const transferTarget = path.join(target, 'transfer');
+    fs.mkdirSync(transferTarget, { recursive: true });
+    for (const name of ['index.json', 'config.json']) {
+      const source = path.join(transferSource, name);
+      if (!fs.existsSync(source)) continue;
+      const targetFile = path.join(transferTarget, name);
+      fs.copyFileSync(source, targetFile);
+      files[path.posix.join('transfer', name)] = digest(targetFile);
+    }
+    const filesRoot = transferFilesDir();
+    if (fs.existsSync(filesRoot)) {
+      copyTree(filesRoot, path.join(transferTarget, 'files'), files, 'transfer/files');
+    }
+    const memoSource = path.join(dataDir, 'memo-assets');
+    if (fs.existsSync(memoSource)) {
+      const targetDir = path.join(target, 'memo-assets');
+      fs.mkdirSync(targetDir, { recursive: true });
+      copyTree(memoSource, targetDir, files, 'memo-assets');
+    }
+  }
+
   fs.writeFileSync(
     path.join(target, 'manifest.json'),
     JSON.stringify(manifest(files), null, 2),
@@ -106,7 +161,10 @@ export async function backupData(): Promise<{ canceled: boolean; path?: string }
       '拾字 数据备份',
       '',
       '包含 settings.json（不含 API Key / 桥 Token）、library.db（字幕、总结、笔记、历史）、',
-      'chat.db（对话历史与工具调用）与 usage.db（用量统计，存在时）。',
+        'chat.db（对话历史与工具调用）与 usage.db（用量统计，存在时）。',
+        options.includeAssets
+          ? '完整迁移包还包含 transfer/（中转站文件副本）与 memo-assets/（便签图片）。'
+          : '本次是核心数据备份，不含中转站文件与便签图片；换机请使用「导出完整数据」。',
       '恢复后需要在设置里重新填写 API Key；桥 Token 会自动重新生成。',
       '',
       `应用版本：${app.getVersion()}`,
@@ -169,7 +227,7 @@ export async function restoreData(): Promise<{ canceled: boolean; restored?: boo
   closeUsage();
   const safety = path.join(dataDir, `pre-restore-${stamp()}`);
   fs.mkdirSync(safety, { recursive: true });
-  for (const name of ['settings.json', 'library.db', 'chat.db', 'usage.db']) {
+    for (const name of ['settings.json', 'library.db', 'chat.db', 'usage.db']) {
     const file = path.join(dataDir, name);
     if (fs.existsSync(file)) fs.copyFileSync(file, path.join(safety, name));
   }
@@ -193,7 +251,28 @@ export async function restoreData(): Promise<{ canceled: boolean; restored?: boo
     } catch (error) {
       console.warn('[backup] 设置合并失败，保留当前设置:', (error as Error).message);
     }
-  }
+
+    }
+
+    const transferSource = path.join(source, 'transfer');
+    if (fs.existsSync(transferSource)) {
+      const metadataTarget = path.join(dataDir, 'transfer');
+      fs.mkdirSync(metadataTarget, { recursive: true });
+      for (const name of ['index.json', 'config.json']) {
+        const from = path.join(transferSource, name);
+        if (fs.existsSync(from)) fs.copyFileSync(from, path.join(metadataTarget, name));
+      }
+      const filesSource = path.join(transferSource, 'files');
+      if (fs.existsSync(filesSource)) {
+        const filesTarget = transferFilesDir();
+        fs.rmSync(filesTarget, { recursive: true, force: true });
+        fs.cpSync(filesSource, filesTarget, { recursive: true, force: true });
+      }
+    }
+    const memoSource = path.join(source, 'memo-assets');
+    if (fs.existsSync(memoSource)) {
+      fs.cpSync(memoSource, path.join(dataDir, 'memo-assets'), { recursive: true, force: true });
+    }
 
   if (process.env.BSUB_RESTORE_NO_RELAUNCH !== '1') {
     setTimeout(() => {

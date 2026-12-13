@@ -278,7 +278,7 @@ export function PetWindow() {
   ]);
   const tapTimer = useRef<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const shotHandler = useRef<(result: { action: 'image' | 'chat' | 'ocr' | 'copy'; dataUrl: string; width: number; height: number }) => void>(() => {});
+  const shotHandler = useRef<(result: { action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer'; dataUrl: string; width: number; height: number }) => void>(() => {});
 
   useEffect(() => {
     const apply = (general: Record<string, unknown>) => {
@@ -767,11 +767,12 @@ export function PetWindow() {
 
   /** 统一处理「框选结果」：本地按钮和全局快捷键共用。 */
   const handleShotResult = async (result: {
-    action: 'image' | 'chat' | 'ocr' | 'copy';
+    action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
     dataUrl: string;
     width: number;
     height: number;
   }) => {
+    if (result.action === 'transfer') return;
     openChatPanel();
     if (result.action === 'image') {
       setShot(result.dataUrl);
@@ -803,11 +804,12 @@ export function PetWindow() {
     shotBusyRef.current = true;
     try {
       const result = await window.bsub.captureRegion();
-      if (!result) {
-        flash('已取消截图');
-        return;
-      }
-      await handleShotResult(result);
+        if (!result) {
+          flash('已取消截图');
+          return;
+        }
+        if (result.action === 'transfer') return;
+        await handleShotResult(result);
     } catch {
       flash('截图失败，请重试');
     } finally {

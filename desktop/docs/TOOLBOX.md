@@ -1,6 +1,6 @@
 # 小工具（Toolbox）
 
-> 适用版本：桌面 0.227.0+。独立窗口，入口：托盘「小工具」、
+> 适用版本：桌面 0.228.0+。独立窗口，入口：托盘「小工具」、
 > 随身窗口「更多」、设置「文件中转站与小工具」。
 
 ## 1. 角色
@@ -16,8 +16,9 @@
 | `main/toolboxWindow.ts` | 单例无边框窗口，加载 `?window=toolbox` |
 | `main/ipc/toolbox.ts` | `toolbox:open / minimize / close` |
 | `renderer/src/ToolboxWindow.tsx` + `toolbox.css` | 左侧工具列表 + 右侧工作区、自定义工具 |
-| `renderer/src/components/tools/ColorCardTool.tsx` + `color-card.css` | 取色卡：颜色格式、配色、渐变、对比度、图片取色、色板收藏 |
-| `shared/color.ts` | 颜色转换 / 对比度 / 配色 / 渐变纯函数（有单测） |
+| `renderer/src/components/tools/ColorCardTool.tsx` + `color-card.css` | 取色卡主界面 |
+| `renderer/src/components/tools/color-card/*` | 精确调整、工作色板、颜色史、色板编辑与本地存储模型 |
+| `shared/color.ts` | 颜色转换 / OKLCH / 色盲模拟 / 对比度 / 配色 / 渐变纯函数（有单测） |
 
 ## 3. 工具
 
@@ -28,16 +29,21 @@
 - **硬币**：正反面累计统计与百分比。
 - **密码**：8–64 位，大小写/数字/符号开关，排除易混淆字符。
 - **取色卡**（参考 Gitee Color_Card 的功能清单独立实现，未复制其 GPL 代码）：
-  - 颜色值：HEX / RGB / HSL / HSB / CMYK / LAB，逐行复制；原生取色器与 HEX 输入；
+  - 颜色值：HEX / RGB / HSL / HSB / CMYK / LAB / OKLCH，逐行复制；原生取色器、屏幕吸管与 HEX 输入；
+  - 精确调整：RGB / HSL 滑杆 + 数字输入双向同步；
+  - 工作色板：锁定、随机（空格）、拖拽排序、增删/清空/恢复，并支持正常 / 红 / 绿 / 蓝色盲预览；
+  - 颜色史：最近 24 个颜色持久化到 localStorage，可回设或复制；
   - 配色方案：同色系 / 邻近色 / 互补色 / 分离补色 / 三角 / 四角，2–10 色；
   - 渐变：起止色 + 2–16 阶，RGB / HSL 插值，复制 CSS；
   - 对比度：WCAG AAA / AA / AA Large / Fail，实时预览；
   - 图片取色：拖入/选择图片，点击任意像素取色，量化提取最多 6 个主色；
-  - 色板收藏：localStorage（最多 60 组），可命名、导入/导出 JSON、作为渐变；
-  - 色板迁移：ASE（Adobe）、GPL（GIMP/Inkscape）、CSS 变量、JSON、纯 HEX 的导入导出；
+  - 色板收藏：localStorage（最多 60 组），可改名、加色、删色、拖拽排序、导入/导出、作为渐变；
+  - 色板迁移：ASE（Adobe）、GPL（GIMP/Inkscape）、CSS 变量、Tailwind config、JSON、纯 HEX 的导入导出；
     支持拖放文件和「粘贴色值」（HEX 列表 / Coolors 链接 / CSS / JSON）；
   - 明度色阶 50–900、8 组场景色板 + Tailwind 常用色快速取色。
-- **自定义工具**：选内置类型 + 名称 + 参数，保存为 `localStorage['toolbox-custom-tools']`（最多 50 个），可删除。
+- **工具预设**：选内置类型 + 名称 + 参数，保存为 `localStorage['toolbox-custom-tools']`（最多 50 个），可删除。
+  它保存的是内置工具的预设参数，不是可执行代码；需要写界面/逻辑请用「插件」，预设弹窗里有入口。
+- **显示与排序**：侧栏「工具 → 管理」可隐藏任意内置工具/预设、拖拽调整顺序，顺序与隐藏状态存 `toolbox-order` / `toolbox-hidden`；窄窗口横向排列时同样生效。
 
 ## 4. 验证
 
@@ -53,6 +59,6 @@ npm run smoke
 
 ## 5. 已知限制
 
-- 自定义工具只支持新建/删除，不支持编辑；
-- 自定义工具存 localStorage，不进 `library.db` 备份；
+- 工具预设只支持新建/删除，不支持编辑；
+- 工具预设存 localStorage，不进 `library.db` 备份；
 - 无最小化按钮（IPC 已备好，需要时可补）。

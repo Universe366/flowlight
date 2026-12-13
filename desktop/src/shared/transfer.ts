@@ -45,6 +45,8 @@ export interface TransferItem {
   deletedAt?: number;
   /** 最近一次打开/预览时间 */
   lastOpenedAt?: number;
+  /** 手动排序权重（越大越靠前）；未设置时按创建时间 */
+  order?: number;
 }
 
 /** 局域网服务状态。 */
@@ -102,6 +104,8 @@ export interface TransferUsage {
 export interface TransferConfig {
   /** 回收站自动清理天数；0 表示不自动清理 */
   autoCleanDays: number;
+  /** 中转站文件副本的保存目录；空字符串表示随应用数据目录 */
+  storageDir: string;
 }
 
 /** 复制哪一种路径。 */
@@ -153,8 +157,14 @@ export interface TransferApi {
   transferPurge: (id: string) => Promise<Result<boolean>>;
   transferTrashClear: () => Promise<Result<boolean>>;
   transferUsage: () => Promise<Result<TransferUsage>>;
-  transferConfig: () => Promise<Result<TransferConfig>>;
-  transferSetConfig: (autoCleanDays: number) => Promise<Result<TransferConfig>>;
+    transferConfig: () => Promise<Result<TransferConfig>>;
+    transferSetConfig: (autoCleanDays: number) => Promise<Result<TransferConfig>>;
+    /** 选择新的中转站存储目录；传 null 恢复默认（随数据目录）。 */
+    transferSetStorageDir: (dir: string | null) => Promise<Result<TransferConfig>>;
+    /** 只弹目录选择框，不迁移。 */
+    transferPickStorageDir: () => Promise<Result<{ canceled: boolean; dir?: string }>>;
+    /** 按界面顺序重排（ids 从新到旧/从上到下）。 */
+    transferReorder: (ids: string[]) => Promise<Result<boolean>>;
   transferToggleFavorite: (id: string) => Promise<Result<boolean>>;
   transferSetTags: (id: string, tags: string[]) => Promise<Result<string[]>>;
   transferDuplicate: (id: string) => Promise<Result<TransferItem>>;

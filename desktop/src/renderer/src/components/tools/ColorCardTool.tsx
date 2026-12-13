@@ -10,16 +10,15 @@ import {
   Plus,
   RefreshCw,
   SlidersHorizontal,
-  Trash2,
   Upload
 } from 'lucide-react';
 import {
-  HARMONY_LABELS,
   contrastRatio,
   formatCmyk,
   formatHsl,
   formatHsv,
   formatLab,
+  formatOklch,
   formatRgb,
   gradient,
   harmony,
@@ -28,11 +27,13 @@ import {
   normalizeHex,
   readableInk,
   rgbToCmyk,
-  rgbToHsl,
   rgbToHex,
+  rgbToHsl,
   rgbToHsv,
   rgbToLab,
+  rgbToOklch,
   wcagLevel,
+  type ColorBlindness,
   type GradientSpace,
   type HarmonyScheme
 } from '../../../../shared/color';
@@ -41,21 +42,48 @@ import {
   exportCss,
   exportGpl,
   exportJson,
+  exportTailwind,
   exportText,
   mimeOfKind,
   parseColorFile,
   type ImportResult
 } from '../../../../shared/colorFormats';
+import { AdjustPanel } from './color-card/AdjustPanel';
+import { RecentColors } from './color-card/RecentColors';
+import { SavedPalettes } from './color-card/SavedPalettes';
+import { WorkingPalette } from './color-card/WorkingPalette';
+import {
+  MAX_PALETTE_COLORS,
+  MAX_SAVED,
+  MAX_WORKING,
+  jitterColor,
+  loadRecentColors,
+  loadSavedPalettes,
+  makeWorkingColor,
+  moveItem,
+  newId,
+  pushRecentColor,
+  saveRecentColors,
+  saveSavedPalettes,
+  type SavedPalette,
+  type WorkingColor
+} from './color-card/model';
 import './color-card.css';
 
-interface SavedPalette {
-  id: string;
-  name: string;
-  colors: string[];
-  createdAt: number;
+type ExportKind = 'ase' | 'gpl' | 'css' | 'json' | 'txt' | 'tailwind';
+
+interface EyeDropperResult {
+  sRGBHex: string;
 }
 
-const STORAGE_KEY = 'color-card-palettes';
+interface EyeDropperApi {
+  open: () => Promise<EyeDropperResult>;
+}
+
+interface EyeDropperConstructor {
+  new (): EyeDropperApi;
+}
+
 const PRESETS: Array<{ name: string; colors: string[] }> = [
   { name: '海雾', colors: ['#22637A', '#3E8E9E', '#8AC6DA', '#D7EEF3', '#F2FAFC'] },
   { name: '暮色', colors: ['#2B2D42', '#8D99AE', '#EDF2F4', '#EF233C', '#D90429'] },
@@ -87,41 +115,6 @@ const TAILWIND_SWATCHES = [
   '#F43F5E',
   '#64748B'
 ];
-
-function loadPalettes(): SavedPalette[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item): item is SavedPalette => {
-        const record = item as Partial<SavedPalette> | null;
-        return Boolean(
-          record &&
-            typeof record.id === 'string' &&
-            typeof record.name === 'string' &&
-            Array.isArray(record.colors)
-        );
-      })
-      .map((item) => ({
-        ...item,
-        colors: item.colors.map((color) => normalizeHex(color)).filter((color): color is string => Boolean(color)).slice(0, 12)
-      }))
-      .filter((item) => item.colors.length > 0)
-      .slice(0, 60);
-  } catch {
-    return [];
-  }
-}
-
-function savePalettes(palettes: SavedPalette[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(palettes.slice(0, 60)));
-  } catch {
-    // localStorage 满了也不影响当前页面使用
-  }
-}
 
 async function copyText(value: string): Promise<boolean> {
   try {
@@ -195,6 +188,11 @@ export function ColorCardTool() {
   const [hexDraft, setHexDraft] = useState('#22637A');
   const [scheme, setScheme] = useState<HarmonyScheme>('analogous');
   const [count, setCount] = useState(5);
+  const [workspace, setWorkspace] = useState<WorkingColor[]>(() =>
+    harmony('#22637A', 'analogous', 5).map(makeWorkingColor)
+  );
+  const [recent, setRecent] = useState<string[]>(loadRecentColors);
+  const [simulation, setSimulation] = useState<ColorBlindness>('normal');
   const [gradStart, setGradStart] = useState('#22637A');
   const [gradEnd, setGradEnd] = useState('#D94F7D');
   const [steps, setSteps] = useState(7);
@@ -204,9 +202,9 @@ export function ColorCardTool() {
   const [imageUrl, setImageUrl] = useState('');
   const [imagePalette, setImagePalette] = useState<string[]>([]);
   const [sample, setSample] = useState<{ x: number; y: number; color: string } | null>(null);
-  const [palettes, setPalettes] = useState<SavedPalette[]>(loadPalettes);
+  const [palettes, setPalettes] = useState<SavedPalette[]>(loadSavedPalettes);
   const [paletteName, setPaletteName] = useState('');
-  const [exportKind, setExportKind] = useState<'ase' | 'gpl' | 'css' | 'json' | 'txt'>('ase');
+  const [exportKind, setExportKind] = useState<ExportKind>('ase');
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [importNote, setImportNote] = useState('');
@@ -221,7 +219,7 @@ export function ColorCardTool() {
   const hsv = rgbToHsv(rgb);
   const cmyk = rgbToCmyk(rgb);
   const lab = rgbToLab(rgb);
-  const harmonyColors = useMemo(() => harmony(base, scheme, count), [base, count, scheme]);
+  const oklch = rgbToOklch(rgb);
   const scaleColors = useMemo(
     () =>
       Array.from({ length: 10 }, (_, index) =>
@@ -242,6 +240,16 @@ export function ColorCardTool() {
   const ratio = contrastRatio(hexToRgb(fg), hexToRgb(bg));
   const level = wcagLevel(ratio);
 
+  useEffect(() => {
+    saveRecentColors(recent);
+  }, [recent]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
   const flash = (text: string) => {
     setCopied(text);
     if (copyTimer.current) window.clearTimeout(copyTimer.current);
@@ -253,34 +261,74 @@ export function ColorCardTool() {
     flash(done ? label : '复制失败，请手动选中');
   };
 
-  const applyBase = (value: string) => {
+  const remember = (hex: string) => {
+    setRecent((prev) => pushRecentColor(prev, hex));
+  };
+
+  const applyBase = (value: string, rememberColor = false) => {
     const hex = normalizeHex(value);
     if (!hex) return;
     setBase(hex);
     setHexDraft(hex);
+    if (rememberColor) remember(hex);
   };
+
+  const selectColor = (value: string) => applyBase(value, true);
 
   const commitHex = () => {
     const hex = normalizeHex(hexDraft);
-    if (hex) applyBase(hex);
+    if (hex) applyBase(hex, true);
     else setHexDraft(base);
+  };
+
+  const pickScreenColor = async () => {
+    const Constructor = (window as unknown as { EyeDropper?: EyeDropperConstructor }).EyeDropper;
+    if (!Constructor) {
+      flash('当前环境不支持屏幕取色，请改用「调整」里的系统取色器');
+      return;
+    }
+    try {
+      const result = await new Constructor().open();
+      const hex = normalizeHex(result.sRGBHex);
+      if (!hex) {
+        flash('屏幕取色失败：返回的颜色无法识别');
+        return;
+      }
+      selectColor(hex);
+      flash('已从屏幕取色 ' + hex);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        flash('已取消屏幕取色');
+      } else {
+        flash('屏幕取色失败，请重试或使用系统取色器');
+      }
+    }
   };
 
   const persist = (next: SavedPalette[]) => {
     setPalettes(next);
-    savePalettes(next);
+    saveSavedPalettes(next);
   };
 
   const addPalette = (colors: string[], fallback = '配色') => {
     if (!colors.length) return;
-    const name = paletteName.trim() || fallback + ' ' + new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const name =
+      paletteName.trim() ||
+      fallback +
+        ' ' +
+        new Date().toLocaleString('zh-CN', {
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
     const palette: SavedPalette = {
-      id: typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : String(Date.now()),
+      id: newId(),
       name: name.slice(0, 40),
-      colors: colors.slice(0, 12),
+      colors: colors.slice(0, MAX_PALETTE_COLORS),
       createdAt: Date.now()
     };
-    persist([palette, ...palettes]);
+    persist([palette, ...palettes].slice(0, MAX_SAVED));
     setPaletteName('');
     flash('已保存到我的色板');
   };
@@ -290,16 +338,13 @@ export function ColorCardTool() {
       flash(result.warnings[0] || '没有识别到有效色板');
       return false;
     }
-    const next: SavedPalette[] = result.palettes.slice(0, 40).map((palette, index) => ({
-      id:
-        typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : String(Date.now() + index),
+    const next: SavedPalette[] = result.palettes.slice(0, 40).map((palette) => ({
+      id: newId(),
       name: String(palette.name || '导入色板').slice(0, 40),
-      colors: palette.colors.slice(0, 12),
+      colors: palette.colors.slice(0, MAX_PALETTE_COLORS),
       createdAt: Date.now()
     }));
-    persist([...next, ...palettes].slice(0, 60));
+    persist([...next, ...palettes].slice(0, MAX_SAVED));
     setImportNote(
       '已导入 ' +
         next.length +
@@ -331,21 +376,25 @@ export function ColorCardTool() {
     }
   };
 
-  const currentPalettes = (): Array<{ name: string; colors: string[] }> =>
-    palettes.length
-      ? palettes.map(({ name, colors }) => ({ name, colors }))
-      : [{ name: '当前配色', colors: harmonyColors }];
+  const currentPalettes = (): Array<{ name: string; colors: string[] }> => {
+    if (palettes.length) return palettes.map(({ name, colors }) => ({ name, colors }));
+    return workspace.length
+      ? [{ name: '当前工作色板', colors: workspace.map((item) => item.color) }]
+      : [{ name: '当前配色', colors: harmony(base, scheme, count) }];
+  };
 
   const exportAll = () => {
     const list = currentPalettes();
-    const fileBase = 'shizi-palettes.' + exportKind;
+    const extension = exportKind === 'tailwind' ? 'config.js' : exportKind;
+    const fileBase = 'shizi-palettes.' + extension;
     if (exportKind === 'ase') {
       const bytes = exportAse(list);
       downloadBlob(
         fileBase,
-        new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
-          type: mimeOfKind('ase')
-        })
+        new Blob(
+          [bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer],
+          { type: mimeOfKind('ase') }
+        )
       );
     } else if (exportKind === 'gpl') {
       downloadBlob(
@@ -361,23 +410,21 @@ export function ColorCardTool() {
           type: mimeOfKind('css')
         })
       );
+    } else if (exportKind === 'tailwind') {
+      downloadBlob(
+        fileBase,
+        new Blob([exportTailwind(list)], { type: 'application/javascript;charset=utf-8' })
+      );
     } else if (exportKind === 'txt') {
       downloadBlob(
         fileBase,
         new Blob(
-          [
-            list
-              .map((palette) => '# ' + palette.name + '\n' + exportText(palette))
-              .join('\n')
-          ],
+          [list.map((palette) => '# ' + palette.name + '\n' + exportText(palette)).join('\n')],
           { type: mimeOfKind('txt') }
         )
       );
     } else {
-      downloadBlob(
-        fileBase,
-        new Blob([exportJson(list)], { type: mimeOfKind('json') })
-      );
+      downloadBlob(fileBase, new Blob([exportJson(list)], { type: mimeOfKind('json') }));
     }
     flash('已导出 ' + exportKind.toUpperCase() + '（' + list.length + ' 组）');
   };
@@ -424,7 +471,7 @@ export function ColorCardTool() {
     if (!data) return;
     const hex = rgbToHex({ r: data[0], g: data[1], b: data[2] });
     setSample({ x: ratioX, y: ratioY, color: hex });
-    applyBase(hex);
+    selectColor(hex);
   };
 
   const extract = () => {
@@ -434,51 +481,219 @@ export function ColorCardTool() {
     if (!context) return;
     const colors = dominantColors(context.getImageData(0, 0, canvas.width, canvas.height));
     setImagePalette(colors);
-    if (colors[0]) applyBase(colors[0]);
+    if (colors[0]) selectColor(colors[0]);
     flash(colors.length ? '已提取 ' + colors.length + ' 个主色' : '这张图没有明显的主色');
   };
 
-  const contrastRows = [
+  const randomizeWorking = () => {
+    const generated = harmony(base, scheme, count);
+    setWorkspace((prev) =>
+      generated.map((candidate, index) => {
+        const existing = prev[index];
+        if (existing?.locked) return existing;
+        return {
+          id: existing?.id || newId(),
+          color: jitterColor(candidate),
+          locked: false
+        };
+      })
+    );
+    flash('已随机生成未锁定颜色');
+  };
+
+  const restoreWorking = () => {
+    setWorkspace((prev) =>
+      harmony(base, scheme, count).map((candidate, index) => {
+        const existing = prev[index];
+        return existing?.locked ? existing : makeWorkingColor(candidate);
+      })
+    );
+    flash('已恢复初始候选');
+  };
+
+  const addWorkingColor = () => {
+    if (workspace.length >= MAX_WORKING) {
+      flash('工作色板最多 ' + MAX_WORKING + ' 个颜色');
+      return;
+    }
+    setWorkspace((prev) => [...prev, makeWorkingColor(base)]);
+  };
+
+  const toggleWorkingLock = (id: string) => {
+    setWorkspace((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, locked: !item.locked } : item))
+    );
+  };
+
+  const removeWorkingColor = (id: string) => {
+    setWorkspace((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const reorderWorking = (from: number, to: number) => {
+    setWorkspace((prev) => moveItem(prev, from, to));
+  };
+
+  const clearWorking = () => {
+    setWorkspace([]);
+    flash('已清空工作色板');
+  };
+
+  const renamePalette = (id: string, name: string) => {
+    persist(palettes.map((item) => (item.id === id ? { ...item, name } : item)));
+  };
+
+  const deletePalette = (id: string) => {
+    persist(palettes.filter((item) => item.id !== id));
+  };
+
+  const addColorToPalette = (id: string) => {
+    persist(
+      palettes.map((item) => {
+        if (item.id !== id) return item;
+        if (item.colors.length >= MAX_PALETTE_COLORS) {
+          flash('每组色板最多 ' + MAX_PALETTE_COLORS + ' 个颜色');
+          return item;
+        }
+        return { ...item, colors: [...item.colors, base] };
+      })
+    );
+  };
+
+  const removeColorFromPalette = (id: string, index: number) => {
+    persist(
+      palettes.map((item) =>
+        item.id === id ? { ...item, colors: item.colors.filter((_, at) => at !== index) } : item
+      )
+    );
+  };
+
+  const reorderPaletteColors = (id: string, from: number, to: number) => {
+    persist(
+      palettes.map((item) =>
+        item.id === id ? { ...item, colors: moveItem(item.colors, from, to) } : item
+      )
+    );
+  };
+
+  const usePaletteGradient = (palette: SavedPalette) => {
+    const first = palette.colors[0];
+    const last = palette.colors[palette.colors.length - 1];
+    if (!first || !last) return;
+    setGradStart(first);
+    setGradEnd(last);
+    selectColor(first);
+    flash('已把这组色板设为渐变');
+  };
+
+  const handleWorkspaceKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== ' ' && event.code !== 'Space') return;
+    const target = event.target as HTMLElement | null;
+    if (target) {
+      const tag = target.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        tag === 'BUTTON' ||
+        tag === 'A' ||
+        target.isContentEditable
+      ) {
+        return;
+      }
+    }
+    event.preventDefault();
+    randomizeWorking();
+  };
+
+  const formatRows = [
     { label: 'HEX', value: base },
     { label: 'RGB', value: 'rgb' + formatRgb(rgb) },
     { label: 'HSL', value: 'hsl(' + formatHsl(hsl) + ')' },
     { label: 'HSB', value: 'hsb(' + formatHsv(hsv) + ')' },
     { label: 'CMYK', value: 'cmyk(' + formatCmyk(cmyk) + ')' },
-    { label: 'LAB', value: 'lab(' + formatLab(lab) + ')' }
+    { label: 'LAB', value: 'lab(' + formatLab(lab) + ')' },
+    { label: 'OKLCH', value: formatOklch(oklch) }
   ];
 
   return (
-    <div className="cc">
+    <div
+      className="cc"
+      tabIndex={0}
+      aria-label="取色卡工作区"
+      onKeyDown={handleWorkspaceKeyDown}
+    >
       <section className="cc-hero" style={{ background: base, color: readableInk(base) }}>
-        <div className="cc-hero-main">
-          <span className="cc-hero-label">
-            <Pipette size={14} /> 当前颜色
-          </span>
-          <strong className="cc-hero-hex">{base}</strong>
-          <span className="cc-hero-rgb">rgb{formatRgb(rgb)}</span>
-        </div>
-        <div className="cc-hero-tools">
-          <label className="cc-picker" title="打开系统取色器">
-            <SlidersHorizontal size={14} /> 调整
-            <input type="color" value={base} onChange={(event) => applyBase(event.target.value)} />
-          </label>
-          <div className="cc-hexfield">
-            <input
-              value={hexDraft}
-              spellCheck={false}
-              aria-label="十六进制颜色"
-              onChange={(event) => setHexDraft(event.target.value)}
-              onBlur={commitHex}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') commitHex();
-              }}
-            />
-            <button type="button" title="复制 HEX" onClick={() => void copy(base, '已复制 ' + base)}>
-              <Copy size={13} />
+        <div className="cc-hero-top">
+          <div className="cc-hero-main">
+            <span className="cc-hero-label">
+              <Pipette size={14} /> 当前颜色
+            </span>
+            <strong className="cc-hero-hex">{base}</strong>
+            <span className="cc-hero-rgb">rgb{formatRgb(rgb)}</span>
+          </div>
+          <div className="cc-hero-tools">
+            <button
+              type="button"
+              className="cc-picker"
+              title="用系统屏幕吸管取色（EyeDropper）"
+              onClick={() => void pickScreenColor()}
+            >
+              <Pipette size={14} /> 屏幕取色
             </button>
+            <label className="cc-picker" title="打开系统取色器">
+              <SlidersHorizontal size={14} /> 调整
+              <input type="color" value={base} onChange={(event) => applyBase(event.target.value)} />
+            </label>
+            <div className="cc-hexfield">
+              <input
+                value={hexDraft}
+                spellCheck={false}
+                aria-label="十六进制颜色"
+                onChange={(event) => setHexDraft(event.target.value)}
+                onBlur={commitHex}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') commitHex();
+                }}
+              />
+              <button type="button" title="复制 HEX" aria-label="复制 HEX" onClick={() => void copy(base, '已复制 ' + base)}>
+                <Copy size={13} />
+              </button>
+            </div>
           </div>
         </div>
+        <AdjustPanel hex={base} onChange={(hex) => applyBase(hex)} />
       </section>
+
+      <WorkingPalette
+        colors={workspace}
+        count={count}
+        scheme={scheme}
+        simulation={simulation}
+        maxCount={MAX_WORKING}
+        onCountChange={setCount}
+        onSchemeChange={setScheme}
+        onSimulationChange={setSimulation}
+        onRandomize={randomizeWorking}
+        onRestore={restoreWorking}
+        onClear={clearWorking}
+        onAdd={addWorkingColor}
+        onRemove={removeWorkingColor}
+        onToggleLock={toggleWorkingLock}
+        onSelect={selectColor}
+        onCopy={(value, label) => void copy(value, label)}
+        onReorder={reorderWorking}
+        onSave={() => addPalette(workspace.map((item) => item.color), '工作色板')}
+      />
+
+      <RecentColors
+        colors={recent}
+        onSelect={selectColor}
+        onCopy={(color) => void copy(color, '已复制 ' + color)}
+        onClear={() => {
+          setRecent([]);
+          flash('已清空颜色史');
+        }}
+      />
 
       <section className="cc-card">
         <header className="cc-card-head">
@@ -494,6 +709,7 @@ export function ColorCardTool() {
               type="button"
               style={{ background: color }}
               title={color}
+              aria-label={'色阶 ' + (50 + index * 100) + ' ' + color}
               onClick={() => void copy(color, '已复制 ' + color)}
             >
               <span>{50 + index * 100}</span>
@@ -515,11 +731,18 @@ export function ColorCardTool() {
           <span>
             <Palette size={14} /> 颜色值
           </span>
-          <small>点击任意一行复制</small>
+          <small>点击任意一行复制；OKLCH 为只读近似值</small>
         </header>
         <div className="cc-formats">
-          {contrastRows.map((row) => (
-            <button key={row.label} type="button" className="cc-format" onClick={() => void copy(row.value, '已复制 ' + row.label)}>
+          {formatRows.map((row) => (
+            <button
+              key={row.label}
+              type="button"
+              className="cc-format"
+              title={'复制 ' + row.label + ' ' + row.value}
+              aria-label={'复制 ' + row.label + ' ' + row.value}
+              onClick={() => void copy(row.value, '已复制 ' + row.label)}
+            >
               <span>{row.label}</span>
               <code>{row.value}</code>
               <Copy size={12} />
@@ -531,61 +754,10 @@ export function ColorCardTool() {
       <section className="cc-card">
         <header className="cc-card-head">
           <span>
-            <RefreshCw size={14} /> 配色方案
-          </span>
-          <div className="cc-inline">
-            <select value={scheme} onChange={(event) => setScheme(event.target.value as HarmonyScheme)}>
-              {(Object.keys(HARMONY_LABELS) as HarmonyScheme[]).map((id) => (
-                <option key={id} value={id}>
-                  {HARMONY_LABELS[id]}
-                </option>
-              ))}
-            </select>
-            <label className="cc-range">
-              {count} 色
-              <input
-                type="range"
-                min={2}
-                max={10}
-                value={count}
-                onChange={(event) => setCount(Number(event.target.value))}
-              />
-            </label>
-          </div>
-        </header>
-        <div className="cc-swatches">
-          {harmonyColors.map((color, index) => (
-            <div className="cc-swatch-item" key={color + index}>
-              <button
-                type="button"
-                className="cc-swatch"
-                style={{ background: color }}
-                title={'设为当前颜色 ' + color}
-                onClick={() => applyBase(color)}
-              />
-              <button type="button" className="cc-swatch-hex" onClick={() => void copy(color, '已复制 ' + color)}>
-                {color}
-              </button>
-            </div>
-          ))}
-        </div>
-        <div className="cc-card-actions">
-          <button type="button" className="cc-btn" onClick={() => void copy(harmonyColors.join(', '), '已复制整组配色')}>
-            <Copy size={13} /> 复制整组
-          </button>
-          <button type="button" className="cc-btn primary" onClick={() => addPalette(harmonyColors, '配色')}>
-            <Plus size={13} /> 收藏这组
-          </button>
-        </div>
-      </section>
-
-      <section className="cc-card">
-        <header className="cc-card-head">
-          <span>
             <SlidersHorizontal size={14} /> 渐变生成
           </span>
           <div className="cc-inline">
-            <select value={space} onChange={(event) => setSpace(event.target.value as GradientSpace)}>
+            <select value={space} aria-label="渐变插值空间" onChange={(event) => setSpace(event.target.value as GradientSpace)}>
               <option value="rgb">RGB 插值</option>
               <option value="hsl">HSL 插值</option>
             </select>
@@ -613,6 +785,7 @@ export function ColorCardTool() {
               type="button"
               style={{ background: color }}
               title={'复制 ' + color}
+              aria-label={'复制 ' + color}
               onClick={() => void copy(color, '已复制 ' + color)}
             />
           ))}
@@ -622,10 +795,7 @@ export function ColorCardTool() {
             type="button"
             className="cc-btn"
             onClick={() =>
-              void copy(
-                'linear-gradient(90deg, ' + gradientColors.join(', ') + ')',
-                '已复制 CSS 渐变'
-              )
+              void copy('linear-gradient(90deg, ' + gradientColors.join(', ') + ')', '已复制 CSS 渐变')
             }
           >
             <Copy size={13} /> 复制 CSS
@@ -649,13 +819,56 @@ export function ColorCardTool() {
               <input type="color" value={fg} onChange={(event) => setFg(event.target.value)} />
               <span>文字 {fg}</span>
             </label>
-            <button type="button" className="cc-swap" title="交换前景/背景" onClick={() => { setFg(bg); setBg(fg); }}>
+            <button
+              type="button"
+              className="cc-swap"
+              title="交换前景/背景"
+              aria-label="交换前景与背景"
+              onClick={() => {
+                setFg(bg);
+                setBg(fg);
+              }}
+            >
               <RefreshCw size={13} />
             </button>
             <label className="cc-colorbox">
               <input type="color" value={bg} onChange={(event) => setBg(event.target.value)} />
               <span>背景 {bg}</span>
             </label>
+          </div>
+          <div className="cc-contrast-picks">
+            <span>前景</span>
+            <button type="button" className="cc-mini" onClick={() => setFg(base)} title="把前景设为当前色">
+              当前色
+            </button>
+            {workspace.map((item) => (
+              <button
+                key={'fg-' + item.id}
+                type="button"
+                className="cc-mini-swatch"
+                style={{ background: item.color }}
+                title={'前景设为 ' + item.color}
+                aria-label={'前景设为 ' + item.color}
+                onClick={() => setFg(item.color)}
+              />
+            ))}
+          </div>
+          <div className="cc-contrast-picks">
+            <span>背景</span>
+            <button type="button" className="cc-mini" onClick={() => setBg(base)} title="把背景设为当前色">
+              当前色
+            </button>
+            {workspace.map((item) => (
+              <button
+                key={'bg-' + item.id}
+                type="button"
+                className="cc-mini-swatch"
+                style={{ background: item.color }}
+                title={'背景设为 ' + item.color}
+                aria-label={'背景设为 ' + item.color}
+                onClick={() => setBg(item.color)}
+              />
+            ))}
           </div>
           <div className="cc-contrast-preview" style={{ background: bg, color: fg }}>
             <strong>Aa 正文示例</strong>
@@ -746,8 +959,9 @@ export function ColorCardTool() {
                 key={color}
                 type="button"
                 style={{ background: color }}
-                title={color}
-                onClick={() => applyBase(color)}
+                title={'设为当前颜色 ' + color}
+                aria-label={'设为当前颜色 ' + color}
+                onClick={() => selectColor(color)}
               >
                 <span>{color}</span>
               </button>
@@ -779,11 +993,12 @@ export function ColorCardTool() {
             <select
               value={exportKind}
               aria-label="导出格式"
-              onChange={(event) => setExportKind(event.target.value as typeof exportKind)}
+              onChange={(event) => setExportKind(event.target.value as ExportKind)}
             >
               <option value="ase">Adobe ASE</option>
               <option value="gpl">GIMP GPL</option>
               <option value="css">CSS 变量</option>
+              <option value="tailwind">Tailwind config</option>
               <option value="json">JSON</option>
               <option value="txt">纯 HEX</option>
             </select>
@@ -808,58 +1023,30 @@ export function ColorCardTool() {
             value={paletteName}
             placeholder="色板名称（可选）"
             maxLength={40}
+            aria-label="收藏色板名称"
             onChange={(event) => setPaletteName(event.target.value)}
           />
           <span>收藏时使用这个名称</span>
         </div>
         <p className="cc-hint">
-          支持 ASE / GPL / CSS / JSON / 纯 HEX，也可以把文件直接拖到这里；导出的 ASE 可在
-          Photoshop / Illustrator / InDesign 里打开。
+          支持 ASE / GPL / CSS 变量 / Tailwind config / JSON / 纯 HEX，也可以把文件直接拖到这里；导出的 ASE
+          可在 Photoshop / Illustrator / InDesign 里打开。
         </p>
         {importNote ? <p className="cc-hint cc-import-note">{importNote}</p> : null}
         {!palettes.length ? (
           <p className="cc-hint">还没有收藏的色板。生成配色或渐变后点「收藏」。</p>
         ) : (
-          <div className="cc-saved">
-            {palettes.map((palette) => (
-              <div className="cc-saved-item" key={palette.id}>
-                <div className="cc-saved-head">
-                  <strong>{palette.name}</strong>
-                  <button type="button" className="cc-icon danger" title="删除色板" onClick={() => persist(palettes.filter((item) => item.id !== palette.id))}>
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-                <div className="cc-saved-colors">
-                  {palette.colors.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      style={{ background: color }}
-                      title={color}
-                      onClick={() => applyBase(color)}
-                    />
-                  ))}
-                </div>
-                <div className="cc-saved-actions">
-                  <button type="button" className="cc-link" onClick={() => void copy(palette.colors.join(', '), '已复制色板')}>
-                    复制
-                  </button>
-                  <button
-                    type="button"
-                    className="cc-link"
-                    onClick={() => {
-                      setGradStart(palette.colors[0]);
-                      setGradEnd(palette.colors[palette.colors.length - 1]);
-                      setBase(palette.colors[0]);
-                      setHexDraft(palette.colors[0]);
-                    }}
-                  >
-                    作为渐变
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SavedPalettes
+            palettes={palettes}
+            onRename={renamePalette}
+            onDelete={deletePalette}
+            onAddColor={addColorToPalette}
+            onRemoveColor={removeColorFromPalette}
+            onReorderColor={reorderPaletteColors}
+            onSelect={selectColor}
+            onCopy={(value, label) => void copy(value, label)}
+            onUseGradient={usePaletteGradient}
+          />
         )}
       </section>
 
@@ -880,8 +1067,9 @@ export function ColorCardTool() {
                     key={color}
                     type="button"
                     style={{ background: color }}
-                    title={color}
-                    onClick={() => applyBase(color)}
+                    title={'设为当前颜色 ' + color}
+                    aria-label={'设为当前颜色 ' + color}
+                    onClick={() => selectColor(color)}
                   />
                 ))}
               </div>
@@ -890,7 +1078,14 @@ export function ColorCardTool() {
         </div>
         <div className="cc-tailwind">
           {TAILWIND_SWATCHES.map((color) => (
-            <button key={color} type="button" style={{ background: color }} title={color} onClick={() => applyBase(color)} />
+            <button
+              key={color}
+              type="button"
+              style={{ background: color }}
+              title={'设为当前颜色 ' + color}
+              aria-label={'设为当前颜色 ' + color}
+              onClick={() => selectColor(color)}
+            />
           ))}
         </div>
       </section>
@@ -900,7 +1095,7 @@ export function ColorCardTool() {
           <div className="cc-dialog" onMouseDown={(event) => event.stopPropagation()}>
             <header>
               <strong>粘贴色值导入</strong>
-              <button type="button" className="cc-icon" title="关闭" onClick={() => setPasteOpen(false)}>
+              <button type="button" className="cc-icon" title="关闭" aria-label="关闭粘贴窗口" onClick={() => setPasteOpen(false)}>
                 ×
               </button>
             </header>
@@ -910,6 +1105,7 @@ export function ColorCardTool() {
             <textarea
               autoFocus
               value={pasteText}
+              aria-label="粘贴颜色文本"
               placeholder={'#22637A\n#D94F7D\n#F2D06B\n\n或 https://coolors.co/22637a-d94f7d-f2d06b'}
               onChange={(event) => setPasteText(event.target.value)}
             />
@@ -926,7 +1122,7 @@ export function ColorCardTool() {
       ) : null}
 
       {copied ? (
-        <div className="cc-toast">
+        <div className="cc-toast" role="status">
           <Check size={13} /> {copied}
         </div>
       ) : null}

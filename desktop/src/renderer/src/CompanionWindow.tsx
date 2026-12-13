@@ -12,7 +12,8 @@ import {
   Globe2,
   History,
   House,
-  Image as ImageIcon,
+    Image as ImageIcon,
+    List,
   ListChecks,
   MessageSquare,
   Minus,
@@ -298,6 +299,26 @@ export function CompanionWindow() {
     window.bsub.companionTabVisible?.(tab === 'web' && !webSettingsOpen);
   }, [tab, webSettingsOpen]);
 
+  useEffect(() => {
+    if (!webSettingsOpen) return;
+    const close = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest('.companion-web-settings') || target?.closest('.companion-engine-btn')) {
+        return;
+      }
+      setWebSettingsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setWebSettingsOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [webSettingsOpen]);
+
   const activeTab = tabs.find((item) => item.id === activeTabId) || null;
   const zoom = activeTab?.zoom ?? 1;
   const rate = activeTab?.rate ?? 1;
@@ -526,6 +547,14 @@ export function CompanionWindow() {
   );
 
   useEffect(() => window.bsub.onCompanionShowWeb?.(() => setTab('web')), []);
+
+  useEffect(
+    () =>
+      window.bsub.onCompanionShowView?.((view) => {
+        setTab(view);
+      }),
+    []
+  );
 
   useEffect(
     () =>
@@ -939,24 +968,19 @@ export function CompanionWindow() {
         >
           {pinned ? <PinOff size={14} /> : <Pin size={14} />}
         </button>
-        <button
-          className={`companion-action${dockState.docked ? ' is-active' : ''}`}
-          disabled={!dockEnabled}
-          title={
-            !dockEnabled
-              ? '设置里已关闭「贴边收起」'
-              : dockState.docked
-                ? '取消贴边，恢复为普通窗口'
-                : '贴边收起：贴到屏幕边缘，鼠标移到细边呼出'
-          }
-          onClick={() => {
-            if (dockState.docked) void window.bsub.companionUndock?.();
-            else void window.bsub.companionDock?.();
-          }}
-        >
-          {dockState.docked ? <PanelRight size={14} /> : <PanelRightClose size={14} />}
-          <span className="companion-action-label">{dockState.docked ? '取消贴边' : '贴边'}</span>
-        </button>
+          <button
+            className={`companion-action${dockState.docked ? ' is-active' : ''}`}
+            disabled={!dockEnabled}
+            title={
+              !dockEnabled
+                ? '设置里已关闭「贴边收起」'
+                : '选择贴边方向；右上角关闭按钮会把窗口收进屏幕边缘'
+            }
+            onClick={() => void window.bsub.companionDockMenu?.()}
+          >
+            {dockState.docked ? <PanelRight size={14} /> : <PanelRightClose size={14} />}
+            <span className="companion-action-label">停靠</span>
+          </button>
         <button
           className="companion-action"
           title="更多（主窗口 / 快捷键 / 贴边 / 退出）"
@@ -1348,8 +1372,17 @@ export function CompanionWindow() {
                 </div>
               ))}
             </div>
-            <div className="companion-web-tools">
-              <button
+              <div className="companion-web-tools">
+                <button
+                  type="button"
+                  className="companion-tab-list"
+                  title={"查看全部标签（" + tabs.length + "）"}
+                  onClick={() => void window.bsub.companionTabListMenu?.()}
+                >
+                  <List size={12} />
+                  {tabs.length > 1 ? <span>{tabs.length}</span> : null}
+                </button>
+                <button
                 type="button"
                 title="把当前网页或选中文字发给 AI"
                 disabled={!activeTab?.url}
@@ -1539,55 +1572,52 @@ export function CompanionWindow() {
             </button>
           </form>
           )}
-          {webSettingsOpen && (
-            <>
-            <div className="companion-settings-backdrop" onClick={() => setWebSettingsOpen(false)} />
-            <div className="companion-web-settings">
-              <div className="companion-web-settings-head">
-                <strong>搜索设置</strong>
-                <button
-                  type="button"
-                  onClick={() => void window.bsub.openSettings?.()}
-                >
-                  打开主窗口设置
-                </button>
-              </div>
-              <label>
-                <span>搜索引擎</span>
-                <select
-                  value={engine}
-                  onChange={(event) => {
-                    const next = event.target.value as SearchEngineId;
-                    setEngine(next);
-                    localStorage.setItem('companion-engine', next);
-                  }}
-                >
+            {webSettingsOpen && (
+              <div
+                className="companion-web-settings"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <div className="companion-web-settings-head">
+                  <strong>搜索引擎</strong>
+                  <button type="button" onClick={() => setWebSettingsOpen(false)}>
+                    关闭
+                  </button>
+                </div>
+                <div className="companion-engine-list" role="listbox" aria-label="搜索引擎">
                   {SEARCH_ENGINES.map((item) => (
-                    <option key={item.id} value={item.id}>
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={engine === item.id}
+                      className={engine === item.id ? 'is-active' : ''}
+                      onClick={() => {
+                        setEngine(item.id);
+                        localStorage.setItem('companion-engine', item.id);
+                        setWebSettingsOpen(false);
+                      }}
+                    >
                       {item.label}
-                    </option>
+                    </button>
                   ))}
-                </select>
-              </label>
-              <label>
-                <span>自定义搜索模板</span>
-                <input
-                  value={customEngine}
-                  placeholder="https://example.com/search?q={q}"
-                  spellCheck={false}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    setCustomEngine(next);
-                    localStorage.setItem('companion-custom-engine', next);
-                  }}
-                />
-              </label>
-              <div className="companion-web-settings-hint">
-                选择「自定义」时使用，模板必须包含 <code>{'{q}'}</code>；引擎列表与主窗口共用。
+                </div>
+                {engine === 'custom' ? (
+                  <label className="companion-engine-custom">
+                    <span>自定义搜索模板（必须包含 {'{q}'}）</span>
+                    <input
+                      value={customEngine}
+                      placeholder="https://example.com/search?q={q}"
+                      spellCheck={false}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setCustomEngine(next);
+                        localStorage.setItem('companion-custom-engine', next);
+                      }}
+                    />
+                  </label>
+                ) : null}
               </div>
-            </div>
-            </>
-          )}
+            )}
           {activeTab?.error && (
             <div className="companion-error-strip">
               <span>{activeTab.error}</span>

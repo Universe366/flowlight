@@ -78,6 +78,7 @@ export function ShotOverlay() {
   const [image, setImage] = useState<{ dataUrl: string; width: number; height: number } | null>(
     null
   );
+  const [mode, setMode] = useState<'chat' | 'transfer'>('chat');
   const [start, setStart] = useState<Point | null>(null);
   const [current, setCurrent] = useState<Point | null>(null);
   const [selection, setSelection] = useState<Rect | null>(null);
@@ -96,8 +97,9 @@ export function ShotOverlay() {
         setError('没有拿到屏幕画面');
         void window.bsub.shotDone(null);
         return;
-      }
-      setImage(payload);
+        }
+        setImage(payload);
+        setMode(payload.mode === 'transfer' ? 'transfer' : 'chat');
     });
     return () => {
       alive = false;
@@ -124,11 +126,15 @@ export function ShotOverlay() {
         setShapes((items) => items.slice(0, -1));
         return;
       }
-      const action =
-        event.key === '1'
-          ? 'image'
-          : event.key === '2'
-            ? 'chat'
+        const action =
+          mode === 'transfer'
+            ? event.key === '1'
+              ? 'transfer'
+              : null
+            : event.key === '1'
+              ? 'image'
+            : event.key === '2'
+              ? 'chat'
             : event.key === '3'
               ? 'ocr'
               : event.key === '4'
@@ -140,7 +146,7 @@ export function ShotOverlay() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cancel, selection]);
+    }, [cancel, mode, selection]);
 
   const bounds = useMemo(
     () => ({ width: image?.width || window.innerWidth, height: image?.height || window.innerHeight }),
@@ -181,7 +187,7 @@ export function ShotOverlay() {
     }
   };
 
-  const finish = (action: 'image' | 'chat' | 'ocr' | 'copy') => {
+  const finish = (action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer') => {
     if (!selection) return;
     const annotatedDataUrl = flatten();
     void window.bsub.shotDone({
@@ -201,7 +207,7 @@ export function ShotOverlay() {
     if (drawing) paintShape(ctx, drawing, imageRef.current || undefined, 1);
   }, [shapes, drawing, selection, image]);
 
-  const toolbarSize = { width: 520, height: 46 };
+  const toolbarSize = { width: mode === 'transfer' ? 300 : 520, height: 46 };
   const toolbar = selection
     ? toolbarPosition(selection, { width: bounds.width, height: bounds.height }, toolbarSize)
     : null;
@@ -326,18 +332,26 @@ export function ShotOverlay() {
             撤销
           </button>
           <span className="shot-tool-sep" />
-          <button type="button" title="识别图片（1）" onClick={() => finish('image')}>
-            识别图片
-          </button>
-          <button type="button" title="对话（2）" onClick={() => finish('chat')}>
-            对话
-          </button>
-          <button type="button" title="提取文字（3）" onClick={() => finish('ocr')}>
-            提取文字
-          </button>
-          <button type="button" title="复制到剪贴板（4）" onClick={() => finish('copy')}>
-            复制
-          </button>
+            {mode === 'transfer' ? (
+              <button type="button" title="保存到中转站（1）" onClick={() => finish('transfer')}>
+                保存到中转站
+              </button>
+            ) : (
+              <>
+                <button type="button" title="识别图片（1）" onClick={() => finish('image')}>
+                  识别图片
+                </button>
+                <button type="button" title="对话（2）" onClick={() => finish('chat')}>
+                  对话
+                </button>
+                <button type="button" title="提取文字（3）" onClick={() => finish('ocr')}>
+                  提取文字
+                </button>
+                <button type="button" title="复制到剪贴板（4）" onClick={() => finish('copy')}>
+                  复制
+                </button>
+              </>
+            )}
           <button type="button" className="shot-toolbar-cancel" title="取消（Esc）" onClick={cancel}>
             取消
           </button>

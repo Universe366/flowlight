@@ -151,7 +151,7 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
   const [items, setItems] = useState<TransferItem[]>([]);
   const [trash, setTrash] = useState<TransferItem[]>([]);
   const [usage, setUsage] = useState<TransferUsage | null>(null);
-  const [config, setConfig] = useState<TransferConfig>({ autoCleanDays: 30 });
+  const [config, setConfig] = useState<TransferConfig>({ autoCleanDays: 30, storageDir: '' });
   const [tab, setTab] = useState<'station' | 'trash'>('station');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
@@ -204,6 +204,9 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
   const [anyPreview, setAnyPreview] = useState<{ name: string; path: string; dataUrl: string } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cleanBusy, setCleanBusy] = useState(false);
+  const [reorderKey, setReorderKey] = useState<string | null>(null);
+  const [storageBusy, setStorageBusy] = useState(false);
+  const [storageConfirm, setStorageConfirm] = useState<string | null | undefined>(undefined);
   const [pathDialog, setPathDialog] = useState<string | null>(null);
   const [tagDialog, setTagDialog] = useState<{ id: string; value: string } | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -246,6 +249,12 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
     );
     if (res.ok) setConfig(res.data);
   }, []);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    void refreshUsage();
+    void refreshConfig();
+  }, [settingsOpen, refreshConfig, refreshUsage]);
 
   const reload = useCallback(
     async (silent = false) => {
@@ -1003,6 +1012,42 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
     [loadTrash, refreshUsage, showToast]
   );
 
+  const chooseStorageDir = useCallback(async () => {
+    const api = bridge();
+    const res = await invoke(
+      api.transferPickStorageDir ? () => api.transferPickStorageDir!() : undefined,
+      '缺少 transferPickStorageDir'
+    );
+    if (!res.ok) {
+      showToast('error', res.error);
+      return;
+    }
+    if (res.data.canceled || !res.data.dir) return;
+    setStorageConfirm(res.data.dir);
+  }, [showToast]);
+
+  const applyStorageDir = useCallback(
+    async (dir: string | null) => {
+      setStorageConfirm(undefined);
+      const api = bridge();
+      setStorageBusy(true);
+      const res = await invoke(
+        api.transferSetStorageDir ? () => api.transferSetStorageDir!(dir) : undefined,
+        '缺少 transferSetStorageDir'
+      );
+      setStorageBusy(false);
+      if (!res.ok) {
+        showToast('error', res.error);
+        return;
+      }
+      setConfig(res.data);
+      await reload(true);
+      await refreshUsage();
+      showToast('ok', dir ? '中转站文件已迁移到新目录' : '已恢复到默认目录');
+    },
+    [refreshUsage, reload, showToast]
+  );
+
   const cleanNow = useCallback(async () => {
     const api = bridge();
     setCleanBusy(true);
@@ -1111,21 +1156,6 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
     return () => window.removeEventListener('paste', onPaste);
   }, [addImages, addPaths, reload, showToast]);
 
-  const captureScreenshot = useCallback(async () => {
-    const capture = (window.bsub as unknown as {
-      captureRegion?: () => Promise<{ action: string; dataUrl?: string } | null>;
-    }).captureRegion;
-    if (typeof capture !== 'function') {
-      showToast('error', '当前版本不支持截图');
-      return;
-    }
-    const shot = await capture();
-    if (!shot) return;
-    if (shot.action === 'image' && shot.dataUrl) await addImages([shot.dataUrl]);
-    else if (shot.action === 'copy') showToast('ok', '截图已复制到剪贴板');
-    else if (shot.action === 'ocr') showToast('ok', '截图已识别为文字');
-  }, [addImages, showToast]);
-
   const pasteClipboard = useCallback(async () => {
     const api = bridge();
     const res = await invoke(
@@ -1141,6 +1171,17 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
     else if (res.data.skipped.length) showToast('ok', '剪贴板里的内容已经在中转站里');
     else showToast('error', '剪贴板里没有文件或图片');
   }, [reload, showToast]);
+
+  const captureTransferScreenshot = useCallback(async () => {
+    const capture = window.bsub.captureRegion;
+    if (typeof capture !== 'function') {
+      showToast('error', '当前版本不支持截图');
+      return;
+    }
+    const shot = await capture('transfer');
+    if (!shot) return;
+    if (shot.action === 'transfer' && shot.dataUrl) await addImages([shot.dataUrl]);
+  }, [addImages, showToast]);
 
   const totalSize = useMemo(
     () => items.reduce((sum, item) => sum + (Number(item.size) || 0), 0),
@@ -1313,6 +1354,29 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
       }
     },
     [sortKey]
+  );
+
+  const reorderStation = useCallback(
+    async (draggedKey: string, targetKey: string, after: boolean) => {
+      setReorderKey(null);
+      const order = sortedEntries.map((entry) => entry.key).filter((key) => key !== draggedKey);
+      const targetIndex = order.indexOf(targetKey);
+      if (targetIndex < 0) return;
+      order.splice(targetIndex + (after ? 1 : 0), 0, draggedKey);
+      const api = bridge();
+      const res = await invoke(
+        api.transferReorder ? () => api.transferReorder!(order) : undefined,
+        '缺少 transferReorder'
+      );
+      if (!res.ok) {
+        showToast('error', res.error);
+        return;
+      }
+      setSortKey('manual');
+      await reload(true);
+      showToast('ok', '顺序已保存');
+    },
+    [reload, showToast, sortedEntries]
   );
 
   const copyPathOfEntry = useCallback(
@@ -1795,32 +1859,23 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 <FolderOpen size={14} />
                 <span className="transfer-actionlabel">添加文件夹</span>
               </button>
-              <button
-                type="button"
-                className="transfer-actionbtn"
-                title="新建文件夹（Ctrl+N）"
-                onClick={() => void createStationFolder()}
-              >
-                <FolderPlus size={14} />
-                <span className="transfer-actionlabel">新建文件夹</span>
-              </button>
-              <button
-                type="button"
-                className="transfer-actionbtn"
-                title="浏览本机文件（只读）"
-                onClick={() => void openLocalBrowser()}
-              >
-                <HardDrive size={14} />
-                <span className="transfer-actionlabel">本机文件</span>
-              </button>
-              <button
-                type="button"
-                className="transfer-actionbtn"
-                title="截图加入中转站"
-                onClick={() => void captureScreenshot()}
-              >
-                <Camera size={14} />
-              </button>
+                <button
+                  type="button"
+                  className="transfer-actionbtn"
+                  title="新建文件夹（Ctrl+N）"
+                  onClick={() => void createStationFolder()}
+                >
+                  <FolderPlus size={14} />
+                  <span className="transfer-actionlabel">新建文件夹</span>
+                </button>
+                <button
+                  type="button"
+                  className="transfer-actionbtn"
+                  title="截图并保存到中转站"
+                  onClick={() => void captureTransferScreenshot()}
+                >
+                  <Camera size={14} />
+                </button>
               <button
                 type="button"
                 className="transfer-actionbtn"
@@ -1960,9 +2015,6 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                     <button className="transfer-btn" type="button" onClick={() => void createStationFolder()}>
                       <FolderPlus size={13} /> 新建文件夹
                     </button>
-                    <button className="transfer-btn" type="button" onClick={() => void openLocalBrowser()}>
-                      <FolderOpen size={13} /> 本机文件
-                    </button>
                   </div>
                 </div>
               ) : null}
@@ -1996,9 +2048,16 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                   onRenameCommit={() => void commitRename()}
                   onRenameCancel={cancelRename}
                   onOpen={openEntry}
-                  onMenu={openMenu}
-                  onDragStart={(entry, event) => void startDrag(entry, event)}
-                  empty={null}
+                    onMenu={openMenu}
+                    onDragStart={(entry, event) => void startDrag(entry, event)}
+                    reorderable={tab === 'station' && mode === 'station'}
+                    reorderKey={reorderKey}
+                    onReorderStart={(entry) => setReorderKey(entry.key)}
+                    onReorderEnd={() => setReorderKey(null)}
+                    onReorder={(draggedKey, targetKey, after) =>
+                      void reorderStation(draggedKey, targetKey, after)
+                    }
+                    empty={null}
                 />
               ) : null}
             </section>
@@ -2612,7 +2671,7 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 <X size={14} />
               </button>
             </header>
-            <div className="transfer-settings-usage">
+              <div className="transfer-settings-usage">
               <div>
                 <span>中转站</span>
                 <strong>{usage ? formatSize(usage.activeSize) : '—'}</strong>
@@ -2622,9 +2681,35 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 <span>回收站</span>
                 <strong>{usage ? formatSize(usage.trashSize) : '—'}</strong>
                 <small>{usage?.trashCount || 0} 项</small>
+                </div>
               </div>
-            </div>
-            <label className="transfer-settings-row">
+              <div className="transfer-settings-path">
+                <span>文件保存位置</span>
+                <code title={config.storageDir || '随应用数据目录'}>
+                  {config.storageDir || '随应用数据目录（userData/transfer/files）'}
+                </code>
+                <div className="transfer-settings-actions">
+                  <button
+                    type="button"
+                    className="transfer-btn"
+                    disabled={storageBusy}
+                    onClick={() => void chooseStorageDir()}
+                  >
+                    <FolderOpen size={13} /> {storageBusy ? '迁移中…' : '更改位置'}
+                  </button>
+                  {config.storageDir ? (
+                    <button
+                      type="button"
+                      className="transfer-btn"
+                      disabled={storageBusy}
+                      onClick={() => setStorageConfirm(null)}
+                    >
+                      恢复默认
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <label className="transfer-settings-row">
               <span>回收站自动清理</span>
               <select
                 value={config.autoCleanDays}
@@ -2655,9 +2740,10 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 <FolderOpen size={13} /> 打开中转目录
               </button>
             </div>
-            <p className="transfer-settings-hint">
-              中转站里的内容是副本，删除不影响原文件；原始文件被移动后，来源会标记为失效。
-            </p>
+              <p className="transfer-settings-hint">
+                中转站里的内容是副本，删除不影响原文件；原始文件被移动后，来源会标记为失效。
+                更改保存位置时会把现有副本一起复制过去，成功后才删除旧副本。
+              </p>
           </div>
         </>
       ) : null}
@@ -2723,8 +2809,20 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
         </div>
       ) : null}
 
-      <ConfirmDialog
-        open={Boolean(removing)}
+        <ConfirmDialog
+          open={storageConfirm !== undefined}
+          title={storageConfirm === null ? '恢复到默认保存位置？' : '迁移中转站文件？'}
+          description={
+            storageConfirm === null
+              ? '现有中转站副本会复制回应用数据目录，成功后才删除旧目录。'
+              : '会把现有中转站副本复制到：' + (storageConfirm || '') + '，成功后才删除旧目录。'
+          }
+          confirmText={storageConfirm === null ? '恢复默认' : '迁移'}
+          onConfirm={() => void applyStorageDir(storageConfirm === null ? null : storageConfirm || '')}
+          onCancel={() => setStorageConfirm(undefined)}
+        />
+        <ConfirmDialog
+          open={Boolean(removing)}
         title={removing && removing.length > 1 ? '删除这 ' + removing.length + ' 项？' : '删除这一项？'}
         description="会移到回收站，可在回收站恢复；原文件不受影响。"
         confirmText="移到回收站"

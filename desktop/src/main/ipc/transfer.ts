@@ -32,8 +32,9 @@ import {
   openAnyPath,
   pickTransferFiles,
   pickTransferFolder,
-  pickTransferPaths,
-  pasteTransferClipboard,
+    pickTransferPaths,
+    pickTransferStorageDir,
+    pasteTransferClipboard,
   previewTransferPath,
   purgeTransferItem,
   renameAnyPath,
@@ -43,8 +44,10 @@ import {
   restoreTransferItem,
   revealAnyPath,
   revealTransferItem,
-  rotateTransferShare,
-  setTransferConfig,
+    rotateTransferShare,
+    reorderTransferItems,
+    setTransferConfig,
+    setTransferStorageDir,
   setTransferTags,
   startDragAnyPath,
   startDragTransfer,
@@ -181,6 +184,41 @@ export function registerTransferIpc(): void {
     async (_event, days: unknown): Promise<Result<TransferConfig>> => {
       try {
         return ok(await setTransferConfig(Number(days)));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:pick-storage-dir',
+    async (): Promise<Result<{ canceled: boolean; dir?: string }>> => {
+      try {
+        return ok(await pickTransferStorageDir());
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:set-storage-dir',
+    async (_event, dir: unknown): Promise<Result<TransferConfig>> => {
+      try {
+        return ok(
+          await setTransferStorageDir(dir === null || dir === undefined ? null : String(dir))
+        );
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'transfer:reorder',
+    async (_event, ids: unknown): Promise<Result<boolean>> => {
+      try {
+        return ok(await reorderTransferItems(Array.isArray(ids) ? ids.map(String) : []));
       } catch (error) {
         return failure(error);
       }

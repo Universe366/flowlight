@@ -46,6 +46,7 @@ import { installTrackerBlocking } from './trackerBlock';
 import { startBridge, stopBridge } from './bridge';
 import { loadBrowserExtensions } from './extensions';
 import { installPluginProtocol, installPluginScheme } from './plugins';
+import { installMemoProtocol, installMemoScheme } from './memoAssets';
 import { startAgent, stopAgent } from './agent';
 import { checkForUpdates, disposeUpdater, initUpdater } from './updater';
 import { applyDataDirOverride, scheduleOldDataCleanup } from './dataDir';
@@ -84,6 +85,7 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 // 自定义协议必须在 app ready 之前声明；插件 UI 通过 shizi-plugin:// 加载。
 installPluginScheme();
+installMemoScheme();
 
 const UA = buildUserAgent(process.versions.chrome);
 const START_URL = resolveStartUrl();
@@ -659,6 +661,7 @@ app
     );
     installCsp(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null));
     installPluginProtocol();
+    installMemoProtocol();
     // 随身模式：启动只开随身窗口，主窗口延迟到第一次真正需要时再加载。
     const companionFirst = loadSettings().general.startSurface === 'companion';
     setCompanionPresenceHandler((open) => edgeDock?.setSuppressed(open));

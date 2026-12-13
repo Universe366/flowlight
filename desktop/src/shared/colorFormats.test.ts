@@ -4,6 +4,7 @@ import {
   exportCss,
   exportGpl,
   exportJson,
+  exportTailwind,
   extractHexes,
   parseAse,
   parseColorFile,
@@ -66,5 +67,19 @@ describe('colorFormats', () => {
 
     const json = parseColorFile(new TextEncoder().encode(exportJson([palette])).buffer, 'brand.json');
     expect(json.palettes[0].name).toBe('品牌色');
+  });
+
+  it('导出 Tailwind 配置片段，保留色板名与色阶键', () => {
+    const snippet = exportTailwind([
+      palette,
+      { name: '品牌色', colors: ['#000000'] },
+      { name: 'Brand Colors', colors: ['#FFFFFF'] }
+    ]);
+    expect(snippet).toContain('/** @type {import(\'tailwindcss\').Config} */');
+    expect(snippet).toContain("'品牌色': {");
+    expect(snippet).toContain("1: '#22637A',");
+    expect(snippet).toContain("'品牌色-2': {");
+    expect(snippet).toContain("'brand-colors': {");
+    expect(snippet.trimEnd().endsWith('};')).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { BrowserWindow, app, clipboard, dialog, nativeImage, nativeTheme, shell } from 'electron';
 import type { WebContents } from 'electron';
-import { createReadStream, createWriteStream, promises as fs } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, readFileSync, promises as fs } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -50,18 +50,31 @@ const SHARE_TTL = 24 * 60 * 60 * 1000;
 const DEFAULT_AUTO_CLEAN_DAYS = 30;
 const execFileAsync = promisify(execFile);
 
-const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.ico', '.avif']);
+const IMAGE_EXTS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.jfif',
+  '.gif',
+  '.webp',
+  '.bmp',
+  '.ico',
+  '.avif',
+  '.svg'
+]);
 const ILLEGAL_NAME_CHARS = '<>:"/\\|?*';
 
 const MIME_BY_EXT: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.jfif': 'image/jpeg',
   '.gif': 'image/gif',
   '.webp': 'image/webp',
   '.bmp': 'image/bmp',
   '.ico': 'image/x-icon',
   '.avif': 'image/avif',
+  '.svg': 'image/svg+xml',
   '.pdf': 'application/pdf',
   '.txt': 'text/plain; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
@@ -101,6 +114,7 @@ interface StoredItem {
   tags?: string[];
   lastOpenedAt?: number;
   deletedAt?: number;
+  order?: number;
 }
 
 let items: StoredItem[] | null = null;
@@ -115,8 +129,34 @@ function transferRoot(): string {
   return path.join(app.getPath('userData'), 'transfer');
 }
 
+const STORAGE_POINTER = 'storage.txt';
+let storageDirCache: string | null = null;
+
+/** 同步读取自定义副本目录，保证 filesRoot() 在所有代码路径都可用。 */
+function customStorageDir(): string {
+  if (storageDirCache !== null) return storageDirCache;
+  try {
+    const raw = readFileSync(path.join(transferRoot(), STORAGE_POINTER), 'utf8').trim();
+    if (raw && path.isAbsolute(raw) && existsSync(raw)) {
+      storageDirCache = path.resolve(raw);
+      return storageDirCache;
+    }
+  } catch {
+    // 没配置或文件损坏时回退默认目录
+  }
+  storageDirCache = '';
+  return '';
+}
+
 function filesRoot(): string {
+  const custom = customStorageDir();
+  if (custom) return path.join(custom, 'files');
   return path.join(transferRoot(), 'files');
+}
+
+/** 供备份/迁移读取：中转站副本当前实际所在目录。 */
+export function transferFilesDir(): string {
+  return filesRoot();
 }
 
 function indexPath(): string {
@@ -168,9 +208,12 @@ async function loadIndexFile(): Promise<StoredItem[]> {
       ...(typeof item.lastOpenedAt === 'number' && item.lastOpenedAt > 0
         ? { lastOpenedAt: item.lastOpenedAt }
         : {}),
-      ...(typeof item.deletedAt === 'number' && item.deletedAt > 0
-        ? { deletedAt: item.deletedAt }
-        : {})
+        ...(typeof item.deletedAt === 'number' && item.deletedAt > 0
+          ? { deletedAt: item.deletedAt }
+          : {}),
+        ...(typeof item.order === 'number' && Number.isFinite(item.order)
+          ? { order: item.order }
+          : {})
     }));
   } catch (error) {
     // 索引坏了先留一份备份，别把用户已复制的文件变成孤儿。
@@ -276,6 +319,21 @@ async function folderSize(dir: string): Promise<number> {
 
 const thumbCache = new Map<string, { thumb?: string; preview?: string }>();
 
+const DIRECT_IMAGE_EXTS = new Set(['.webp', '.gif', '.bmp', '.ico', '.avif', '.svg', '.jfif']);
+
+/** WebP / GIF / AVIF / SVG 等格式交给 Chromium 原生解码，避免 nativeImage 只认 PNG/JPEG。 */
+async function directImageDataUrl(file: string, ext: string, maxBytes: number): Promise<string | null> {
+  try {
+    const stat = await fs.stat(file);
+    if (!stat.isFile() || stat.size > maxBytes) return null;
+    const buffer = await fs.readFile(file);
+    const mime = MIME_BY_EXT[ext] || 'application/octet-stream';
+    return 'data:' + mime + ';base64,' + buffer.toString('base64');
+  } catch {
+    return null;
+  }
+}
+
 function dataUrlOf(buffer: Buffer): string {
   return 'data:image/jpeg;base64,' + buffer.toString('base64');
 }
@@ -285,9 +343,17 @@ async function imageMedia(record: StoredItem): Promise<{ thumb?: string; preview
   const cached = thumbCache.get(record.id);
   if (cached) return cached;
   let media: { thumb?: string; preview?: string } = {};
-  try {
-    const file = storedPathOf(record);
-    const stat = await fs.stat(file);
+    try {
+      const file = storedPathOf(record);
+      const ext = extOf(record.name, record.kind);
+      if (DIRECT_IMAGE_EXTS.has(ext)) {
+        const direct = await directImageDataUrl(file, ext, 12 * 1024 * 1024);
+        if (direct) {
+          thumbCache.set(record.id, { thumb: direct, preview: direct });
+          return { thumb: direct, preview: direct };
+        }
+      }
+      const stat = await fs.stat(file);
     if (stat.size > 30 * 1024 * 1024) {
       // 太大的图解码会明显卡主进程，列表里只留图标。
       return media;
@@ -332,9 +398,10 @@ function toTransferItem(record: StoredItem): TransferItem {
     ext,
     isImage: isImageName(record.name, record.kind),
     ...(record.favorite ? { favorite: true } : {}),
-    ...(record.tags?.length ? { tags: record.tags } : {}),
-    ...(record.lastOpenedAt ? { lastOpenedAt: record.lastOpenedAt } : {}),
-    ...(record.deletedAt ? { deletedAt: record.deletedAt } : {})
+      ...(record.tags?.length ? { tags: record.tags } : {}),
+      ...(record.lastOpenedAt ? { lastOpenedAt: record.lastOpenedAt } : {}),
+      ...(record.deletedAt ? { deletedAt: record.deletedAt } : {}),
+      ...(typeof record.order === 'number' ? { order: record.order } : {})
   };
 }
 
@@ -370,16 +437,21 @@ async function buildTransferItems(list: StoredItem[]): Promise<TransferItem[]> {
 export async function listTransferItems(): Promise<TransferItem[]> {
   await maybeAutoCleanTrash();
   const list = await ensureItems();
-  const sorted = list.filter((item) => !item.deletedAt).sort((a, b) => b.createdAt - a.createdAt);
+    const sorted = list
+      .filter((item) => !item.deletedAt)
+      .sort((a, b) => (b.order ?? b.createdAt) - (a.order ?? a.createdAt));
   return buildTransferItems(sorted);
 }
 
 export async function listTransferTrash(): Promise<TransferItem[]> {
   await maybeAutoCleanTrash();
   const list = await ensureItems();
-  const sorted = list
-    .filter((item) => Boolean(item.deletedAt))
-    .sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
+    const sorted = list
+      .filter((item) => Boolean(item.deletedAt))
+      .sort(
+        (a, b) =>
+          (b.order ?? b.deletedAt ?? b.createdAt) - (a.order ?? a.deletedAt ?? a.createdAt)
+      );
   return buildTransferItems(sorted);
 }
 
@@ -395,11 +467,17 @@ async function ensureConfig(): Promise<TransferConfig> {
     const raw = await fs.readFile(configPath(), 'utf8');
     const parsed = JSON.parse(raw) as Partial<TransferConfig>;
     const days = Number(parsed.autoCleanDays);
-    config = { autoCleanDays: Number.isFinite(days) ? Math.min(365, Math.max(0, Math.round(days))) : DEFAULT_AUTO_CLEAN_DAYS };
-  } catch {
-    config = { autoCleanDays: DEFAULT_AUTO_CLEAN_DAYS };
-  }
-  return config;
+    config = {
+      autoCleanDays: Number.isFinite(days)
+        ? Math.min(365, Math.max(0, Math.round(days)))
+        : DEFAULT_AUTO_CLEAN_DAYS,
+      storageDir: customStorageDir()
+    };
+    } catch {
+      config = { autoCleanDays: DEFAULT_AUTO_CLEAN_DAYS, storageDir: customStorageDir() };
+    }
+    config.storageDir = customStorageDir();
+    return config;
 }
 
 export async function getTransferConfig(): Promise<TransferConfig> {
@@ -407,10 +485,13 @@ export async function getTransferConfig(): Promise<TransferConfig> {
 }
 
 export async function setTransferConfig(rawDays: number): Promise<TransferConfig> {
-  const days = Number(rawDays);
-  const next: TransferConfig = {
-    autoCleanDays: Number.isFinite(days) ? Math.min(365, Math.max(0, Math.round(days))) : DEFAULT_AUTO_CLEAN_DAYS
-  };
+    const days = Number(rawDays);
+    const next: TransferConfig = {
+      autoCleanDays: Number.isFinite(days)
+        ? Math.min(365, Math.max(0, Math.round(days)))
+        : DEFAULT_AUTO_CLEAN_DAYS,
+      storageDir: customStorageDir()
+    };
   config = next;
   const file = configPath();
   await fs.mkdir(path.dirname(file), { recursive: true });
@@ -419,6 +500,113 @@ export async function setTransferConfig(rawDays: number): Promise<TransferConfig
   await fs.rename(tmp, file);
   await maybeAutoCleanTrash(true);
   return { ...next };
+}
+
+function storagePointerPath(): string {
+  return path.join(transferRoot(), STORAGE_POINTER);
+}
+
+function samePath(left: string, right: string): boolean {
+  return path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase();
+}
+
+function isInsidePath(child: string, parent: string): boolean {
+  const relative = path.relative(path.resolve(parent), path.resolve(child));
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+export async function pickTransferStorageDir(): Promise<{ canceled: boolean; dir?: string }> {
+  const current = customStorageDir() || app.getPath('userData');
+  const result = await dialog.showOpenDialog({
+    title: '选择中转站文件保存目录',
+    defaultPath: current,
+    properties: ['openDirectory', 'createDirectory']
+  });
+  if (result.canceled || !result.filePaths[0]) return { canceled: true };
+  return { canceled: false, dir: path.resolve(result.filePaths[0]) };
+}
+
+/**
+ * 切换中转站副本目录：先把现有副本复制到新目录，写指针，最后删除旧副本。
+ * 传 null / 空字符串表示恢复到 userData/transfer/files。
+ */
+export async function setTransferStorageDir(rawDir: string | null): Promise<TransferConfig> {
+  const currentFiles = filesRoot();
+  const currentBase = customStorageDir() || transferRoot();
+  const requested = String(rawDir ?? '').trim();
+  const targetBase = requested ? path.resolve(requested) : transferRoot();
+  const targetFiles = path.join(targetBase, 'files');
+
+  if (!requested) {
+    if (!customStorageDir()) return getTransferConfig();
+  } else {
+    if (!path.isAbsolute(requested)) throw new Error('请选择绝对路径');
+    if (samePath(targetBase, currentBase)) return getTransferConfig();
+    if (isInsidePath(targetBase, currentBase) || isInsidePath(currentBase, targetBase)) {
+      throw new Error('新目录不能和当前目录互为子目录');
+    }
+    if (isInsidePath(targetBase, transferRoot())) {
+      throw new Error('不能把中转站文件放进应用元数据目录');
+    }
+  }
+
+  await fs.mkdir(targetBase, { recursive: true });
+  if (existsSync(targetFiles)) {
+    const entries = await fs.readdir(targetFiles);
+    if (entries.length) throw new Error('目标目录里的 files 文件夹不是空的，请选择其他目录');
+    await fs.rm(targetFiles, { recursive: true, force: true });
+  }
+
+  const tempFiles = targetFiles + '.migrating-' + Date.now();
+  await fs.rm(tempFiles, { recursive: true, force: true });
+  let copied = false;
+  try {
+    if (existsSync(currentFiles)) {
+      await fs.cp(currentFiles, tempFiles, { recursive: true });
+      copied = true;
+    }
+    await fs.mkdir(path.dirname(targetFiles), { recursive: true });
+    if (copied) await fs.rename(tempFiles, targetFiles);
+    else await fs.mkdir(targetFiles, { recursive: true });
+  } catch (error) {
+    await fs.rm(tempFiles, { recursive: true, force: true }).catch(() => undefined);
+    await fs.rm(targetFiles, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+
+  const pointer = storagePointerPath();
+  if (requested) {
+    await fs.mkdir(path.dirname(pointer), { recursive: true });
+    await fs.writeFile(pointer + '.tmp', targetBase + '\n', 'utf8');
+    await fs.rename(pointer + '.tmp', pointer);
+  } else {
+    await fs.rm(pointer, { force: true });
+  }
+  storageDirCache = requested ? targetBase : '';
+  config = { autoCleanDays: (await ensureConfig()).autoCleanDays, storageDir: storageDirCache };
+  thumbCache.clear();
+  items = null;
+  loadPromise = null;
+  if (!samePath(currentFiles, targetFiles)) {
+    await fs.rm(currentFiles, { recursive: true, force: true }).catch(() => undefined);
+  }
+  emitTransferChanged();
+  return getTransferConfig();
+}
+
+/** 按界面顺序重排；ids 从新到旧（列表从上到下）。 */
+export async function reorderTransferItems(ids: string[]): Promise<boolean> {
+  const list = await ensureItems();
+  const clean = Array.from(new Set(ids.map((id) => String(id || '')).filter(Boolean)));
+  if (!clean.length) return true;
+  const now = Date.now();
+  clean.forEach((id, index) => {
+    const record = list.find((item) => item.id === id);
+    if (record) record.order = now - index;
+  });
+  await scheduleIndexWrite();
+  emitTransferChanged();
+  return true;
 }
 
 async function purgeRecords(records: StoredItem[]): Promise<void> {
@@ -642,15 +830,16 @@ export async function addTransferPaths(
         await copyFileWithProgress(source, destination, batchId, onBytes);
       }
       const size = kind === 'folder' ? copiedBytes : (await fs.stat(destination)).size;
-      const record: StoredItem = {
-        id,
-        name,
-        kind,
-        size,
-        createdAt: Date.now(),
-        originalPath: source,
-        tags: []
-      };
+        const record: StoredItem = {
+          id,
+          name,
+          kind,
+          size,
+          createdAt: Date.now(),
+          order: Date.now(),
+          originalPath: source,
+          tags: []
+        };
       added.push(record);
       active.push(record);
     } catch (error) {
@@ -720,14 +909,15 @@ export async function createTransferFolder(rawName?: string): Promise<TransferIt
   const id = crypto.randomUUID();
   const targetDir = path.join(filesRoot(), id);
   await fs.mkdir(path.join(targetDir, name), { recursive: true });
-  const record: StoredItem = {
-    id,
-    name,
-    kind: 'folder',
-    size: 0,
-    createdAt: Date.now(),
-    originalPath: ''
-  };
+    const record: StoredItem = {
+      id,
+      name,
+      kind: 'folder',
+      size: 0,
+      createdAt: Date.now(),
+      order: Date.now(),
+      originalPath: ''
+    };
   list.push(record);
   await scheduleIndexWrite();
   emitTransferChanged();
@@ -796,13 +986,14 @@ export async function duplicateTransferItem(id: string): Promise<TransferItem> {
   const targetDir = path.join(filesRoot(), newId);
   await fs.mkdir(targetDir, { recursive: true });
   await fs.cp(storedPathOf(record), path.join(targetDir, name), { recursive: true, force: false, errorOnExist: true });
-  const copy: StoredItem = {
-    id: newId,
-    name,
-    kind: record.kind,
-    size: record.size,
-    createdAt: Date.now(),
-    originalPath: record.originalPath,
+    const copy: StoredItem = {
+      id: newId,
+      name,
+      kind: record.kind,
+      size: record.size,
+      createdAt: Date.now(),
+      order: Date.now(),
+      originalPath: record.originalPath,
     ...(record.tags?.length ? { tags: [...record.tags] } : {})
   };
   list.push(copy);
@@ -819,10 +1010,13 @@ export async function duplicateTransferItem(id: string): Promise<TransferItem> {
 
 /** 把渲染层截图/剪贴板图片直接存进中转站。 */
 export async function addTransferImage(dataUrl: string, rawName?: string): Promise<TransferItem> {
-  const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,(.+)$/i.exec(String(dataUrl || ''));
+  const match = /^data:image\/(png|jpeg|jpg|webp|gif|bmp|avif|svg\+xml);base64,([\s\S]+)$/i.exec(
+    String(dataUrl || '')
+  );
   if (!match) throw new Error('图片格式不支持');
   const list = await ensureItems();
-  const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+  const rawExt = match[1].toLowerCase();
+  const ext = rawExt === 'jpeg' ? 'jpg' : rawExt === 'svg+xml' ? 'svg' : rawExt;
   const stamp = new Date();
   const pad = (value: number) => String(value).padStart(2, '0');
   const fallback =
@@ -846,15 +1040,16 @@ export async function addTransferImage(dataUrl: string, rawName?: string): Promi
   const dir = path.join(filesRoot(), id);
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, name), buffer);
-  const record: StoredItem = {
-    id,
-    name,
-    kind: 'file',
-    size: buffer.length,
-    createdAt: Date.now(),
-    originalPath: '',
-    tags: []
-  };
+    const record: StoredItem = {
+      id,
+      name,
+      kind: 'file',
+      size: buffer.length,
+      createdAt: Date.now(),
+      order: Date.now(),
+      originalPath: '',
+      tags: []
+    };
   list.push(record);
   await scheduleIndexWrite();
   emitTransferChanged();
@@ -976,7 +1171,7 @@ export async function pickTransferPaths(kind: 'files' | 'folder'): Promise<strin
 }
 
 export async function openTransferRoot(): Promise<boolean> {
-  const root = transferRoot();
+  const root = filesRoot();
   await fs.mkdir(root, { recursive: true });
   const error = await shell.openPath(root);
   if (error) throw new Error(error);
@@ -1155,6 +1350,11 @@ export async function previewTransferPath(raw: string): Promise<{ dataUrl: strin
   if (!target || !isImageName(target, 'file')) return null;
   const stat = await fs.stat(target);
   if (!stat.isFile() || stat.size > 30 * 1024 * 1024) return null;
+  const ext = path.extname(target).toLowerCase();
+  if (DIRECT_IMAGE_EXTS.has(ext)) {
+    const direct = await directImageDataUrl(target, ext, 24 * 1024 * 1024);
+    return direct ? { dataUrl: direct } : null;
+  }
   const image = nativeImage.createFromPath(target);
   if (image.isEmpty()) return null;
   const size = image.getSize();

@@ -148,14 +148,22 @@ export function GeneralGroup({ value, onChange }: Props) {
       <div className="settings-hint">
         主页按钮在地址栏右侧，可在「浏览器 → 浏览器工具栏」里隐藏。
       </div>
-      <label className="settings-check">
-        <input
-          type="checkbox"
-          checked={value.downloadNotify !== false}
-          onChange={(event) => onChange({ downloadNotify: event.target.checked })}
-        />
-        下载完成后弹系统通知
-      </label>
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={value.downloadNotify !== false}
+            onChange={(event) => onChange({ downloadNotify: event.target.checked })}
+          />
+          下载完成后弹系统通知
+        </label>
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={value.reminderSound !== false}
+            onChange={(event) => onChange({ reminderSound: event.target.checked })}
+          />
+          任务 / 倒计时 / 专注到点时播放提示音（即使系统通知静音）
+        </label>
       <label className="settings-check">
         <input
           type="checkbox"

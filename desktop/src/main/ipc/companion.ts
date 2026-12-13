@@ -11,6 +11,7 @@ import {
   companionFind,
   companionFindStop,
   companionTabMenu,
+  companionTabListMenu,
   companionTabMove,
   companionTabRate,
   companionTabZoomValue,
@@ -39,12 +40,11 @@ import {
   openCompanionWindow,
   restoreFromCompanion,
   setCompanionClosedHandler,
-  showCompanionAgenda
+  showCompanionAgenda,
+  showCompanionView
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
-import { openTransferWindow } from '../transferHub';
-import { openToolboxWindow } from '../toolboxWindow';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -166,27 +166,13 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:menu', () => {
     const win = getCompanionWindow();
-    const docked = companionDockSnapshot().docked;
     const menu = Menu.buildFromTemplate([
-      {
-        label: '任务与倒计时',
-        click: () => {
-          const target = getCompanionWindow();
-          if (!target || target.isDestroyed()) return;
-          target.webContents.send('companion:show-agenda');
-          target.show();
-          target.focus();
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '文件中转站',
-        click: () => openTransferWindow()
-      },
-      {
-        label: '小工具',
-        click: () => openToolboxWindow()
-      },
+    { label: '对话', click: () => showCompanionView('chat') },
+    { label: '网页', click: () => showCompanionView('web') },
+    { label: '任务与倒计时', click: () => showCompanionView('tasks') },
+    { label: '便签', click: () => showCompanionView('memo') },
+    { label: '文件中转站', click: () => showCompanionView('transfer') },
+    { label: '小工具', click: () => showCompanionView('toolbox') },
       { type: 'separator' },
       {
         label: '打开主窗口（资料库 / 设置）',
@@ -214,14 +200,6 @@ export function registerCompanionIpc(): void {
           });
         }
       },
-      {
-        label: docked ? '取消贴边' : '收进屏幕边缘',
-        click: () => {
-          if (docked) companionUndock();
-          else companionDockTo();
-        }
-      },
-      { type: 'separator' },
       { label: '退出拾字', click: () => app.quit() }
     ]);
     menu.popup({ window: win || undefined });
@@ -230,6 +208,11 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:tab-menu', (_event, id: string) => {
     companionTabMenu(String(id));
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:tab-list-menu', () => {
+    companionTabListMenu();
     return ok(true);
   });
 
@@ -316,6 +299,34 @@ export function registerCompanionIpc(): void {
   });
 
   ipcMain.handle('companion:dock-state', () => ok(companionDockSnapshot()));
+
+  ipcMain.handle('companion:dock-menu', () => {
+    const win = getCompanionWindow();
+    const state = companionDockSnapshot();
+    const edges: Array<{ edge: 'left' | 'right' | 'top' | 'bottom'; label: string }> = [
+      { edge: 'left', label: '贴到左边' },
+      { edge: 'right', label: '贴到右边' },
+      { edge: 'top', label: '贴到上边' },
+      { edge: 'bottom', label: '贴到下边' }
+    ];
+    const menu = Menu.buildFromTemplate([
+      { label: '贴边方向', enabled: false },
+      ...edges.map((item) => ({
+        label: item.label,
+        type: 'radio' as const,
+        checked: state.docked && state.edge === item.edge,
+        click: () => companionDockTo(item.edge)
+      })),
+      { type: 'separator' as const },
+      {
+        label: '取消贴边，恢复普通窗口',
+        enabled: state.docked,
+        click: () => companionUndock()
+      }
+    ]);
+    menu.popup({ window: win || undefined });
+    return ok(true);
+  });
 
   ipcMain.on('companion:activity', () => noteCompanionActivity());
   ipcMain.on('companion:ready', (event) => {

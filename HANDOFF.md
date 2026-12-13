@@ -1,12 +1,12 @@
 # HANDOFF —— 当前状态与交接说明
 
-> 更新日期：2026-12-13
-> 最新发布：0.227.0（文件中转站 P0–P2、随身便签、取色卡与迁移、窄窗口收口）
-> 适用版本：桌面 **0.227.0** / 插件 **2.20.16**
-> 当前发布基线：tag `v0.227.0`
-> 最新 Release：`v0.227.0`
+> 更新日期：2026-12-14
+> 最新发布：0.228.0（随身窗口操作收口、中转站截图/排序/存储、便签 Markdown、取色卡专业升级）
+> 适用版本：桌面 **0.228.0** / 插件 **2.20.16**
+> 当前发布基线：tag `v0.228.0`
+> 最新 Release：`v0.228.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：clean（0.227.0 发布提交）
+> 工作区：0.228.0 发布提交
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -31,9 +31,9 @@
 | 插件 `panel-test` | 478 项，0 失败 |
 | 桌面 CI | `master`/PR 通过 |
 | 插件 CI | `master`/PR 通过 |
-| 发布 CI | `v0.227.0`（tag 触发） |
+| 发布 CI | `v0.228.0`（tag 触发） |
 | 安装包 | 109 MB（`win-unpacked` 354 MB）；未签名，SmartScreen 会提示；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载 |
-| 自动更新 | `latest.yml` 指向 0.227.0 |
+| 自动更新 | `latest.yml` 指向 0.228.0 |
 
 ### 0.163 平台化维护提示
 

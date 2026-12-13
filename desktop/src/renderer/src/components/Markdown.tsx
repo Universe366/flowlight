@@ -9,10 +9,21 @@ interface InlineOptions {
   citePrefix?: string;
 }
 
+/** Markdown 图片只允许这些来源，避免 javascript:/file: 进入 <img>。 */
+export function isSafeImageUrl(url: string): boolean {
+  const value = url.trim();
+  if (!value) return false;
+  if (/^data:image\/[a-z0-9.+-]+(?:;[a-z0-9=+-]+)*,/i.test(value)) return true;
+  if (/^blob:/i.test(value)) return true;
+  if (/^https:\/\/[^\s]+$/i.test(value)) return true;
+  if (/^shizi-memo:\/\/asset\/[^\s]+$/i.test(value)) return true;
+  return false;
+}
+
 function inline(text: string, keyPrefix: string, options: InlineOptions = {}): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   const pattern =
-    /(\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\[\d{1,2}\])/g;
+    /(!\[[^\]]*\]\([^)\s]+\)|\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\[\d{1,2}\])/g;
   let last = 0;
   let index = 0;
   let match: RegExpExecArray | null;
@@ -21,7 +32,22 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
     if (match.index > last) nodes.push(text.slice(last, match.index));
     const token = match[0];
 
-    if (token.startsWith('$$') || token.startsWith('$') || token.startsWith('\\(')) {
+    if (token.startsWith('![')) {
+      const image = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(token);
+      if (image && isSafeImageUrl(image[2])) {
+        nodes.push(
+          <img
+            key={`${keyPrefix}-img-${index++}`}
+            className="md-image"
+            src={image[2]}
+            alt={image[1]}
+            loading="lazy"
+          />
+        );
+      } else {
+        nodes.push(token);
+      }
+    } else if (token.startsWith('$$') || token.startsWith('$') || token.startsWith('\\(')) {
       const display = token.startsWith('$$');
       const expr = display
         ? token.slice(2, -2)

@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Calculator,
   Check,
   Coins,
   Copy,
   Dices,
+  Eye,
+  EyeOff,
+  GripVertical,
   Hash,
   KeyRound,
   Palette,
@@ -18,8 +21,11 @@ import {
 } from "lucide-react";
 import "./toolbox.css";
 import { ColorCardTool } from "./components/tools/ColorCardTool";
+import { moveToolInOrder, normalizeToolOrder } from "./lib/toolboxLayout";
 
 const CUSTOM_KEY = "toolbox-custom-tools";
+const ORDER_KEY = "toolbox-order";
+const HIDDEN_KEY = "toolbox-hidden";
 const TAU = Math.PI * 2;
 const MAX_RANDOM_RANGE = 0x100000000;
 
@@ -47,6 +53,15 @@ interface CustomTool {
 
 const BUILTIN_KINDS: ToolKind[] = ["calculator", "color", "wheel", "random", "dice", "coin", "password"];
 const CUSTOM_KINDS: CustomKind[] = ["wheel", "random", "dice", "coin", "password"];
+
+function loadStringList(key: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
 
 const TOOL_META: Record<ToolKind, { name: string; hint: string }> = {
   calculator: {
@@ -1440,21 +1455,29 @@ function CustomToolDialog({
       >
         <div className="toolbox-modal-head">
           <h2 id="toolbox-custom-title">
-            <Sparkles size={17} /> 新建自定义工具
+            <Sparkles size={17} /> 新建工具预设
           </h2>
           <button
             type="button"
             className="toolbox-win-btn"
             title="关闭"
-            aria-label="关闭自定义工具表单"
+            aria-label="关闭工具预设表单"
             onClick={onClose}
           >
             <X size={15} />
           </button>
-        </div>
+          </div>
 
-        <div className="toolbox-field">
-          <label htmlFor="toolbox-custom-name">工具名称</label>
+          <p className="toolbox-custom-hint">
+            这里保存的是内置工具的预设参数（例如固定选项的转盘、固定范围的随机数），不是可执行代码。
+            需要自己写界面或逻辑，请使用「插件」。
+            <button type="button" className="toolbox-link" onClick={() => void window.bsub.openSettings?.()}>
+              打开插件设置
+            </button>
+          </p>
+
+          <div className="toolbox-field">
+          <label htmlFor="toolbox-custom-name">预设名称</label>
           <input
             id="toolbox-custom-name"
             className="toolbox-input"
@@ -1626,7 +1649,7 @@ function CustomToolDialog({
             取消
           </button>
           <button type="submit" className="toolbox-btn primary">
-            <Plus size={15} /> 保存工具
+            <Plus size={15} /> 保存预设
           </button>
         </div>
       </form>
@@ -1642,6 +1665,10 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   const [customOpen, setCustomOpen] = useState(false);
   const [draft, setDraft] = useState<CustomDraft>(defaultDraft);
   const [formError, setFormError] = useState("");
+  const [order, setOrder] = useState<string[]>(() => loadStringList(ORDER_KEY));
+  const [hidden, setHidden] = useState<string[]>(() => loadStringList(HIDDEN_KEY));
+  const [manageTools, setManageTools] = useState(false);
+  const [draggingTool, setDraggingTool] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -1650,6 +1677,38 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       console.warn("[toolbox] 保存自定义工具失败:", error);
     }
   }, [customTools]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+    } catch {
+      // 存不下不影响本次使用
+    }
+  }, [order]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_KEY, JSON.stringify(hidden));
+    } catch {
+      // 存不下不影响本次使用
+    }
+  }, [hidden]);
+
+  const allToolIds = useMemo(
+    () => [...BUILTIN_KINDS, ...customTools.map((tool) => "custom:" + tool.id)],
+    [customTools]
+  );
+  const orderedToolIds = useMemo(
+    () => normalizeToolOrder(order, allToolIds),
+    [allToolIds, order]
+  );
+  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+
+  useEffect(() => {
+    if (manageTools || !hiddenSet.has(activeId)) return;
+    const fallback = orderedToolIds.find((id) => !hiddenSet.has(id));
+    if (fallback) setActiveId(fallback);
+  }, [activeId, hiddenSet, manageTools, orderedToolIds]);
 
   const activeCustom = activeId.startsWith("custom:")
     ? customTools.find((tool) => "custom:" + tool.id === activeId) ?? null
@@ -1673,6 +1732,25 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
     if (activeId === "custom:" + tool.id) setActiveId(tool.kind);
   };
 
+  const toggleToolHidden = (id: string) => {
+    setHidden((current) => {
+      const next = current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id];
+      if (next.includes(activeId) && id === activeId) {
+        const fallback = orderedToolIds.find((item) => item !== id && !next.includes(item));
+        if (fallback) setActiveId(fallback);
+      }
+      return next;
+    });
+  };
+
+  const moveToolItem = (dragged: string, target: string, after: boolean) => {
+    setOrder((current) => moveToolInOrder(current, allToolIds, dragged, target, after));
+  };
+
+  const showAllTools = () => setHidden([]);
+
   const patchDraft = (patch: Partial<CustomDraft>) => {
     setDraft((previous) => ({ ...previous, ...patch }));
     setFormError("");
@@ -1681,7 +1759,7 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   const saveCustom = () => {
     const name = draft.name.trim();
     if (!name) {
-      setFormError("请填写工具名称");
+      setFormError("请填写预设名称");
       return;
     }
     if (customTools.length >= 50) {
@@ -1803,6 +1881,74 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       default:
         return null;
     }
+    };
+
+  const renderToolRow = (
+    id: string,
+    label: string,
+    hint: string,
+    kind: ToolKind,
+    extra?: ReactNode
+  ) => {
+    const isHidden = hiddenSet.has(id);
+    if (!manageTools && isHidden) return null;
+    const active = activeId === id;
+    return (
+      <div
+        key={id}
+        className={
+          "toolbox-nav-row" +
+          (active ? " is-active" : "") +
+          (isHidden ? " is-hidden" : "") +
+          (draggingTool === id ? " is-dragging" : "")
+        }
+        draggable={manageTools}
+        onDragStart={() => setDraggingTool(id)}
+        onDragEnd={() => setDraggingTool(null)}
+        onDragOver={(event) => {
+          if (!draggingTool || draggingTool === id) return;
+          event.preventDefault();
+        }}
+        onDrop={(event) => {
+          if (!draggingTool || draggingTool === id) return;
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          const after =
+            window.innerWidth <= 620
+              ? event.clientX > rect.left + rect.width / 2
+              : event.clientY > rect.top + rect.height / 2;
+          moveToolItem(draggingTool, id, after);
+          setDraggingTool(null);
+        }}
+      >
+        {manageTools ? (
+          <span className="toolbox-nav-grip" title="拖动调整顺序" aria-hidden>
+            <GripVertical size={12} />
+          </span>
+        ) : null}
+        <button
+          type="button"
+          className="toolbox-nav-item"
+          title={hint}
+          onClick={() => setActiveId(id)}
+        >
+          <ToolIcon kind={kind} size={14} />
+          <span className="toolbox-nav-label">{label}</span>
+        </button>
+        {manageTools ? (
+          <button
+            type="button"
+            className="toolbox-nav-eye"
+            title={isHidden ? "显示「" + label + "」" : "隐藏「" + label + "」"}
+            aria-label={isHidden ? "显示" + label : "隐藏" + label}
+            onClick={() => toggleToolHidden(id)}
+          >
+            {isHidden ? <EyeOff size={13} /> : <Eye size={13} />}
+          </button>
+        ) : null}
+        {extra}
+      </div>
+    );
   };
 
   return (
@@ -1830,20 +1976,29 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
       <div className="toolbox-body">
         <aside className="toolbox-side">
           <div className="toolbox-side-group">
-            <span className="toolbox-side-label">工具</span>
+            <span className="toolbox-side-label">
+              工具
+              <button
+                type="button"
+                className={"toolbox-manage-btn" + (manageTools ? " is-active" : "")}
+                title="管理显示与顺序"
+                onClick={() => setManageTools((value) => !value)}
+              >
+                {manageTools ? "完成" : "管理"}
+              </button>
+            </span>
             <div className="toolbox-side-list">
-              {BUILTIN_KINDS.map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  className={activeId === kind ? "toolbox-nav-item is-active" : "toolbox-nav-item"}
-                  title={TOOL_META[kind].hint}
-                  onClick={() => setActiveId(kind)}
-                >
-                  <ToolIcon kind={kind} />
-                  <span className="toolbox-nav-label">{TOOL_META[kind].name}</span>
-                </button>
-              ))}
+              {orderedToolIds
+                .filter((id) => isToolKind(id))
+                .map((id) => {
+                  const kind = id as ToolKind;
+                  return renderToolRow(
+                    kind,
+                    TOOL_META[kind].name,
+                    manageTools ? TOOL_META[kind].hint + "（可拖动排序）" : TOOL_META[kind].hint,
+                    kind
+                  );
+                })}
             </div>
           </div>
 
@@ -1851,44 +2006,48 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
             <span className="toolbox-side-label">我的工具</span>
             <div className="toolbox-side-list">
               {customTools.length === 0 ? (
-                <span className="toolbox-side-empty">还没有自定义工具</span>
+                <span className="toolbox-side-empty">还没有工具预设</span>
               ) : (
-                customTools.map((tool) => (
-                  <div
-                    key={tool.id}
-                    className={
-                      activeId === "custom:" + tool.id
-                        ? "toolbox-nav-row is-active"
-                        : "toolbox-nav-row"
-                    }
-                  >
-                    <button
-                      type="button"
-                      className="toolbox-nav-item"
-                      title={tool.name + " · " + CUSTOM_KIND_META[tool.kind].label}
-                      onClick={() => setActiveId("custom:" + tool.id)}
-                    >
-                      <ToolIcon kind={tool.kind} size={14} />
-                      <span className="toolbox-nav-label">{tool.name}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="toolbox-nav-delete"
-                      title={"删除「" + tool.name + "」"}
-                      aria-label={"删除" + tool.name}
-                      onClick={() => deleteCustom(tool)}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))
+                orderedToolIds
+                  .filter((id) => id.startsWith("custom:"))
+                  .map((id) => {
+                    const tool = customTools.find((item) => "custom:" + item.id === id);
+                    if (!tool) return null;
+                    return renderToolRow(
+                      id,
+                      tool.name,
+                      tool.name + " · " + CUSTOM_KIND_META[tool.kind].label,
+                      tool.kind,
+                      <button
+                        type="button"
+                        className="toolbox-nav-delete"
+                        title={"删除「" + tool.name + "」"}
+                        aria-label={"删除" + tool.name}
+                        onClick={() => deleteCustom(tool)}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    );
+                  })
               )}
+              {customTools.length > 0 &&
+              !manageTools &&
+              orderedToolIds
+                .filter((id) => id.startsWith("custom:"))
+                .every((id) => hiddenSet.has(id)) ? (
+                <span className="toolbox-side-empty">工具预设已全部隐藏</span>
+              ) : null}
             </div>
           </div>
 
           <div className="toolbox-side-foot">
+            {manageTools && hidden.length > 0 ? (
+              <button type="button" className="toolbox-manage-btn" onClick={showAllTools}>
+                显示全部
+              </button>
+            ) : null}
             <button type="button" className="toolbox-new-btn" onClick={openCustomForm}>
-              <Plus size={14} /> 新建自定义工具
+              <Plus size={14} /> 新建工具预设
             </button>
           </div>
         </aside>

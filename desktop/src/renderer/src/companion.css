@@ -806,13 +806,21 @@ body,
 }
 
 .companion-web-settings {
+  position: absolute;
+  z-index: 30;
+  top: 44px;
+  right: 6px;
   display: flex;
+  width: min(250px, calc(100vw - 16px));
+  max-height: min(420px, calc(100vh - 90px));
   flex-direction: column;
   gap: 7px;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--bg);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  overflow-y: auto;
 }
 
 .companion-web-settings-head {
@@ -849,6 +857,47 @@ body,
   color: var(--text);
   font: inherit;
   font-size: var(--fs-xs);
+}
+
+.companion-engine-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.companion-engine-list button {
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.companion-engine-list button:hover {
+  border-color: var(--border-strong);
+}
+
+.companion-engine-list button.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.companion-engine-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .companion-web-settings-hint {
@@ -1503,6 +1552,52 @@ body,
 
 .companion-tab.is-dragging {
   opacity: 0.55;
+}
+
+/* 标签多时换行，不再挤在一行里横向滚动；头部高度由渲染层实测后上报。 */
+.companion-tabbar {
+  height: auto;
+  min-height: 32px;
+  align-items: flex-start;
+}
+
+.companion-tablist {
+  flex-wrap: wrap;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: 96px;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.companion-tablist::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+
+.companion-web-tools {
+  align-items: flex-start;
+  padding-top: 1px;
+}
+
+.companion-tab-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.companion-tab-list:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* 紧凑头部：标签栏 + 地址栏，速率/缩放收进标签栏右侧，不再占一整行状态栏。 */

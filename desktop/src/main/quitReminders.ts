@@ -1,5 +1,5 @@
 /** 完全退出后的提醒助手：主进程退出前派生一个无窗口 Electron 进程，按时间弹系统通知。 */
-import { app, Notification } from 'electron';
+import { app, Notification, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -154,6 +154,7 @@ function show(reminder: QuitReminder): void {
   if (!Notification.isSupported()) return;
   try {
     new Notification({ title: reminder.title, body: reminder.body }).show();
+    shell.beep();
   } catch (error) {
     console.warn('[quit-reminder] 通知失败:', (error as Error).message);
   }

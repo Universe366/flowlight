@@ -451,6 +451,12 @@ export interface MemoPatch {
   pinned?: boolean;
 }
 
+/** 便签图片上传结果：主进程把图片落到 userData/memo-assets 后返回可渲染地址。 */
+export interface MemoImageResult {
+  /** shizi-memo://asset/<file>，可直接写进 Markdown 图片语法。 */
+  url: string;
+}
+
 export interface CompanionTabsState {
   tabs: CompanionTabInfo[];
   activeId: string | null;
@@ -1559,6 +1565,8 @@ export interface AppSettings {
     homeUrl: string;
     /** 浏览器下载完成后弹系统通知 */
     downloadNotify: boolean;
+    /** 任务 / 倒计时 / 专注到点时播放提示音 */
+    reminderSound: boolean;
     /** 拦截常见统计/广告跟踪域名（默认关闭，可随时关掉） */
     blockTrackers: boolean;
     /** 关闭 GPU 合成（播放视频卡顿时使用，重启生效） */

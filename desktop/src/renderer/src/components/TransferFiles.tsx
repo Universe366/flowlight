@@ -5,7 +5,17 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode
 } from 'react';
-import { ChevronDown, ChevronUp, File as FileIcon, FileText, Folder, Image as ImageIcon, MoreHorizontal, Star } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  File as FileIcon,
+  FileText,
+  Folder,
+  GripVertical,
+  Image as ImageIcon,
+  MoreHorizontal,
+  Star
+} from 'lucide-react';
 import type { TransferItem, TransferKind } from '../../../shared/transfer';
 import { formatSize, formatTime } from '../lib/transferFormat';
 
@@ -24,7 +34,7 @@ export interface TransferEntryView {
   path?: string;
 }
 
-export type TransferSortKey = 'name' | 'modifiedAt' | 'size';
+export type TransferSortKey = 'manual' | 'name' | 'modifiedAt' | 'size';
 export type TransferSortDir = 'asc' | 'desc';
 export type TransferLayout = 'grid' | 'list';
 
@@ -35,6 +45,7 @@ export function sortTransferEntries(
   dir: TransferSortDir
 ): TransferEntryView[] {
   const factor = dir === 'desc' ? -1 : 1;
+  if (key === 'manual') return [...entries];
   return [...entries].sort((left, right) => {
     if (left.kind !== right.kind) return left.kind === 'folder' ? -1 : 1;
     let order = 0;
@@ -135,8 +146,13 @@ export function TransferFiles({
   onRenameCancel,
   onOpen,
   onMenu,
-  onDragStart,
-  empty
+    onDragStart,
+    onReorderStart,
+    onReorderEnd,
+    onReorder,
+    reorderable = false,
+    reorderKey = null,
+    empty
 }: {
   entries: TransferEntryView[];
   layout: TransferLayout;
@@ -152,8 +168,13 @@ export function TransferFiles({
   onRenameCancel: () => void;
   onOpen: (entry: TransferEntryView) => void;
   onMenu: (entry: TransferEntryView | null, x: number, y: number) => void;
-  onDragStart: (entry: TransferEntryView, event: ReactDragEvent) => void;
-  empty: ReactNode;
+    onDragStart: (entry: TransferEntryView, event: ReactDragEvent) => void;
+    onReorderStart?: (entry: TransferEntryView) => void;
+    onReorderEnd?: () => void;
+    onReorder?: (draggedKey: string, targetKey: string, after: boolean) => void;
+    reorderable?: boolean;
+    reorderKey?: string | null;
+    empty: ReactNode;
 }) {
   const sorted = sortTransferEntries(entries, sortKey, sortDir);
   if (!sorted.length) return <div className="transfer-files-empty">{empty}</div>;
@@ -170,6 +191,46 @@ export function TransferFiles({
         sortDir === 'asc' ? <ChevronUp size={11} /> : <ChevronDown size={11} />
       ) : null}
     </button>
+  );
+  const reorderProps = (entry: TransferEntryView) => {
+    if (!reorderable) return {};
+    return {
+      onDragOver: (event: ReactDragEvent) => {
+        if (!reorderKey) return;
+        event.preventDefault();
+      },
+      onDrop: (event: ReactDragEvent) => {
+        if (!reorderKey || reorderKey === entry.key) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        const after =
+          layout === 'grid'
+            ? event.clientX > rect.left + rect.width / 2
+            : event.clientY > rect.top + rect.height / 2;
+        onReorder?.(reorderKey, entry.key, after);
+      }
+    };
+  };
+  const reorderHandle = (entry: TransferEntryView) => (
+    <span
+      className="transfer-reorder-handle"
+      title="拖动调整顺序"
+      aria-label="拖动调整顺序"
+      role="button"
+      tabIndex={-1}
+      draggable
+      onDragStart={(event) => {
+        event.stopPropagation();
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('application/x-shizi-transfer-reorder', entry.key);
+        onReorderStart?.(entry);
+      }}
+      onDragEnd={() => onReorderEnd?.()}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <GripVertical size={13} />
+    </span>
   );
 
   if (layout === 'grid') {
@@ -188,8 +249,9 @@ export function TransferFiles({
             key={entry.key}
             className={'transfer-file-card' + (selectedKeys.includes(entry.key) ? ' is-selected' : '')}
             title={entry.name}
-            draggable
-            onDragStart={(event) => onDragStart(entry, event)}
+              draggable
+              onDragStart={(event) => onDragStart(entry, event)}
+              {...reorderProps(entry)}
             onClick={(event) => onSelect(entry, event)}
             onDoubleClick={() => onOpen(entry)}
             onContextMenu={(event) => {
@@ -197,8 +259,9 @@ export function TransferFiles({
               onSelect(entry, event);
               onMenu(entry, event.clientX, event.clientY);
             }}
-          >
-            <div className="transfer-file-thumb">
+            >
+              {reorderable ? reorderHandle(entry) : null}
+              <div className="transfer-file-thumb">
               {entry.thumb ? (
                 <img src={entry.thumb} alt="" loading="lazy" draggable={false} />
               ) : (
@@ -252,8 +315,9 @@ export function TransferFiles({
   return (
     <div className="transfer-files is-list">
       <div className="transfer-file-head">
-        <span className="transfer-file-lead" aria-hidden />
-        {sortButton('name', '名称')}
+          <span className="transfer-file-lead" aria-hidden />
+          {sortButton('manual', '手动')}
+          {sortButton('name', '名称')}
         <span className="transfer-file-type">类型</span>
         {sortButton('size', '大小')}
         {sortButton('modifiedAt', '时间')}
@@ -275,8 +339,9 @@ export function TransferFiles({
               (selectedKeys.includes(entry.key) ? ' is-selected' : '') +
               (entry.kind === 'folder' ? ' is-folder' : '')}
             title={entry.path || entry.name}
-            draggable
-            onDragStart={(event) => onDragStart(entry, event)}
+              draggable
+              onDragStart={(event) => onDragStart(entry, event)}
+              {...reorderProps(entry)}
             onClick={(event) => onSelect(entry, event)}
             onDoubleClick={() => onOpen(entry)}
             onContextMenu={(event) => {
@@ -284,8 +349,9 @@ export function TransferFiles({
               onSelect(entry, event);
               onMenu(entry, event.clientX, event.clientY);
             }}
-          >
-            <span className="transfer-file-icon">
+            >
+              {reorderable ? reorderHandle(entry) : null}
+              <span className="transfer-file-icon">
               {entry.thumb ? <img src={entry.thumb} alt="" loading="lazy" draggable={false} /> : <EntryIcon entry={entry} />}
             </span>
             <NameField

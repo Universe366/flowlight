@@ -127,4 +127,27 @@ describe('backupData / restoreData', () => {
     process.env.BSUB_RESTORE_DIR = dir;
     await expect(restoreData()).rejects.toThrow(/校验失败/);
   });
+
+  it('完整数据包包含中转站与便签图片，并能恢复', async () => {
+    const transferDir = path.join(state.user, 'transfer', 'files', 'item-1');
+    fs.mkdirSync(transferDir, { recursive: true });
+    fs.writeFileSync(path.join(state.user, 'transfer', 'index.json'), '{"version":2,"items":[]}');
+    fs.writeFileSync(path.join(transferDir, 'hello.txt'), 'hello', 'utf8');
+    fs.mkdirSync(path.join(state.user, 'memo-assets'), { recursive: true });
+    fs.writeFileSync(path.join(state.user, 'memo-assets', 'memo.png'), Buffer.from([1, 2, 3]));
+
+    const backup = await backupData({ includeAssets: true });
+    const dir = String(backup.path);
+    expect(fs.existsSync(path.join(dir, 'transfer', 'files', 'item-1', 'hello.txt'))).toBe(true);
+    expect(fs.existsSync(path.join(dir, 'memo-assets', 'memo.png'))).toBe(true);
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(manifest.files['transfer/files/item-1/hello.txt'].sha256).toMatch(/^[a-f0-9]{64}$/);
+
+    fs.rmSync(path.join(state.user, 'transfer'), { recursive: true, force: true });
+    fs.rmSync(path.join(state.user, 'memo-assets'), { recursive: true, force: true });
+    process.env.BSUB_RESTORE_DIR = dir;
+    await restoreData();
+    expect(fs.readFileSync(path.join(transferDir, 'hello.txt'), 'utf8')).toBe('hello');
+    expect(fs.existsSync(path.join(state.user, 'memo-assets', 'memo.png'))).toBe(true);
+  });
 });

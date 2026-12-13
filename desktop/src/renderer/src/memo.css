@@ -391,3 +391,208 @@
     min-height: 92px;
   }
 }
+
+/* Markdown 编辑器：工具栏 / 分栏预览 / 公式面板 / 图片拖拽 */
+.memo-editor {
+  position: relative;
+}
+
+.memo-toolbar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.memo-tool {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  place-items: center;
+  cursor: pointer;
+}
+
+.memo-tool:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.memo-tool.is-active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.memo-tool-spacer {
+  flex: 1;
+  min-width: 2px;
+}
+
+.memo-view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+}
+
+.memo-panes {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+
+.memo-panes.mode-edit .memo-content,
+.memo-panes.mode-preview .memo-preview-pane {
+  flex: 1;
+}
+
+.memo-panes.mode-split .memo-content,
+.memo-panes.mode-split .memo-preview-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+}
+
+.memo-preview-pane {
+  min-height: 0;
+  padding: 2px 2px 2px 8px;
+  border-left: 1px solid var(--border);
+  overflow: auto;
+  color: var(--text);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.memo-panes.mode-preview .memo-preview-pane {
+  padding-left: 2px;
+  border-left: 0;
+}
+
+.memo-preview-pane .markdown {
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.memo-preview-pane .markdown > :first-child {
+  margin-top: 0;
+}
+
+.memo-preview-pane .markdown h1 { font-size: 15px; }
+.memo-preview-pane .markdown h2 { font-size: 14px; }
+.memo-preview-pane .markdown h3 { font-size: 13px; }
+.memo-preview-pane .markdown h4 { font-size: 12px; }
+
+.memo-preview-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.memo-file {
+  display: none;
+}
+
+.md-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border-radius: var(--radius-sm);
+}
+
+.memo-editor.is-dragging::after {
+  content: '松开以插入图片';
+  position: absolute;
+  inset: 6px;
+  z-index: 4;
+  display: grid;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 650;
+  place-items: center;
+  pointer-events: none;
+}
+
+.memo-formula {
+  position: absolute;
+  right: 10px;
+  bottom: 34px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.memo-formula-head {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.memo-formula-input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.memo-formula-input:focus {
+  border-color: var(--accent);
+}
+
+.memo-formula-preview {
+  max-height: 90px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  overflow: auto;
+  font-size: 11px;
+}
+
+.memo-formula-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.memo-formula-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+@media (max-width: 520px) {
+  .memo-panes.mode-split {
+    flex-direction: column;
+  }
+  .memo-panes.mode-split .memo-preview-pane {
+    padding: 8px 2px 2px;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}

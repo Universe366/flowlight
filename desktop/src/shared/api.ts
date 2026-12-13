@@ -151,7 +151,8 @@ import type {
   SiteMeta,
   MemoInput,
   MemoItem,
-  MemoPatch
+  MemoPatch,
+  MemoImageResult
 } from './types';
 import type { PluginInfo, PluginListState, PluginMarketResult } from './plugins';
 import type { TransferApi } from './transfer';
@@ -197,7 +198,7 @@ export interface BsubApi extends TransferApi {
   /** 全局快捷键框选后的结果（已裁剪压缩）。 */
   onPetShot(
     cb: (result: {
-      action: 'image' | 'chat' | 'ocr' | 'copy';
+        action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
       dataUrl: string;
       width: number;
       height: number;
@@ -393,19 +394,24 @@ export interface BsubApi extends TransferApi {
   /** 截当前标签页，返回 data URL（桌宠「看屏幕」/识图）。 */
   capturePage(): Promise<Result<{ dataUrl: string }>>;
   /** 框选截图：全屏覆盖窗选中区域后，按「识别图片 / 对话 / 提取文字」返回裁剪图。 */
-  captureRegion(): Promise<{
-    action: 'image' | 'chat' | 'ocr' | 'copy';
+  captureRegion(mode?: 'chat' | 'transfer'): Promise<{
+    action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
     dataUrl: string;
     width: number;
     height: number;
   } | null>;
   /** 覆盖窗：取背景截图与尺寸。 */
-  shotInit(): Promise<{ dataUrl: string; width: number; height: number } | null>;
+  shotInit(): Promise<{
+    dataUrl: string;
+    width: number;
+    height: number;
+    mode: 'chat' | 'transfer';
+  } | null>;
   /** 覆盖窗：回传选中区域（null = 取消）与动作。 */
   shotDone(
     payload: {
       selection: { x: number; y: number; width: number; height: number } | null;
-      action: 'image' | 'chat' | 'ocr' | 'copy';
+        action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
       annotatedDataUrl?: string;
     } | null
   ): Promise<void>;
@@ -757,6 +763,8 @@ export interface BsubApi extends TransferApi {
   companionOpenPage(pageId: string): Promise<import('./types').Result<boolean>>;
   companionClosePage(): Promise<import('./types').Result<boolean>>;
   companionDock(edge?: 'left' | 'right' | 'top' | 'bottom'): Promise<import('./types').Result<boolean>>;
+  /** 打开贴边方向菜单（替代原来重复的“贴边”直接动作）。 */
+  companionDockMenu(): Promise<import('./types').Result<boolean>>;
   companionUndock(): Promise<import('./types').Result<boolean>>;
   companionToggleDock(edge?: 'left' | 'right' | 'top' | 'bottom'): Promise<import('./types').Result<boolean>>;
   companionActivity(): void;
@@ -779,6 +787,8 @@ export interface BsubApi extends TransferApi {
   memoCreate(input?: MemoInput): Promise<Result<MemoItem>>;
   memoUpdate(id: number, patch: MemoPatch): Promise<Result<MemoItem>>;
   memoRemove(id: number): Promise<Result<boolean>>;
+  /** 粘贴/拖入/选择图片时调用：只传 base64 数据，主进程负责校验格式并落盘。 */
+  memoAddImage(dataBase64: string): Promise<Result<MemoImageResult>>;
   focusState(): Promise<import('./types').Result<FocusState>>;
   focusStart(): Promise<import('./types').Result<FocusState>>;
   focusPause(): Promise<import('./types').Result<FocusState>>;
@@ -789,11 +799,16 @@ export interface BsubApi extends TransferApi {
   focusSetPhases(work: number, short: number, long: number): Promise<import('./types').Result<FocusState>>;
   onCompanionShowAgenda(cb: () => void): () => void;
   onCompanionShowFocus(cb: () => void): () => void;
+  onCompanionShowView(
+    cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void
+  ): () => void;
   companionTabsState(): Promise<import('./types').Result<import('./types').CompanionTabsState>>;
   onCompanionTabs(cb: (state: import('./types').CompanionTabsState) => void): () => void;
   companionTabNew(url?: string): Promise<import('./types').Result<boolean>>;
   companionTabClose(id?: string): Promise<import('./types').Result<boolean>>;
   companionTabMenu(id: string): Promise<import('./types').Result<boolean>>;
+  /** 标签太多时用原生菜单列出全部标签（不会被网页视图遮挡）。 */
+  companionTabListMenu(): Promise<import('./types').Result<boolean>>;
   companionTabMute(id?: string): Promise<import('./types').Result<boolean>>;
   companionTabMove(id: string, beforeId: string | null): Promise<import('./types').Result<boolean>>;
   companionTabReopen(): Promise<import('./types').Result<boolean>>;
@@ -829,7 +844,7 @@ export interface BsubApi extends TransferApi {
     }) => void
   ): () => void;
   openInWindow(url: string): Promise<import('./types').Result<boolean>>;
-  backupData(): Promise<Result<{ canceled: boolean; path?: string }>>;
+  backupData(options?: { includeAssets?: boolean }): Promise<Result<{ canceled: boolean; path?: string }>>;
   restoreData(): Promise<Result<{ canceled: boolean; restored?: boolean }>>;
   changeDataDir(): Promise<
     Result<{ canceled: boolean; target?: string; failed?: number }>

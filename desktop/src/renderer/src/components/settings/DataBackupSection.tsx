@@ -10,6 +10,7 @@ interface DataBackupSectionProps {
   onExportSettings: () => void;
   onImportSettings: () => void;
   onBackup: () => void;
+  onBackupFull: () => void;
   onRestore: () => void;
   onCompact: () => void;
   onClearBrowsingData: () => void;
@@ -23,6 +24,7 @@ export function DataBackupSection({
   onExportSettings,
   onImportSettings,
   onBackup,
+  onBackupFull,
   onRestore,
   onCompact,
   onClearBrowsingData
@@ -104,9 +106,14 @@ export function DataBackupSection({
       <div className="settings-row">
         <span>数据目录</span>
       </div>
-      <div className="settings-path" title={dataDir}>
-        {dataDir}
-      </div>
+        <div className="settings-path" title={dataDir}>
+          {dataDir}
+        </div>
+        {/^[a-zA-Z]:[\\/]/.test(dataDir) && /^[cC]:/.test(dataDir) ? (
+          <div className="settings-hint">
+            当前数据在系统盘（C 盘）。建议点「更改位置」迁移到 D 盘或移动硬盘；迁移会复制数据并在新进程启动后清空旧目录。
+          </div>
+        ) : null}
       <div className="settings-row">
         <span>数据库</span>
         <code>{dataDir}\library.db</code>
@@ -125,10 +132,13 @@ export function DataBackupSection({
           <Upload size={12} /> 导入设置
         </button>
       </div>
-      <div className="settings-inline">
-        <button className="mini-btn primary" onClick={onBackup}>
-          <Download size={12} /> 备份数据
-        </button>
+        <div className="settings-inline">
+          <button className="mini-btn primary" onClick={onBackup}>
+            <Download size={12} /> 备份核心数据
+          </button>
+          <button className="mini-btn" onClick={onBackupFull}>
+            <Download size={12} /> 导出完整数据（换机）
+          </button>
         <button className="mini-btn" onClick={onRestore}>
           <Upload size={12} /> 恢复备份
         </button>
@@ -173,7 +183,8 @@ export function DataBackupSection({
         同步文件是 shizi-settings.json，由网盘客户端负责多设备同步；不含 API Key / 桥 Token。
       </div>
       <div className="settings-hint">
-        更改位置会把设置、字幕库、总结、登录状态和日志复制到新目录，然后自动重启；
+          「导出完整数据」包含设置、字幕库、对话、用量、中转站副本与便签图片，适合换设备后导入；
+          核心备份不含中转站与便签图片。更改位置会把设置、字幕库、总结、登录状态和日志复制到新目录，然后自动重启；
         缓存类文件不会复制。日志在数据目录的 logs/ 下（保留 7 天）。
         导出设置与数据备份都不含 API Key / 桥 Token；恢复备份后需要在设置里重新填写 Key，
         桥 Token 会自动重新生成。

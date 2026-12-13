@@ -1,12 +1,31 @@
 /** 任务 / 倒计时的到点提醒：主进程每 15 秒扫一次，窗口收起时也能收到系统通知。 */
-import { Notification } from 'electron';
+import { Notification, shell } from 'electron';
 import { agendaNotifications, formatClock } from '../shared/agenda';
 import type { AgendaItem } from '../shared/types';
 import { showCompanionAgenda, showCompanionFocus } from './companion';
 import { advanceScheduledAgenda, listAgendaItems, markAgendaNotified } from './library/agenda';
 import { checkFocus, type FocusFinish } from './library/focus';
+import { loadSettings } from './settings';
 
 let timer: NodeJS.Timeout | null = null;
+
+/** 系统提示音：Windows 通知在“请勿打扰”或通知设置关闭时可能静音，这里额外补一声。 */
+function playReminderSound(): void {
+  try {
+    if (loadSettings().general.reminderSound === false) return;
+    shell.beep();
+    const second = setTimeout(() => {
+      try {
+        shell.beep();
+      } catch {
+        // 忽略：系统不支持提示音
+      }
+    }, 180);
+    second.unref?.();
+  } catch {
+    // 忽略：读设置或播放失败不影响提醒本身
+  }
+}
 
 function notify(item: AgendaItem, reason: 'start' | 'end'): boolean {
   if (!Notification.isSupported()) return false;
@@ -28,10 +47,11 @@ function notify(item: AgendaItem, reason: 'start' | 'end'): boolean {
       ? `${item.title}（${formatClock(item.endAt)} 结束）`
       : item.title;
   try {
-    const notification = new Notification({ title, body: body.slice(0, 160) });
-    notification.on('click', () => showCompanionAgenda());
-    notification.show();
-    return true;
+      const notification = new Notification({ title, body: body.slice(0, 160) });
+      notification.on('click', () => showCompanionAgenda());
+      notification.show();
+      playReminderSound();
+      return true;
   } catch (error) {
     console.warn('[agenda] 通知失败:', (error as Error).message);
     return false;
@@ -74,9 +94,10 @@ function notifyFocus(finish: FocusFinish): void {
         : '继续专注 25 分钟';
   const suffix = finish.autoStarted ? '' : '（已暂停）';
   try {
-    const notification = new Notification({ title, body: `${body}${suffix}`.slice(0, 160) });
-    notification.on('click', () => showCompanionFocus());
-    notification.show();
+      const notification = new Notification({ title, body: `${body}${suffix}`.slice(0, 160) });
+      notification.on('click', () => showCompanionFocus());
+      notification.show();
+      playReminderSound();
   } catch (error) {
     console.warn('[focus] 通知失败:', (error as Error).message);
   }

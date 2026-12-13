@@ -16,7 +16,8 @@ import { withPetHidden } from './petWindow';
  * 4. 主进程按 HiDPI 比例裁剪位图，把 data URL 和动作一起回给桌宠。
  */
 
-export type ShotAction = 'image' | 'chat' | 'ocr' | 'copy';
+export type ShotAction = 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
+export type ShotMode = 'chat' | 'transfer';
 
 export interface ShotResult {
   action: ShotAction;
@@ -35,6 +36,7 @@ export interface ShotSelection {
 interface PendingShot {
   image: NativeImage;
   cssSize: { width: number; height: number };
+  mode: ShotMode;
   resolve: (result: ShotResult | null) => void;
 }
 
@@ -63,12 +65,18 @@ export function closeOverlay(): void {
 }
 
 /** 覆盖窗加载后向它要背景图与尺寸。 */
-export function shotOverlayPayload(): { dataUrl: string; width: number; height: number } | null {
+export function shotOverlayPayload(): {
+  dataUrl: string;
+  width: number;
+  height: number;
+  mode: ShotMode;
+} | null {
   if (!pending) return null;
   return {
     dataUrl: overlayImageUrl,
     width: pending.cssSize.width,
-    height: pending.cssSize.height
+    height: pending.cssSize.height,
+    mode: pending.mode
   };
 }
 
@@ -112,7 +120,7 @@ export function completeRegionCapture(input: ShotSelection | null): void {
 }
 
 /** 桌宠发起框选；用户取消返回 null。 */
-export async function beginRegionCapture(): Promise<ShotResult | null> {
+export async function beginRegionCapture(mode: ShotMode = 'chat'): Promise<ShotResult | null> {
   if (pending) return null;
   const point = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(point);
@@ -140,7 +148,7 @@ export async function beginRegionCapture(): Promise<ShotResult | null> {
   const cssSize = { width: display.size.width, height: display.size.height };
 
   return new Promise<ShotResult | null>((resolve) => {
-    pending = { image: image as NativeImage, cssSize, resolve };
+    pending = { image: image as NativeImage, cssSize, mode, resolve };
     const win = new BrowserWindow({
       x: display.bounds.x,
       y: display.bounds.y,

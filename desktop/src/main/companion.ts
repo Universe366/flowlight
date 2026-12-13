@@ -9,6 +9,7 @@ import {
   newCompanionTab,
   reopenClosedCompanionTab,
   showCompanionTabMenu,
+  showCompanionTabListMenu,
   companionTabsResize,
   deactivateCompanionTabs,
   detachCompanionTabs,
@@ -53,6 +54,7 @@ let pendingConversation: number | null = null;
 let pendingPage: string | null = null;
 let pendingAgenda = false;
 let pendingFocus = false;
+let pendingView: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox' | null = null;
 /** 渲染进程是否已加载完：首次打开时排队的事件必须等它，否则 send 会丢。 */
 let rendererReady = false;
 /** 贴边期间强制置顶（细边才不会被最大化窗口盖住），取消贴边时恢复用户选择。 */
@@ -102,6 +104,10 @@ export function companionTabActivate(id: string): boolean {
 
 export function companionTabMenu(id: string): void {
   showCompanionTabMenu(id);
+}
+
+export function companionTabListMenu(): void {
+  showCompanionTabListMenu();
 }
 
 export function companionFind(text: string, forward = true): boolean {
@@ -296,6 +302,24 @@ export function showCompanionFocus(): void {
   win.focus();
 }
 
+/** 从菜单/托盘切换到随身窗口的某个内嵌视图，不打开独立小窗口。 */
+export function showCompanionView(
+  view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox'
+): void {
+  pendingView = view;
+  openCompanionWindow();
+  const win = getCompanionWindow();
+  if (!win) return;
+  if (win.webContents.isLoading() || !rendererReady) {
+    win.webContents.once('did-finish-load', () => deliverPending(win));
+  } else {
+    deliverPending(win);
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
 function deliverPending(win: BrowserWindow): void {
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
   if (win.webContents.isLoading() || !rendererReady) return;
@@ -314,10 +338,15 @@ function deliverPending(win: BrowserWindow): void {
     pendingAgenda = false;
     win.webContents.send('companion:show-agenda');
   }
-  if (pendingFocus) {
-    pendingFocus = false;
-    win.webContents.send('companion:show-focus');
-  }
+    if (pendingFocus) {
+      pendingFocus = false;
+      win.webContents.send('companion:show-focus');
+    }
+    if (pendingView) {
+      const view = pendingView;
+      pendingView = null;
+      win.webContents.send('companion:show-view', view);
+    }
 }
 
 export function getCompanionWindow(): BrowserWindow | null {

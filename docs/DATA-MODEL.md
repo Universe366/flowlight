@@ -111,15 +111,24 @@ usage_events(
 `main/backup.ts`：
 
 1. 备份目录 `bsub-backup-YYYYMMDD-HHmmss/`，含 `manifest.json`（SHA-256）、`README.txt`、`settings.json`、`library.db`，存在时加 `chat.db`、`usage.db`。
+   「导出完整数据（换机）」还会带上 `transfer/`（中转站索引与副本）和 `memo-assets/`（便签图片），manifest 同样逐文件校验。
 2. 数据库用 `VACUUM INTO` 取一致快照，不直接拷贝正在写的 WAL。
 3. 恢复：
    - 先校验 manifest；
    - 把当前数据复制到 `pre-restore-*`；
    - 关闭 library/chat/usage，清 WAL/SHM，再复制备份文件；
-   - 设置用合并而不是覆盖，保留本机 Key；
+    - 设置用合并而不是覆盖，保留本机 Key；
+    - 完整迁移包里的 `transfer/` 与 `memo-assets/` 会覆盖回数据目录；
    - 默认重启应用（测试可设 `BSUB_RESTORE_NO_RELAUNCH=1`）。
 
 **改数据格式时，必须同时更新恢复逻辑与 `backup.test.ts`。**
+
+### 自定义数据目录
+
+- 设置「数据与备份 → 更改位置」会把整个 userData 复制到新目录，写 `%APPDATA%\shizi-location.txt` 后重启；
+- 新进程启动 2.5 秒后清理旧目录（`shizi-cleanup.txt` 记录待删路径）；
+- 数据目录在 C 盘时设置页会提示迁移；中转站副本还可以在「中转站设置 → 文件保存位置」单独迁移到其他磁盘。
+- 迁移后按需下载的 yt-dlp / FFmpeg / onnxruntime 也会优先落到新的数据目录（`toolsDir()` 检测 `shizi-location.txt`）。
 
 ## 7. 常见排查
 

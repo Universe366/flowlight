@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { Markdown } from './Markdown';
+import { isSafeImageUrl, Markdown } from './Markdown';
 
 const source = {
   title: '来源文章',
@@ -97,4 +97,25 @@ describe('Markdown 引用', () => {
     expect(document.querySelector('.cite-ref')).toBeNull();
     expect(screen.getByText(/普通文本/).textContent).toContain('[1]');
   });
+
+  it('渲染 shizi-memo / https 图片并保留 alt', () => {
+    const { container } = render(
+      <Markdown content={'![截图](shizi-memo://asset/a.png)\n\n![远程](https://example.com/a.png)'} />
+    );
+    const images = Array.from(container.querySelectorAll('img'));
+    expect(images).toHaveLength(2);
+    expect(images[0].getAttribute('src')).toBe('shizi-memo://asset/a.png');
+    expect(images[0].getAttribute('alt')).toBe('截图');
+    expect(images[1].getAttribute('src')).toBe('https://example.com/a.png');
+  });
+
+  it('拒绝 javascript: 图片地址，保持原样文本', () => {
+    expect(isSafeImageUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeImageUrl('data:image/png;base64,AAAA')).toBe(true);
+    expect(isSafeImageUrl('https://example.com/a.png')).toBe(true);
+    const { container } = render(<Markdown content={'![坏图](javascript:alert(1))'} />);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).toContain('javascript:alert(1)');
+  });
+
 });

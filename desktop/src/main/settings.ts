@@ -171,6 +171,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     startupUrl: '',
     homeUrl: '',
     downloadNotify: true,
+    reminderSound: true,
     blockTrackers: false,
     disableGpuCompositing: false,
     forceAvc: false,
@@ -591,7 +592,8 @@ function normalize(input: unknown): AppSettings {
       base.general.petOpacity = Number.isFinite(petOpacity)
         ? Math.min(1, Math.max(0.4, Math.round(petOpacity * 100) / 100))
         : 1;
-      base.general.petSound = raw.general.petSound !== false;
+        base.general.reminderSound = raw.general.reminderSound !== false;
+        base.general.petSound = raw.general.petSound !== false;
       base.general.petIdleTalk = raw.general.petIdleTalk !== false;
       base.general.petAlwaysOnTop = raw.general.petAlwaysOnTop !== false;
       const petThemes = ['sakura', 'mint', 'sunset', 'midnight', 'graphite'] as const;
