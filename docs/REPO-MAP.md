@@ -47,6 +47,16 @@ desktop/
 | `src/main/agent.ts` | 本地 Agent HTTP + MCP |
 | `src/shared/panels.ts` | 侧栏面板顺序/显隐 |
 
+0.228 新增/拆分的维护入口：
+
+| 模块 | 作用 |
+|---|---|
+| `src/main/memoAssets.ts` | 便签图片校验、落盘与只读 `shizi-memo://` 协议 |
+| `src/renderer/src/lib/memoMarkdown.ts` | 便签 Markdown 插入/摘要/字数纯函数 |
+| `src/renderer/src/components/tools/color-card/` | 取色卡精确调整、工作色板、颜色史、收藏色板 |
+| `src/renderer/src/lib/toolboxLayout.ts` | 小工具顺序/隐藏纯函数 |
+| `src/main/transferHub.ts` | 中转站索引、副本目录指针、排序、局域网服务 |
+
 ## 插件
 
 ```

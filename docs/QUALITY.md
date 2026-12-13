@@ -10,7 +10,7 @@
 | Git 跟踪文件 | 942 |
 | 当前树体积 | 约 30 MB（FFmpeg.wasm 占 28.7 MB） |
 | 安装包 | **109 MB**（`win-unpacked` 354 MB；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载） |
-| 桌面单测 | 213 个文件 / 1161 个用例（1 跳过；含中转站/ZIP、便签 CRUD、颜色与 ASE/GPL 格式、扩展宿主、插件宿主与市场、Agent 网关、面板布局、AI 协议、任务/专注/退出助手等） |
+| 桌面单测 | 216 个文件 / 1182 个用例（1 跳过；含中转站/ZIP、便签/图片/Markdown、颜色与 ASE/GPL、工具排序、扩展宿主、插件宿主与市场、Agent 网关、面板布局、AI 协议、任务/专注/退出助手等） |
 | 插件测试 | 478 项（panel-test；真实浏览器 13 项） |
 | ESLint | **0 error / 0 warning** |
 | 桌面冒烟 | `npm run smoke`（真实 Electron + CDP，20 条 E2E，含设置页/起始页、桌宠窗口与框选截图） |
@@ -18,6 +18,10 @@
 
 本次已经做掉的：
 
+- 0.228 随身窗口操作收口（停靠方向菜单、更多菜单只切内嵌视图、引擎紧凑下拉、标签换行 + 全部标签菜单）；
+- 0.228 中转站专用截图模式、拖拽排序、更多图片格式预览、副本目录迁移；
+- 0.228 便签 Markdown/图片/公式，取色卡吸管/工作色板/色盲模拟/OKLCH，工具预设隐藏与排序；
+- 0.228 数据目录 C 盘提示、完整数据导出、运行时跟随自定义数据目录；
 - 0.227 文件中转站 P0–P2（回收站、只读本机浏览、复制进度/取消、多选/拖出/粘贴、搜索筛选、局域网 ZIP）；
 - 0.227 随身便签（migration 15）与小工具取色卡（含 ASE/GPL/CSS/JSON 迁移）；
 - 随身窗口贴边收起（四边细边、悬停呼出、图标互斥、随身模式按需主窗口）；
@@ -62,7 +66,7 @@
 | `src/renderer/.../SettingsPanel.tsx` | ~1.30k | 15 个 section 已完成拆出，主文件只剩状态与组装 |
 | `src/renderer/.../LibraryPanel.tsx` | ~1.41k | 15 个 section/弹窗已拆，主文件只剩状态与组装 |
 | `src/renderer/src/TransferWindow.tsx` | **~2.8k** | 中转站工具条/右键菜单/设置/预览/确认框仍在一处；优先拆 `components/transfer/*` |
-| `src/renderer/src/components/tools/ColorCardTool.tsx` | ~0.9k | 颜色实验室/配色/渐变/图片/色板五段，可拆子组件 |
+| `src/renderer/src/components/tools/ColorCardTool.tsx` | ~1.1k | 已拆出 `color-card/` 的调整、工作色板、颜色史、收藏色板；主文件只剩状态与组装 |
 
 为什么现在没动：`library.ts` 是纯桶文件（102 行），拆分收益已经收口；`index.ts` 的启动/托盘/会话恢复/下载钩子已补 32 条单测（`windowPolicy` / `sessionRestore` / `shell` / `downloadsHook`），但 `createWindow()` 本体的窗口装配仍没有测试，拆它之前要先给工厂补注入点。
 `ipc` 域现在有 11 条 E2E（设置/库/笔记/回收站/任务/AI 校验/历史导出/启动通道）兜底，可以照着同样的节奏来；
