@@ -1,6 +1,32 @@
-import { BrowserWindow, WebContentsView, screen, session, type WebContents } from 'electron';
+import { BrowserWindow, nativeTheme, screen, type WebContents } from 'electron';
 import { loadSettings, saveSettings } from './settings';
-import { applyPageDarkMode } from './pageTheme';
+import {
+  activateCompanionTab,
+  activeTab,
+  attachCompanionTabs,
+  closeCompanionTab,
+  moveCompanionTab,
+  newCompanionTab,
+  reopenClosedCompanionTab,
+  showCompanionTabMenu,
+  companionTabsResize,
+  deactivateCompanionTabs,
+  detachCompanionTabs,
+  findInCompanionTab,
+  loadActiveCompanionUrl,
+  navigateCompanionTab,
+  openCompanionTab,
+  pauseActiveCompanionTab,
+  setCompanionTabZoom,
+  setCompanionTabsHidden,
+  setCompanionChatPrefillHandler,
+  setCompanionOpenInMainHandler as setOpenInMainHandler,
+  setCompanionTabsVisible,
+  setRate,
+  stopCompanionFind,
+  toggleMuteCompanionTab,
+  state as companionTabsState
+} from './companionTabs';
 import {
   attachCompanionDock,
   companionDockState,
@@ -24,68 +50,80 @@ let pendingPage: string | null = null;
 let rendererReady = false;
 /** 贴边期间强制置顶（细边才不会被最大化窗口盖住），取消贴边时恢复用户选择。 */
 let pinBeforeDock: boolean | null = null;
-let webView: WebContentsView | null = null;
-const WEB_TOP = 122;
-
-function webBounds(win: BrowserWindow) {
-  const [width, height] = win.getContentSize();
-  return { x: 0, y: WEB_TOP, width, height: Math.max(0, height - WEB_TOP) };
-}
-
-function ensureWebView(win: BrowserWindow): WebContentsView {
-  if (!webView || webView.webContents.isDestroyed()) {
-    webView = new WebContentsView({
-      webPreferences: {
-        session: session.fromPartition('persist:sidebar-web'),
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false
-      }
-    });
-  }
-  win.contentView.addChildView(webView);
-  webView.setBounds(webBounds(win));
-  webView.setVisible(true);
-  if (!webView.webContents.listenerCount('did-navigate')) {
-    const sync = () => {
-      const target = getCompanionWindow();
-      if (!target || !webView || webView.webContents.isDestroyed()) return;
-      target.webContents.send('companion:web-state', {
-        url: webView.webContents.getURL(),
-        title: webView.webContents.getTitle(),
-        loading: webView.webContents.isLoading()
-      });
-    };
-    webView.webContents.on('did-navigate', sync);
-    webView.webContents.on('did-navigate-in-page', sync);
-    webView.webContents.on('did-start-loading', sync);
-    webView.webContents.on('did-stop-loading', sync);
-    webView.webContents.on('page-title-updated', sync);
-    webView.webContents.on('did-finish-load', () => {
-      if (webView && !webView.webContents.isDestroyed()) void applyPageDarkMode(webView.webContents);
-    });
-  }
-  return webView;
-}
-
 export function companionWebOpen(url: string): void {
-  const win = getCompanionWindow();
-  if (!win) return;
-  const view = ensureWebView(win);
-  view.setVisible(true);
-  void view.webContents.loadURL(url).catch(() => undefined);
+  // 地址栏/起始页入口优先在当前页签内跳转；没有页签时才新建。
+  if (loadActiveCompanionUrl(url)) return;
+  openCompanionTab(url);
 }
 
 export function companionWebNavigate(action: 'back' | 'forward' | 'reload' | 'close'): void {
   if (action === 'close') {
-    companionWebClose();
+    closeCompanionTab();
     return;
   }
-  const wc = webView?.webContents;
-  if (!wc || wc.isDestroyed()) return;
-  if (action === 'reload') wc.reload();
-  else if (action === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
-  else if (action === 'forward' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+  navigateCompanionTab(action);
+}
+
+export function companionTabsSnapshot(): ReturnType<typeof companionTabsState> {
+  return companionTabsState();
+}
+
+export function companionTabNew(url?: string): boolean {
+  if (url) return openCompanionTab(url);
+  return newCompanionTab();
+}
+
+export function companionTabClose(id?: string): boolean {
+  return closeCompanionTab(id);
+}
+
+export function companionTabActivate(id: string): boolean {
+  return activateCompanionTab(id);
+}
+
+export function companionTabMenu(id: string): void {
+  showCompanionTabMenu(id);
+}
+
+export function companionFind(text: string, forward = true): boolean {
+  return findInCompanionTab(text, forward);
+}
+
+export function companionFindStop(): void {
+  stopCompanionFind();
+}
+
+export function companionTabMute(id?: string): boolean {
+  return toggleMuteCompanionTab(id);
+}
+
+export function companionTabMove(id: string, beforeId: string | null): boolean {
+  return moveCompanionTab(id, beforeId);
+}
+
+export function companionTabReopen(): boolean {
+  return reopenClosedCompanionTab();
+}
+
+export function setCompanionOpenInMainHandler(fn: ((url: string) => void) | null): void {
+  setOpenInMainHandler(fn);
+}
+
+export function setCompanionChatPrefill(fn: ((text: string) => void) | null): void {
+  setCompanionChatPrefillHandler(fn);
+}
+
+export function companionTabDeactivate(): void {
+  deactivateCompanionTabs();
+}
+
+export function companionTabRate(rate: number): number {
+  const tab = activeTab();
+  return tab ? setRate(tab.id, rate) : 1;
+}
+
+export function companionTabSetVisible(visible: boolean): void {
+  setCompanionTabsVisible(visible);
 }
 
 export function setCompanionAlwaysOnTop(enabled: boolean): boolean {
@@ -109,40 +147,16 @@ export function companionAlwaysOnTop(): boolean {
 }
 
 export function companionWebZoom(action: 'in' | 'out' | 'reset'): number {
-  const wc = webView?.webContents;
-  if (!wc || wc.isDestroyed()) return 1;
-  let zoom = wc.getZoomFactor();
-  if (action === 'reset') zoom = 1;
-  else zoom = Math.min(2, Math.max(0.5, Math.round((zoom + (action === 'in' ? 0.1 : -0.1)) * 10) / 10));
-  wc.setZoomFactor(zoom);
-  return zoom;
+  const tab = activeTab();
+  return tab ? setCompanionTabZoom(tab.id, action) : 1;
 }
 
 export function companionWebZoomFactor(): number {
-  const wc = webView?.webContents;
-  return wc && !wc.isDestroyed() ? wc.getZoomFactor() : 1;
-}
-
-export function companionWebClose(): void {
-  const win = getCompanionWindow();
-  if (webView) {
-    try {
-      win?.contentView.removeChildView(webView);
-    } catch {
-      // ignore
-    }
-    try {
-      webView.webContents.close();
-    } catch {
-      // ignore
-    }
-    webView = null;
-  }
+  return activeTab()?.zoom ?? 1;
 }
 
 export function companionWebResize(): void {
-  const win = getCompanionWindow();
-  if (win && webView) webView.setBounds(webBounds(win));
+  companionTabsResize();
 }
 let onClosed: (() => void) | null = null;
 
@@ -234,29 +248,8 @@ function deliverPending(win: BrowserWindow): void {
     const page = pendingPage;
     pendingPage = null;
     win.webContents.send('companion:show-web');
-    companionWebOpen(page);
+    openCompanionTab(page);
   }
-}
-
-/** 收起/呼出时隐藏网页视图，只留窗口自己的细边。 */
-export function setCompanionWebVisible(visible: boolean): void {
-  if (!webView || webView.webContents.isDestroyed()) return;
-  try {
-    webView.setVisible(visible);
-  } catch {
-    // 视图正在销毁时忽略
-  }
-}
-
-/** 收起时暂停网页里的音视频，避免窗口收起来了还在响。 */
-export function pauseCompanionMedia(): void {
-  const wc = webView?.webContents;
-  if (!wc || wc.isDestroyed()) return;
-  void wc
-    .executeJavaScript(
-      'document.querySelectorAll("video,audio").forEach((el) => { try { el.pause(); } catch (e) {} })'
-    )
-    .catch(() => undefined);
 }
 
 export function getCompanionWindow(): BrowserWindow | null {
@@ -267,9 +260,9 @@ export function closeCompanionWindow(sender: WebContents): void {
   BrowserWindow.fromWebContents(sender)?.close();
 }
 
-export function restoreFromCompanion(sender: WebContents): void {
+export function restoreFromCompanion(_sender: WebContents): void {
+  // 只打开主窗口，不销毁随身窗口：用户随时可以回来，不再“展开就回不去”。
   restoreMain?.();
-  BrowserWindow.fromWebContents(sender)?.close();
 }
 
 export function openCompanionWindow(): void {
@@ -303,7 +296,7 @@ export function openCompanionWindow(): void {
     frame: false,
     resizable: true,
     show: false,
-    backgroundColor: '#14151a',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#141416' : '#f6f6f3',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -322,7 +315,7 @@ export function openCompanionWindow(): void {
   companion.on('resize', () => companionWebResize());
   rendererReady = false;
   companion.on('closed', () => {
-    companionWebClose();
+    detachCompanionTabs();
     companion = null;
     rendererReady = false;
     pinBeforeDock = null;
@@ -330,6 +323,7 @@ export function openCompanionWindow(): void {
     onClosed?.();
   });
   recordUsage('companion.open');
+  attachCompanionTabs(companion);
   attachCompanionDock(companion, {
     enabled: () => loadSettings().general.companionEdgeDock !== false,
     defaultEdge: () => loadSettings().general.companionDockEdge,
@@ -353,8 +347,8 @@ export function openCompanionWindow(): void {
       if (companionDockState().docked) {
         recordUsage(hidden ? 'companion.hide' : 'companion.reveal');
       }
-      setCompanionWebVisible(!hidden);
-      if (hidden) pauseCompanionMedia();
+      setCompanionTabsHidden(hidden);
+      if (hidden) pauseActiveCompanionTab();
     }
   });
   presenceHandler?.(true);

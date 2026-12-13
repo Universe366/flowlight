@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { usageProfileOf, usageProfilePatch } from './usageProfile';
 
 describe('usageProfile', () => {
-  it('识别完整浏览器与随身助手（默认就是完整浏览器）', () => {
+  it('识别主窗口优先与随身优先（默认主窗口优先）', () => {
     expect(usageProfileOf({ startSurface: 'main', companionEdgeDock: true })).toBe('full');
     expect(usageProfileOf({ startSurface: 'companion', companionEdgeDock: true })).toBe('companion');
   });

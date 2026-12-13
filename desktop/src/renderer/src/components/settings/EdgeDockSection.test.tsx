@@ -45,12 +45,12 @@ describe('EdgeDockSection', () => {
   it('使用方式预设一次写入启动面与贴边', () => {
     const onChange = vi.fn();
     render(<EdgeDockSection value={value} onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: '随身助手' }));
+    fireEvent.click(screen.getByRole('button', { name: '随身优先' }));
     expect(onChange).toHaveBeenCalledWith({
       startSurface: 'companion',
       companionEdgeDock: true
     });
-    fireEvent.click(screen.getByRole('button', { name: '完整浏览器' }));
+    fireEvent.click(screen.getByRole('button', { name: '主窗口优先' }));
     expect(onChange).toHaveBeenCalledWith({
       startSurface: 'main',
       companionEdgeDock: true

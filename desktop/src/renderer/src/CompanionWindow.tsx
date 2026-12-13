@@ -9,9 +9,9 @@ import {
   History,
   House,
   Image as ImageIcon,
-  Maximize2,
   MessageSquare,
   Minus,
+  MoreHorizontal,
   PanelRight,
   PanelRightClose,
   Pin,
@@ -21,9 +21,11 @@ import {
   Send,
   Settings2,
   Square,
+  Volume2,
+  VolumeX,
   X
 } from 'lucide-react';
-import type { AiPlatform, Bookmark, ChatConversation, ChatMessage, PageInfo, StartShortcut, StoredChatMessage, WebReference } from '../../shared/types';
+import type { AiPlatform, Bookmark, ChatConversation, ChatMessage, CompanionTabInfo, PageInfo, StartShortcut, StoredChatMessage, WebReference } from '../../shared/types';
 import {
   SEARCH_ENGINES,
   buildSearchUrl,
@@ -84,12 +86,19 @@ export function CompanionWindow() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [address, setAddress] = useState('');
-  const [webTitle, setWebTitle] = useState('');
-  const [webLoading, setWebLoading] = useState(false);
+  const [tabs, setTabs] = useState<CompanionTabInfo[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [addressDraft, setAddressDraft] = useState('');
+  const [rateMenuOpen, setRateMenuOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findState, setFindState] = useState<{ matches: number; active: number }>({
+    matches: 0,
+    active: 0
+  });
+  const [draggingTabId, setDraggingTabId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const [pinned, setPinned] = useState(false);
-  const [zoom, setZoom] = useState(1);
   const [engine, setEngine] = useState<SearchEngineId>(() => {
     const saved = localStorage.getItem('companion-engine');
     if (saved === 'bili') return 'bilibili';
@@ -121,6 +130,9 @@ export function CompanionWindow() {
   const [modelQuery, setModelQuery] = useState('');
   const [override, setOverride] = useState<{ platformId: string; model: string } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const addressRef = useRef<HTMLInputElement | null>(null);
+  const findRef = useRef<HTMLInputElement | null>(null);
+  const findQueryRef = useRef('');
   const openConversationRef = useRef<((id: number) => void) | null>(null);
   const conversationRef = useRef<number | null>(null);
   const requestRef = useRef('');
@@ -208,13 +220,39 @@ export function CompanionWindow() {
 
   useEffect(
     () =>
-      window.bsub.onCompanionWebState?.((state) => {
-        setAddress(state.url || '');
-        setWebTitle(state.title || '');
-        setWebLoading(Boolean(state.loading));
+      window.bsub.onCompanionTabs?.((state) => {
+        setTabs(state.tabs);
+        setActiveTabId(state.activeId);
       }),
     []
   );
+
+  useEffect(() => {
+    void window.bsub.companionTabsState?.().then((result) => {
+      if (result?.ok) {
+        setTabs(result.data.tabs);
+        setActiveTabId(result.data.activeId);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    window.bsub.companionTabVisible?.(tab === 'web');
+  }, [tab]);
+
+  const activeTab = tabs.find((item) => item.id === activeTabId) || null;
+  const zoom = activeTab?.zoom ?? 1;
+  const rate = activeTab?.rate ?? 1;
+
+  useEffect(() => {
+    setAddressDraft(activeTab?.url || '');
+  }, [activeTabId, activeTab?.url]);
+
+  useEffect(() => {
+    document
+      .querySelector('.companion-tab.is-active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeTabId, tabs.length]);
 
   useEffect(() => window.bsub.onCompanionDockState?.((state) => setDockState(state)), []);
 
@@ -324,6 +362,91 @@ export function CompanionWindow() {
   );
 
   useEffect(() => window.bsub.onCompanionShowWeb?.(() => setTab('web')), []);
+
+  useEffect(
+    () =>
+      window.bsub.onCompanionFocusAddress?.(() => {
+        setTab('web');
+        setFindOpen(false);
+        void window.bsub.companionFindStop?.();
+        addressRef.current?.focus();
+        addressRef.current?.select();
+      }),
+    []
+  );
+
+  useEffect(
+    () =>
+      window.bsub.onCompanionFindOpen?.(() => {
+        setTab('web');
+        setFindOpen(true);
+        window.setTimeout(() => {
+          findRef.current?.focus();
+          findRef.current?.select();
+        }, 30);
+      }),
+    []
+  );
+
+  useEffect(() => window.bsub.onCompanionFindResult?.((result) => setFindState(result)), []);
+
+  useEffect(() => {
+    if (!findOpen || !findQueryRef.current) return;
+    void window.bsub.companionFind?.(findQueryRef.current, true);
+  }, [activeTabId, findOpen]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey) return;
+      const key = event.key.toLowerCase();
+      if (key === 't' && !event.shiftKey) {
+        event.preventDefault();
+        void window.bsub.companionTabNew?.();
+      } else if (key === 't' && event.shiftKey) {
+        event.preventDefault();
+        void window.bsub.companionTabReopen?.();
+      } else if (key === 'w' && tab === 'web') {
+        event.preventDefault();
+        void window.bsub.companionTabClose?.();
+      } else if (key === 'l') {
+        event.preventDefault();
+        setFindOpen(false);
+        setTab('web');
+        window.setTimeout(() => {
+          addressRef.current?.focus();
+          addressRef.current?.select();
+        }, 30);
+      } else if (key === 'f' && tab === 'web') {
+        event.preventDefault();
+        setFindOpen(true);
+        window.setTimeout(() => {
+          findRef.current?.focus();
+          findRef.current?.select();
+        }, 30);
+      } else if (key === 'r' && tab === 'web') {
+        event.preventDefault();
+        void window.bsub.companionTabNavigate?.('reload');
+      } else if (key === 'tab' && tab === 'web' && tabs.length > 1) {
+        event.preventDefault();
+        const index = tabs.findIndex((item) => item.id === activeTabId);
+        const step = event.shiftKey ? -1 : 1;
+        const next = tabs[(index + step + tabs.length) % tabs.length];
+        if (next) void window.bsub.companionTabActivate?.(next.id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [tab, tabs, activeTabId]);
+
+  useEffect(
+    () =>
+      window.bsub.onCompanionChatPrefill?.((text) => {
+        setTab('chat');
+        setInput((value) => (value ? `${value}\n\n${text}` : text));
+        window.setTimeout(() => inputRef.current?.focus(), 80);
+      }),
+    []
+  );
 
   const newChat = async () => {
     if (requestRef.current) void window.bsub.cancelChat(requestRef.current);
@@ -481,7 +604,7 @@ export function CompanionWindow() {
       <header className="companion-bar">
         <span className="companion-title">拾字 · 随身</span>
         <div className="companion-tabs">
-          <button className={tab === 'chat' ? 'is-active' : ''} onClick={() => { void window.bsub.companionClosePage?.(); setTab('chat'); }}>
+          <button className={tab === 'chat' ? 'is-active' : ''} onClick={() => setTab('chat')}>
             <MessageSquare size={13} /> 对话
           </button>
           <button className={tab === 'web' ? 'is-active' : ''} onClick={() => setTab('web')}>
@@ -539,10 +662,14 @@ export function CompanionWindow() {
           {dockState.docked ? <PanelRight size={14} /> : <PanelRightClose size={14} />}
           {dockState.docked ? '取消贴边' : '贴边'}
         </button>
-        <button className="companion-action" title="展开主窗口" onClick={() => void window.bsub.companionRestoreMain?.()}>
-          <Maximize2 size={14} /> 展开
+        <button
+          className="companion-action"
+          title="更多（主窗口 / 快捷键 / 贴边 / 退出）"
+          onClick={() => void window.bsub.companionMenu?.()}
+        >
+          <MoreHorizontal size={14} />
         </button>
-        <button className="companion-close" title="关闭" onClick={() => void window.bsub.companionClose?.()}>
+        <button className="companion-close" title="收进屏幕边缘（Ctrl+Alt+C 或悬停细边回来）" onClick={() => void window.bsub.companionClose?.()}>
           <X size={14} />
         </button>
       </header>
@@ -787,11 +914,159 @@ export function CompanionWindow() {
         </div>
       ) : (
         <div className="companion-web">
+          <div className="companion-tabbar">
+            <div
+              className="companion-tablist"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (draggingTabId) {
+                  void window.bsub.companionTabMove?.(draggingTabId, null);
+                  setDraggingTabId(null);
+                }
+              }}
+            >
+              {tabs.map((item) => (
+                <div
+                  key={item.id}
+                  className={`companion-tab${item.id === activeTabId ? ' is-active' : ''}${draggingTabId === item.id ? ' is-dragging' : ''}`}
+                  title={item.title || item.url}
+                  draggable
+                  onDragStart={() => setDraggingTabId(item.id)}
+                  onDragEnd={() => setDraggingTabId(null)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (draggingTabId && draggingTabId !== item.id) {
+                      void window.bsub.companionTabMove?.(draggingTabId, item.id);
+                    }
+                    setDraggingTabId(null);
+                  }}
+                  onClick={() => void window.bsub.companionTabActivate?.(item.id)}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) {
+                      event.preventDefault();
+                      void window.bsub.companionTabClose?.(item.id);
+                    }
+                  }}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    void window.bsub.companionTabMenu?.(item.id);
+                  }}
+                >
+                  {item.muted || item.audible ? (
+                    <button
+                      type="button"
+                      className={`companion-tab-audio${item.muted ? ' is-muted' : ''}`}
+                      title={item.muted ? '取消静音' : '静音标签页'}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void window.bsub.companionTabMute?.(item.id);
+                      }}
+                    >
+                      {item.muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
+                    </button>
+                  ) : item.favicon && !item.favicon.startsWith('data:,') ? (
+                    <img src={item.favicon} alt="" />
+                  ) : (
+                    <span className="companion-tab-fallback">
+                      {(hostOf(item.url) || '·').slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="companion-tab-title">
+                    {item.title || hostOf(item.url) || '新标签页'}
+                  </span>
+                  {item.loading ? <span className="companion-tab-loading" /> : null}
+                  <button
+                    type="button"
+                    className="companion-tab-close"
+                    title="关闭标签页"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void window.bsub.companionTabClose?.(item.id);
+                    }}
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="companion-tab-new"
+              title="新标签页"
+              onClick={() => void window.bsub.companionTabNew?.()}
+            >
+              <Plus size={12} />
+            </button>
+          </div>
+          {findOpen ? (
+            <form
+              className="companion-find"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (findQuery) void window.bsub.companionFind?.(findQuery, true);
+              }}
+            >
+              <input
+                ref={findRef}
+                value={findQuery}
+                placeholder="在页面中查找"
+                onChange={(event) => {
+                  const next = event.target.value;
+                  findQueryRef.current = next;
+                  setFindQuery(next);
+                  if (next) void window.bsub.companionFind?.(next, true);
+                  else void window.bsub.companionFindStop?.();
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && event.shiftKey && findQuery) {
+                    event.preventDefault();
+                    void window.bsub.companionFind?.(findQuery, false);
+                    return;
+                  }
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setFindOpen(false);
+                    void window.bsub.companionFindStop?.();
+                  }
+                }}
+              />
+              <span className="companion-find-count">
+                {findState.matches ? `${findState.active}/${findState.matches}` : '无结果'}
+              </span>
+              <button
+                type="button"
+                title="上一个"
+                onClick={() => findQuery && void window.bsub.companionFind?.(findQuery, false)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                title="下一个"
+                onClick={() => findQuery && void window.bsub.companionFind?.(findQuery, true)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                title="关闭查找"
+                onClick={() => {
+                  setFindOpen(false);
+                  void window.bsub.companionFindStop?.();
+                }}
+              >
+                <X size={12} />
+              </button>
+            </form>
+          ) : (
           <form
             className="companion-address"
             onSubmit={(event) => {
               event.preventDefault();
-              const raw = address.trim();
+              const raw = addressDraft.trim();
               if (!raw) return;
               const isUrl =
                 /^https?:\/\//i.test(raw) || /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(raw);
@@ -810,11 +1085,8 @@ export function CompanionWindow() {
             </button>
             <button
               type="button"
-              title="回到起始页"
-              onClick={() => {
-                setAddress('');
-                void window.bsub.companionClosePage?.();
-              }}
+              title="新标签页（起始页）"
+              onClick={() => void window.bsub.companionTabNew?.()}
             >
               <House size={14} />
             </button>
@@ -829,14 +1101,16 @@ export function CompanionWindow() {
               <Settings2 size={11} />
             </button>
             <input
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
+              ref={addressRef}
+              value={addressDraft}
+              onChange={(event) => setAddressDraft(event.target.value)}
               placeholder="搜索或输入网址"
             />
             <button type="submit" title="打开">
               <CornerDownLeft size={14} />
             </button>
           </form>
+          )}
           {webSettingsOpen && (
             <div className="companion-web-settings">
               <div className="companion-web-settings-head">
@@ -883,21 +1157,52 @@ export function CompanionWindow() {
               </div>
             </div>
           )}
-          {(webTitle || webLoading) && (
+          {activeTab?.url && (
           <div className="companion-web-status">
-            <span className="companion-web-title">{webLoading ? '加载中…' : webTitle}</span>
+            <span className={`companion-web-title${activeTab.error ? ' is-error' : ''}`}>
+              {activeTab.error ? activeTab.error : activeTab.loading ? '加载中…' : activeTab.title || hostOf(activeTab.url)}
+            </span>
+            <span className="companion-rate">
+              <button
+                type="button"
+                title="播放倍速（Shift+←/→ 也可调）"
+                onClick={() => setRateMenuOpen((value) => !value)}
+              >
+                {rate}x
+              </button>
+              {rateMenuOpen && (
+                <>
+                <div className="companion-rate-backdrop" onClick={() => setRateMenuOpen(false)} />
+                <span className="companion-rate-menu">
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={rate === value ? 'is-active' : ''}
+                      onClick={() => {
+                        setRateMenuOpen(false);
+                        void window.bsub.companionTabRate?.(value);
+                      }}
+                    >
+                      {value}x
+                    </button>
+                  ))}
+                </span>
+                </>
+              )}
+            </span>
             <span className="companion-zoom">
-              <button type="button" onClick={() => { void window.bsub.companionWebZoom?.("out").then((r) => { if (r?.ok) setZoom(r.data); }); }}>
+              <button type="button" title="缩小（Ctrl+-）" onClick={() => void window.bsub.companionTabZoom?.('out')}>
                 <Minus size={12} />
               </button>
-              <button type="button" title="重置缩放" onClick={() => { void window.bsub.companionWebZoom?.("reset").then((r) => { if (r?.ok) setZoom(r.data); }); }}>{Math.round(zoom * 100)}%</button>
-              <button type="button" onClick={() => { void window.bsub.companionWebZoom?.("in").then((r) => { if (r?.ok) setZoom(r.data); }); }}>
+              <button type="button" title="重置缩放（Ctrl+0）" onClick={() => void window.bsub.companionTabZoom?.('reset')}>{Math.round(zoom * 100)}%</button>
+              <button type="button" title="放大（Ctrl++）" onClick={() => void window.bsub.companionTabZoom?.('in')}>
                 <Plus size={12} />
               </button>
             </span>
           </div>
           )}
-          <div className="companion-start">
+          {(!activeTab || !activeTab.url) && <div className="companion-start">
             {startShortcuts.length > 0 && (
               <section className="companion-start-section">
                 <div className="companion-start-label">快捷方式</div>
@@ -908,10 +1213,7 @@ export function CompanionWindow() {
                       className="companion-link"
                       type="button"
                       title={item.url}
-                      onClick={() => {
-                        setAddress(item.url);
-                        void window.bsub.companionOpenUrl?.(item.url);
-                      }}
+                      onClick={() => void window.bsub.companionTabNew?.(item.url)}
                     >
                       <CompanionLinkIcon url={item.url} label={item.label} />
                       <span className="companion-link-copy">
@@ -948,10 +1250,7 @@ export function CompanionWindow() {
                       className="companion-link"
                       type="button"
                       title={page.url}
-                      onClick={() => {
-                        setAddress(page.url);
-                        void window.bsub.companionOpenPage?.(page.id);
-                      }}
+                      onClick={() => void window.bsub.companionOpenPage?.(page.id)}
                     >
                       <CompanionLinkIcon url={page.url} label={page.title || page.url} />
                       <span className="companion-link-copy">
@@ -976,10 +1275,7 @@ export function CompanionWindow() {
                       className="companion-link"
                       type="button"
                       title={item.url}
-                      onClick={() => {
-                        setAddress(item.url);
-                        void window.bsub.companionOpenUrl?.(item.url);
-                      }}
+                      onClick={() => void window.bsub.companionTabNew?.(item.url)}
                     >
                       <CompanionLinkIcon url={item.url} label={item.title || item.url} />
                       <span className="companion-link-copy">
@@ -992,7 +1288,7 @@ export function CompanionWindow() {
               </section>
             )}
 
-          </div>
+          </div>}
         </div>
       )}
       {addPageOpen && (

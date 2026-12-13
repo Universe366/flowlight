@@ -10,7 +10,9 @@ import {
   setCompanionPresenceHandler,
   setCompanionRestore,
   companionDockSnapshot,
-  companionDockTo
+  companionDockTo,
+  setCompanionOpenInMainHandler as setCompanionOpenInMain,
+  setCompanionChatPrefill
 } from './companion';
 import { registerIpc } from './ipc';
 import { setMainWindowShower } from './mainWindowShow';
@@ -637,6 +639,20 @@ app
     // 随身模式：启动只开随身窗口，主窗口延迟到第一次真正需要时再加载。
     const companionFirst = loadSettings().general.startSurface === 'companion';
     setCompanionPresenceHandler((open) => edgeDock?.setSuppressed(open));
+  setCompanionChatPrefill((text) => {
+    openCompanionWindow();
+    const win = getCompanionWindow();
+    if (!win) return;
+    const send = () => win.webContents.send('companion:chat-prefill', text);
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send);
+    else send();
+  });
+  setCompanionOpenInMain((url) => {
+    showWindow();
+    runWhenMainReady(() => {
+      if (tabManager) void tabManager.create(url);
+    });
+  });
     createWindow({ deferLoad: companionFirst });
     writeLog('startup.log', `window created companionFirst=${companionFirst}`);
     createTray();

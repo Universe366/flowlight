@@ -29,7 +29,7 @@ export function EdgeDockSection({ value, onChange }: Props) {
     <>
       <SettingsSection title="使用方式" defaultOpen>
         <div className="settings-group-desc">
-          先选一个重心：完整浏览器以主窗口为家，随身助手以贴边小窗口为家。两种模式共用同一套对话与设置。
+          先选一个重心：主窗口优先以主窗口为家，随身优先以贴边小窗口为家。两种模式共用同一套浏览器、对话与设置。
         </div>
         <div className="settings-inline">
           {USAGE_PROFILES.filter((item) => item.id !== 'custom').map((item) => (
@@ -48,7 +48,7 @@ export function EdgeDockSection({ value, onChange }: Props) {
 
       <SettingsSection title="随身窗口" defaultOpen>
         <div className="settings-group-desc">
-          贴边图标单击或按 Ctrl+Alt+C 打开；窗口大小和位置会记住，置顶在窗口标题栏切换。
+          贴边图标单击或按 Ctrl+Alt+C 打开；右上角关闭会收进屏幕边缘，不会退出。窗口大小和位置会记住，置顶在窗口标题栏切换。
         </div>
         <div className="settings-inline">
           <button
@@ -93,6 +93,17 @@ export function EdgeDockSection({ value, onChange }: Props) {
         <div className="settings-hint">
           标题栏「贴边」和 Ctrl+Alt+C 按这条边收起；拖到别的边缘松手会贴过去，并记住新的边。
           四边都支持，左右最顺手，上下建议在任务栏自动隐藏时使用。
+        </div>
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={value.companionRestoreTabs !== false}
+            onChange={(event) => onChange({ companionRestoreTabs: event.target.checked })}
+          />
+          恢复上次的随身标签页
+        </label>
+        <div className="settings-hint">
+          关闭后每次打开随身窗口都从对话页开始；缩放会按站点记住。
         </div>
       </SettingsSection>
 
@@ -159,7 +170,8 @@ export function EdgeDockSection({ value, onChange }: Props) {
           <li>图标右键：打开随身窗口、展开/收起主窗口、隐藏贴边图标。</li>
           <li>随身窗口贴边：拖动到屏幕边缘松手，或点标题栏「贴边」。</li>
           <li>贴边收起后：鼠标移到细边呼出，移开收回；Ctrl+Alt+C 呼出/收起。</li>
-          <li>随身窗口关闭后，贴边图标会重新出现，作为再次打开的入口。</li>
+          <li>标题栏关闭 = 收进细边；只有关掉「贴边收起」时才会真正关闭窗口。</li>
+          <li>网页、对话都在同一个随身窗口里；资料库与设置仍从托盘或主窗口进入。</li>
         </ul>
       </SettingsSection>
     </>

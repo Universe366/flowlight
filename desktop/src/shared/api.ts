@@ -746,6 +746,27 @@ export interface BsubApi {
   companionOpenConversation(id: number): Promise<import('./types').Result<boolean>>;
   onCompanionOpenConversation(cb: (id: number) => void): () => void;
   onCompanionShowWeb(cb: () => void): () => void;
+  companionTabsState(): Promise<import('./types').Result<import('./types').CompanionTabsState>>;
+  onCompanionTabs(cb: (state: import('./types').CompanionTabsState) => void): () => void;
+  companionTabNew(url?: string): Promise<import('./types').Result<boolean>>;
+  companionTabClose(id?: string): Promise<import('./types').Result<boolean>>;
+  companionTabMenu(id: string): Promise<import('./types').Result<boolean>>;
+  companionTabMute(id?: string): Promise<import('./types').Result<boolean>>;
+  companionTabMove(id: string, beforeId: string | null): Promise<import('./types').Result<boolean>>;
+  companionTabReopen(): Promise<import('./types').Result<boolean>>;
+  companionMenu(): Promise<import('./types').Result<boolean>>;
+  companionFind(text: string, forward?: boolean): Promise<import('./types').Result<boolean>>;
+  companionFindStop(): Promise<import('./types').Result<boolean>>;
+  onCompanionFindOpen(cb: () => void): () => void;
+  onCompanionChatPrefill(cb: (text: string) => void): () => void;
+  onCompanionFindResult(cb: (result: { matches: number; active: number }) => void): () => void;
+  onCompanionFocusAddress(cb: () => void): () => void;
+  companionTabActivate(id: string): Promise<import('./types').Result<boolean>>;
+  companionTabDeactivate(): Promise<import('./types').Result<boolean>>;
+  companionTabNavigate(action: 'back' | 'forward' | 'reload'): Promise<import('./types').Result<boolean>>;
+  companionTabRate(rate: number): Promise<import('./types').Result<number>>;
+  companionTabZoom(action: 'in' | 'out' | 'reset'): Promise<import('./types').Result<number>>;
+  companionTabVisible(visible: boolean): void;
   companionDockState(): Promise<
     import('./types').Result<{
       docked: boolean;

@@ -1,9 +1,22 @@
-import { ipcMain } from 'electron';
+import { app, dialog, ipcMain, Menu } from 'electron';
 import type { Result } from '../../shared/types';
 import { loadSettings } from '../settings';
 import {
   companionDockSnapshot,
   companionDockTo,
+  companionTabActivate,
+  companionTabClose,
+  companionTabDeactivate,
+  companionFind,
+  companionFindStop,
+  companionTabMenu,
+  companionTabMove,
+  companionTabMute,
+  companionTabReopen,
+  companionTabNew,
+  companionTabRate,
+  companionTabSetVisible,
+  companionTabsSnapshot,
   companionToggleDock,
   companionUndock,
   markCompanionRendererReady,
@@ -14,7 +27,6 @@ import {
   companionWebZoom,
   companionWebZoomFactor,
   setCompanionAlwaysOnTop,
-  companionWebClose,
   companionWebNavigate,
   companionWebOpen,
   getCompanionWindow,
@@ -23,6 +35,7 @@ import {
   setCompanionClosedHandler
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
+import { showMainWindow } from '../mainWindowShow';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -44,13 +57,16 @@ export function registerCompanionIpc(): void {
   });
 
   ipcMain.handle('companion:close', (event) => {
-    companionWebClose();
+    // 关闭 = 收进细边；只有用户关掉贴边设置时才真正销毁窗口。
+    if (loadSettings().general.companionEdgeDock !== false) {
+      companionDockTo();
+      return ok(true);
+    }
     closeCompanionWindow(event.sender);
     return ok(true);
   });
 
   ipcMain.handle('companion:restore-main', (event) => {
-    companionWebClose();
     restoreFromCompanion(event.sender);
     return ok(true);
   });
@@ -100,10 +116,110 @@ export function registerCompanionIpc(): void {
   });
   ipcMain.handle('companion:web-zoom-get', () => ok(companionWebZoomFactor()));
 
-  ipcMain.handle('companion:close-page', () => {
-    companionWebClose();
+  ipcMain.handle('companion:close-page', () => ok(companionTabClose()));
+
+  ipcMain.handle('companion:tabs-state', () => ok(companionTabsSnapshot()));
+
+  ipcMain.handle('companion:tab-new', (_event, raw?: string) => {
+    const url = raw ? normalizeUrl(raw) : '';
+    return ok(companionTabNew(url || undefined));
+  });
+
+  ipcMain.handle('companion:tab-close', (_event, id?: string) =>
+    ok(companionTabClose(id ? String(id) : undefined))
+  );
+
+  ipcMain.handle('companion:tab-reopen', () => ok(companionTabReopen()));
+
+  ipcMain.handle('companion:tab-move', (_event, id: string, beforeId: string | null) =>
+    ok(companionTabMove(String(id), beforeId ? String(beforeId) : null))
+  );
+
+  ipcMain.handle('companion:tab-mute', (_event, id?: string) =>
+    ok(companionTabMute(id ? String(id) : undefined))
+  );
+
+  ipcMain.handle('companion:menu', () => {
+    const win = getCompanionWindow();
+    const docked = companionDockSnapshot().docked;
+    const menu = Menu.buildFromTemplate([
+      {
+        label: '打开主窗口（资料库 / 设置）',
+        click: () => showMainWindow()
+      },
+      { type: 'separator' },
+      {
+        label: '快捷键说明',
+        click: () => {
+          void dialog.showMessageBox({
+            type: 'info',
+            title: '随身窗口快捷键',
+            message: '随身窗口快捷键',
+            detail: [
+              'Ctrl+T 新标签页 / Ctrl+W 关闭标签页',
+              'Ctrl+Tab、Ctrl+Shift+Tab 切换标签页',
+              'Ctrl+Shift+T 重新打开关闭的标签页',
+              'Ctrl+L 地址栏 / Ctrl+R 刷新 / Ctrl+F 查找',
+              'Ctrl+=/-/0 缩放，Ctrl+滚轮 也可缩放',
+              'Shift+←/→ 调播放倍速，F11 全屏',
+              '悬停贴边细边呼出，Ctrl+Alt+C 呼出/收起'
+            ].join('\n'),
+            buttons: ['知道了'],
+            noLink: true
+          });
+        }
+      },
+      {
+        label: docked ? '取消贴边' : '收进屏幕边缘',
+        click: () => {
+          if (docked) companionUndock();
+          else companionDockTo();
+        }
+      },
+      { type: 'separator' },
+      { label: '退出拾字', click: () => app.quit() }
+    ]);
+    menu.popup({ window: win || undefined });
     return ok(true);
   });
+
+  ipcMain.handle('companion:tab-menu', (_event, id: string) => {
+    companionTabMenu(String(id));
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:find', (_event, text: string, forward?: boolean) =>
+    ok(companionFind(String(text || ''), forward !== false))
+  );
+
+  ipcMain.handle('companion:find-stop', () => {
+    companionFindStop();
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:tab-activate', (_event, id: string) =>
+    ok(companionTabActivate(String(id)))
+  );
+
+  ipcMain.handle('companion:tab-deactivate', () => {
+    companionTabDeactivate();
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:tab-navigate', (_event, action: 'back' | 'forward' | 'reload') => {
+    companionWebNavigate(action);
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:tab-rate', (_event, rate: number) => ok(companionTabRate(Number(rate))));
+
+  ipcMain.handle('companion:tab-zoom', (_event, action: 'in' | 'out' | 'reset') =>
+    ok(companionWebZoom(action))
+  );
+
+  ipcMain.on('companion:tab-visible', (_event, visible: boolean) =>
+    companionTabSetVisible(visible === true)
+  );
 
   ipcMain.handle('companion:dock', (_event, edge?: 'left' | 'right' | 'top' | 'bottom') => {
     return ok(companionDockTo(edge));
@@ -130,7 +246,5 @@ export function registerCompanionIpc(): void {
     ok(openCompanionConversation(Number(id)))
   );
 
-  setCompanionClosedHandler(() => {
-    companionWebClose();
-  });
+  setCompanionClosedHandler(() => undefined);
 }

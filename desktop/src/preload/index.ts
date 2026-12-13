@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'ele
 import type { BsubApi } from '../shared/api';
 import type { PluginInfo, PluginListState, PluginMarketResult } from '../shared/plugins';
 import type {
+  CompanionTabsState,
   AiDeltaEvent,
   AiDoneEvent,
   AiErrorEvent,
@@ -921,6 +922,46 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:open-page', pageId) as Promise<Result<boolean>>,
   companionClosePage: () =>
     ipcRenderer.invoke('companion:close-page') as Promise<Result<boolean>>,
+  companionTabsState: () =>
+    ipcRenderer.invoke('companion:tabs-state') as Promise<Result<CompanionTabsState>>,
+  onCompanionTabs: (cb: (state: CompanionTabsState) => void) =>
+    on<CompanionTabsState>('companion:tabs', cb),
+  companionTabNew: (url?: string) =>
+    ipcRenderer.invoke('companion:tab-new', url) as Promise<Result<boolean>>,
+  companionTabClose: (id?: string) =>
+    ipcRenderer.invoke('companion:tab-close', id) as Promise<Result<boolean>>,
+  companionMenu: () =>
+    ipcRenderer.invoke('companion:menu') as Promise<Result<boolean>>,
+  companionTabReopen: () =>
+    ipcRenderer.invoke('companion:tab-reopen') as Promise<Result<boolean>>,
+  companionTabMove: (id: string, beforeId: string | null) =>
+    ipcRenderer.invoke('companion:tab-move', id, beforeId) as Promise<Result<boolean>>,
+  companionTabMute: (id?: string) =>
+    ipcRenderer.invoke('companion:tab-mute', id) as Promise<Result<boolean>>,
+  companionTabMenu: (id: string) =>
+    ipcRenderer.invoke('companion:tab-menu', id) as Promise<Result<boolean>>,
+  companionFind: (text: string, forward?: boolean) =>
+    ipcRenderer.invoke('companion:find', text, forward) as Promise<Result<boolean>>,
+  companionFindStop: () =>
+    ipcRenderer.invoke('companion:find-stop') as Promise<Result<boolean>>,
+  onCompanionFindOpen: (cb: () => void) => on<null>('companion:find-open', () => cb()),
+  onCompanionChatPrefill: (cb: (text: string) => void) =>
+    on<string>('companion:chat-prefill', (text) => cb(String(text || ''))),
+  onCompanionFindResult: (cb: (result: { matches: number; active: number }) => void) =>
+    on<{ matches: number; active: number }>('companion:find-result', cb),
+  onCompanionFocusAddress: (cb: () => void) =>
+    on<null>('companion:focus-address', () => cb()),
+  companionTabActivate: (id: string) =>
+    ipcRenderer.invoke('companion:tab-activate', id) as Promise<Result<boolean>>,
+  companionTabDeactivate: () =>
+    ipcRenderer.invoke('companion:tab-deactivate') as Promise<Result<boolean>>,
+  companionTabNavigate: (action: 'back' | 'forward' | 'reload') =>
+    ipcRenderer.invoke('companion:tab-navigate', action) as Promise<Result<boolean>>,
+  companionTabRate: (rate: number) =>
+    ipcRenderer.invoke('companion:tab-rate', rate) as Promise<Result<number>>,
+  companionTabZoom: (action: 'in' | 'out' | 'reset') =>
+    ipcRenderer.invoke('companion:tab-zoom', action) as Promise<Result<number>>,
+  companionTabVisible: (visible: boolean) => ipcRenderer.send('companion:tab-visible', visible),
   companionDock: (edge?: 'left' | 'right' | 'top' | 'bottom') =>
     ipcRenderer.invoke('companion:dock', edge) as Promise<Result<boolean>>,
   companionUndock: () =>

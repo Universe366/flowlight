@@ -37,11 +37,11 @@ describe('FirstRunWizard', () => {
     expect(screen.getByText(/欢迎使用/)).toBeTruthy();
   });
 
-  it('第二步选择使用方式，默认完整浏览器', () => {
+  it('第二步选择使用方式，默认主窗口优先', () => {
     render(<FirstRunWizard snapshot={snapshot()} onFinish={() => {}} />);
     fireEvent.click(screen.getByText('下一步'));
-    expect(screen.getByText('完整浏览器')).toBeTruthy();
-    expect(screen.getByText('随身助手')).toBeTruthy();
+    expect(screen.getByText('主窗口优先')).toBeTruthy();
+    expect(screen.getByText('随身优先')).toBeTruthy();
   });
 
   it('未配置 Key 时提示，下一步显示平台状态', () => {
@@ -69,7 +69,7 @@ describe('FirstRunWizard', () => {
     const onFinish = vi.fn();
     render(<FirstRunWizard snapshot={snapshot()} onFinish={onFinish} />);
     fireEvent.click(screen.getByText('下一步'));
-    fireEvent.click(screen.getByRole('button', { name: /随身助手/ }));
+    fireEvent.click(screen.getByRole('button', { name: /随身优先/ }));
     fireEvent.click(screen.getByText('下一步'));
     fireEvent.click(screen.getByText('去设置填写'));
     expect(onFinish).toHaveBeenCalledWith(true, 'companion');

@@ -406,6 +406,25 @@ export type LocalUsageEvent =
   | 'icon.click'
   | 'profile.change';
 
+export interface CompanionTabInfo {
+  id: string;
+  url: string;
+  title: string;
+  favicon: string;
+  loading: boolean;
+  rate: number;
+  zoom: number;
+  audible: boolean;
+  muted: boolean;
+  suspended: boolean;
+  error: string;
+}
+
+export interface CompanionTabsState {
+  tabs: CompanionTabInfo[];
+  activeId: string | null;
+}
+
 export interface LocalUsageStats {
   firstSeenAt: string;
   updatedAt: string;
@@ -1414,6 +1433,10 @@ export interface AppSettings {
     companionEdgeDock: boolean;
     /** 随身窗口记住的停靠边 */
     companionDockEdge: 'left' | 'right' | 'top' | 'bottom';
+    /** 启动/打开随身窗口时恢复上次的标签页 */
+    companionRestoreTabs?: boolean;
+    /** 随身窗口按站点记住的缩放：origin -> zoom */
+    companionSiteZoom?: Record<string, number>;
     /** 网页内选中文字时显示解释/翻译/总结工具条 */
     selectionToolbar: boolean;
     /** 桌面宠物悬浮窗 */
@@ -1555,8 +1578,10 @@ export interface AppSettings {
     customCss: string;
     /** 界面圆角（px） */
     uiRadius: number;
-    /** 毛玻璃面板 */
+    /** 毛玻璃面板（默认关闭：实色更干净，也不吃 GPU） */
     uiGlass: boolean;
+    /** 一次性迁移：默认关闭毛玻璃，老配置第一次启动时重置一次 */
+    uiGlassDefaultOffRev?: number;
     /** 界面动效 */
     uiMotion: boolean;
     /** 在线视频下载默认选项 */

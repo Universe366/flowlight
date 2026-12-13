@@ -796,3 +796,13 @@ SettingsPage.tsx            左导航 8 组、页头、TOC
 - 「收进随身」：`companion:send-page` 校验 http(s) 后在主进程排队，等随身窗口渲染进程就绪再
   创建 `WebContentsView` 加载；随后按设置贴边收起。`companion:open-conversation` 同理，
   通过 `companion:open-conversation` 事件让随身窗口加载指定对话；两者都不会新建第二套聊天逻辑。
+
+### 13.22 随身浏览器（companionTabs）
+
+- `companionTabs.ts` 管理随身窗口的多个 `WebContentsView`：一个活动视图、其余隐藏；
+  `open/close/activate/deactivate/navigate/rate/zoom` 都只操作自己的视图集合；
+- 渲染层通过 `companion:tabs` 事件拿标签状态，标签栏与地址栏都在 renderer，原生视图从 164px 开始；
+- `setWindowOpenHandler` 把 `target=_blank` / `window.open` 转成同一窗口的新标签；
+- 倍速写入 `settings.general.mediaRate`，缩放按标签保存在内存；`Ctrl+wheel` 与 `Ctrl+=/-/0` 都接在视图上；
+- 贴边收起时 `setCompanionTabsHidden(true)` 隐藏原生视图并暂停当前标签媒体，呼出时恢复；
+- 关闭窗口才销毁视图；「收进细边」只隐藏窗口，标签与网页状态保留。

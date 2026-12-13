@@ -183,6 +183,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     startSurface: 'main',
     companionEdgeDock: true,
     companionDockEdge: 'right',
+    companionRestoreTabs: true,
+    companionSiteZoom: {},
     selectionToolbar: true,
     petEnabled: false,
     petX: 0,
@@ -257,7 +259,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     density: 'comfortable',
     customCss: '',
     uiRadius: 14,
-    uiGlass: true,
+    uiGlass: false,
+    uiGlassDefaultOffRev: 1,
     uiMotion: true,
     download: {
       quality: 'best',
@@ -770,7 +773,13 @@ function normalize(input: unknown): AppSettings {
       base.general.uiRadius = Number.isFinite(uiRadius)
         ? Math.min(24, Math.max(6, Math.round(uiRadius)))
         : 14;
-      base.general.uiGlass = raw.general.uiGlass !== false;
+      if (raw.general.uiGlassDefaultOffRev !== 1) {
+        // 老配置第一次升级：把默认的毛玻璃收掉一次，之后尊重用户自己的选择。
+        base.general.uiGlass = false;
+        base.general.uiGlassDefaultOffRev = 1;
+      } else {
+        base.general.uiGlass = raw.general.uiGlass === true;
+      }
       base.general.uiMotion = raw.general.uiMotion !== false;
       if (raw.general.download && typeof raw.general.download === 'object') {
         const download = raw.general.download as unknown as Record<string, unknown>;
@@ -985,6 +994,17 @@ function normalize(input: unknown): AppSettings {
     const dockEdge = raw.general.companionDockEdge;
     base.general.companionDockEdge =
       dockEdge === 'left' || dockEdge === 'top' || dockEdge === 'bottom' ? dockEdge : 'right';
+    base.general.companionRestoreTabs = raw.general.companionRestoreTabs !== false;
+    const companionZoomMap = raw.general.companionSiteZoom;
+    if (companionZoomMap && typeof companionZoomMap === 'object') {
+      const next: Record<string, number> = {};
+      for (const [key, value] of Object.entries(companionZoomMap)) {
+        const zoom = Number(value);
+        if (!key || !Number.isFinite(zoom)) continue;
+        next[key.slice(0, 200)] = Math.min(2, Math.max(0.5, Math.round(zoom * 10) / 10));
+      }
+      base.general.companionSiteZoom = next;
+    }
     const companionBounds = raw.general.companionBounds;
     if (
       companionBounds &&

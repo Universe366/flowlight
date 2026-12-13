@@ -18,6 +18,10 @@ const ShotOverlay = lazy(() =>
 const root = document.getElementById('root');
 if (!root) throw new Error('找不到 #root');
 
+// 默认实色渲染：玻璃与多层渐变在深色下容易发浑，也拖慢低配机器。
+// 仍保留 data-ui-glass 的开关能力，需要时可在设置里恢复。
+document.documentElement.dataset.uiGlass = 'off';
+
 const windowKind = new URLSearchParams(window.location.search).get('window');
 if (windowKind === 'pet') document.documentElement.classList.add('is-pet-window');
 if (windowKind === 'companion') document.documentElement.classList.add('is-companion-window');

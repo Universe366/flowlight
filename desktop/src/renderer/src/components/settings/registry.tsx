@@ -105,7 +105,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     label: '随身与贴边',
     description: '使用方式、随身窗口、贴边收起与常驻图标',
     navGroup: '桌面与扩展',
-    tips: ['先用「使用方式」选重心：完整浏览器或随身助手。', '随身窗口贴边后只留一条细边，鼠标移上去才出来。'],
+    tips: ['先用「使用方式」选重心：主窗口优先或随身优先。', '随身窗口贴边后只留一条细边，鼠标移上去才出来。'],
     icon: PanelRight
   },
   {

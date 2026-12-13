@@ -32,6 +32,14 @@ describe('设置的持久化字段', () => {
     fs.rmSync(state.dir, { recursive: true, force: true });
   });
 
+  it('毛玻璃默认关闭，用户手动打开后保留', () => {
+    const initial = loadSettings();
+    expect(initial.general.uiGlass).toBe(false);
+    initial.general.uiGlass = true;
+    saveSettings(initial);
+    expect(loadSettings().general.uiGlass).toBe(true);
+  });
+
   it('桌宠 / 搜索引擎保存后不会丢', () => {
     const settings = loadSettings();
     settings.general.petEnabled = true;

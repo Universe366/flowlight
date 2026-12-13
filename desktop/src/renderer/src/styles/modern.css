@@ -1956,3 +1956,40 @@ body {
     height: 26px;
   }
 }
+/* 实色模式：把玻璃渐变一起收掉，只保留边框/阴影层级。 */
+:root[data-ui-glass='off'] :is(
+  .app-titlebar,
+  .address-bar,
+  .sidebar,
+  .tab-strip,
+  .tab.is-active,
+  .settings-page-head,
+  .settings-sticky,
+  .settings-page-content .settings-section,
+  .settings-guide,
+  .library-page-body > .panel,
+  .palette,
+  .confirm-card,
+  .task-drawer,
+  .chat-menu,
+  .address-suggest,
+  .start-clean .sc-search-wrap,
+  .start-clean .sc-card,
+  .start-clean .sc-icon-btn,
+  .start-clean .sc-weather
+) {
+  background-image: none;
+  background-color: var(--surface);
+  backdrop-filter: none;
+}
+
+:root[data-ui-glass='off'] .app-shell,
+:root[data-ui-glass='off'] body,
+:root[data-ui-glass='off'] .settings-page,
+:root[data-ui-glass='off'] .start-clean {
+  background-image: none;
+}
+
+:root[data-ui-glass='off'] .tab-strip {
+  background-color: var(--bg);
+}
