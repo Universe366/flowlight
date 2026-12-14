@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, Settings2, SkipForward, Flame, Timer } from 'lucide-react';
+import { Pause, Play, RotateCcw, Settings2, SkipForward, Flame } from 'lucide-react';
 import type { FocusState } from '../../../shared/types';
 import { FOCUS_PHASE_LABELS, formatFocusClock } from '../../../shared/agenda';
 
@@ -9,7 +9,7 @@ import { FOCUS_PHASE_LABELS, formatFocusClock } from '../../../shared/agenda';
  * 单次「N 分钟后提醒我」已经由倒计时承担（倒计时视图里有一键快速计时），
  * 不再维护第二套计时器状态，避免同一件事有两个入口、两份剩余时间和两套提醒。
  */
-export function CompanionFocus({ onOpenCountdown }: { onOpenCountdown?: () => void }) {
+export function CompanionFocus() {
   const [focus, setFocus] = useState<FocusState | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -162,11 +162,6 @@ export function CompanionFocus({ onOpenCountdown }: { onOpenCountdown?: () => vo
         <span>近 7 天 {minutesWeek} 分钟</span>
       </div>
 
-      {onOpenCountdown ? (
-        <button type="button" className="companion-focus-link" onClick={onOpenCountdown}>
-          <Timer size={12} /> 只想计时 N 分钟？用「倒计时」的快速计时，到点会提醒你
-        </button>
-      ) : null}
     </div>
   );
 }

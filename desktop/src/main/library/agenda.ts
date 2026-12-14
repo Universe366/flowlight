@@ -590,7 +590,13 @@ export function agendaStats(now = Date.now()): AgendaStats {
   for (let offset = 6; offset >= 0; offset -= 1) {
     const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset);
     const key = dayKey(date.getTime());
-    const entry = { date: key, tasksDone: 0, countdownsDone: 0, focusSeconds: 0 };
+      const entry = {
+        date: key,
+        tasksDone: 0,
+        countdownsDone: 0,
+        countdownSeconds: 0,
+        focusSeconds: 0
+      };
     days.push(entry);
     index.set(key, entry);
   }
@@ -607,10 +613,25 @@ export function agendaStats(now = Date.now()): AgendaStats {
   const sessions = requireDb()
     .prepare('SELECT ended_at, seconds FROM focus_sessions WHERE ended_at >= ?')
     .all(start) as unknown as Array<{ ended_at: number; seconds: number }>;
-  for (const row of sessions) {
+    for (const row of sessions) {
     const entry = index.get(dayKey(Number(row.ended_at)));
     if (entry) entry.focusSeconds += Math.max(0, Number(row.seconds) || 0);
-  }
+    }
+    const countdownRows = requireDb()
+      .prepare(
+        "SELECT created_at, end_at FROM agenda_items WHERE kind = 'countdown'"
+      )
+      .all() as unknown as Array<{
+      created_at: number;
+      end_at: number;
+    }>;
+    let totalCountdownSeconds = 0;
+    for (const row of countdownRows) {
+      const seconds = Math.max(0, Number(row.end_at) - Number(row.created_at)) / 1000;
+      totalCountdownSeconds += seconds;
+      const entry = index.get(dayKey(Number(row.created_at)));
+      if (entry) entry.countdownSeconds += seconds;
+    }
   const openRow = requireDb()
     .prepare("SELECT COUNT(*) AS count FROM agenda_items WHERE kind = 'task' AND done = 0")
     .get() as { count: number } | undefined;
@@ -622,7 +643,10 @@ export function agendaStats(now = Date.now()): AgendaStats {
     days,
     openTasks: Number(openRow?.count || 0),
     totalTasksDone: Number(totalRow?.count || 0),
-    todayFocusSeconds: todayEntry?.focusSeconds || 0,
-    weekFocusSeconds: days.reduce((total, day) => total + day.focusSeconds, 0)
-  };
+      todayFocusSeconds: todayEntry?.focusSeconds || 0,
+      weekFocusSeconds: days.reduce((total, day) => total + day.focusSeconds, 0),
+      todayCountdownSeconds: todayEntry?.countdownSeconds || 0,
+      weekCountdownSeconds: days.reduce((total, day) => total + day.countdownSeconds, 0),
+      totalCountdownSeconds
+    };
 }

@@ -821,6 +821,9 @@ export interface BsubApi extends TransferApi {
   /** 打开字体大小菜单。 */
   companionFontMenu(): Promise<import('./types').Result<boolean>>;
   onCompanionFontScale(cb: (value: number) => void): () => void;
+  /** 窄窗口下的网页工具菜单。 */
+  companionWebMenu(): Promise<import('./types').Result<boolean>>;
+  onCompanionWebAction(cb: (action: string) => void): () => void;
   companionTabMute(id?: string): Promise<import('./types').Result<boolean>>;
   companionTabMove(id: string, beforeId: string | null): Promise<import('./types').Result<boolean>>;
   companionTabReopen(): Promise<import('./types').Result<boolean>>;

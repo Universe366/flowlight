@@ -137,6 +137,7 @@
   "companion:web-reload",
   "companion:web-stop",
   "companion:web-top",
+  "companion:web-menu",
   "companion:web-zoom",
   "companion:web-zoom-get",
   "companion:zoom-menu",

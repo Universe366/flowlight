@@ -40,6 +40,13 @@ import { CompanionFocus } from './CompanionFocus';
 
 const MINUTE = 60_000;
 const QUICK_MINUTES = [5, 10, 25, 45, 60];
+
+function durationLabel(minutes: number): string {
+  if (minutes < 60) return minutes + ' 分钟';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? hours + ' 小时 ' + rest + ' 分钟' : hours + ' 小时';
+}
 const VIEWS: Array<{ id: AgendaKind | 'focus'; label: string }> = [
   { id: 'task', label: '任务' },
   { id: 'countdown', label: '倒计时' },
@@ -189,6 +196,7 @@ export function CompanionAgenda({
   const [quick, setQuick] = useState('');
   const [quickError, setQuickError] = useState('');
   const [quickBusy, setQuickBusy] = useState(false);
+  const [customMinutes, setCustomMinutes] = useState('15');
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
@@ -493,7 +501,7 @@ export function CompanionAgenda({
 
   const quickTarget = (minutes: number) => {
     setCountdownTarget(toInputValue(Date.now() + minutes * MINUTE));
-    if (!title.trim()) setTitle(`专注 ${minutes < 60 ? `${minutes} 分钟` : '1 小时'}`);
+    if (!title.trim()) setTitle('专注 ' + durationLabel(minutes));
   };
 
   /** 倒计时就是计时器：一键创建从现在起 N 分钟的提醒，不再维护第二套计时状态。 */
@@ -503,7 +511,7 @@ export function CompanionAgenda({
     setQuickError('');
     const response = await window.bsub.agendaCreate({
       kind: 'countdown',
-      title: `计时 ${minutes < 60 ? `${minutes} 分钟` : '1 小时'}`,
+        title: '计时 ' + durationLabel(minutes),
       endAt: Date.now() + minutes * MINUTE,
       leadMinutes: 0
     });
@@ -514,6 +522,15 @@ export function CompanionAgenda({
     }
     setMode('countdown');
     await refresh();
+  };
+
+  const startCustomTimer = () => {
+    const minutes = Math.round(Number(customMinutes));
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
+      setQuickError('自定义时长需在 1 到 1440 分钟之间');
+      return;
+    }
+    void startQuickTimer(minutes);
   };
 
   const shiftTaskDay = (days: number) => {
@@ -577,7 +594,7 @@ export function CompanionAgenda({
       </div>
 
       {mode === 'focus' ? (
-        <CompanionFocus onOpenCountdown={() => setMode('countdown')} />
+        <CompanionFocus />
       ) : (
         <>
           <div className="companion-agenda-quick-add">
@@ -611,10 +628,33 @@ export function CompanionAgenda({
                   disabled={quickBusy}
                   onClick={() => void startQuickTimer(minutes)}
                 >
-                  {minutes < 60 ? `${minutes} 分钟` : '1 小时'}
-                </button>
-              ))}
-            </div>
+                    {durationLabel(minutes)}
+                  </button>
+                ))}
+                <label className="companion-agenda-custom-timer">
+                  <input
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={customMinutes}
+                    aria-label="自定义倒计时分钟"
+                    onChange={(event) => {
+                      setCustomMinutes(event.target.value);
+                      setQuickError('');
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        startCustomTimer();
+                      }
+                    }}
+                  />
+                  <span>分钟</span>
+                  <button type="button" disabled={quickBusy} onClick={() => startCustomTimer()}>
+                    开始
+                  </button>
+                </label>
+              </div>
           ) : null}
 
           <div className="companion-agenda-filter">

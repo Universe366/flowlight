@@ -259,12 +259,21 @@ describe('任务与倒计时', () => {
     const now = Date.now();
     const task = createAgendaItem({ kind: 'task', title: '今天完成', endAt: now + 60_000 });
     updateAgendaItem(task.id, { done: true });
+    const countdown = createAgendaItem({
+      kind: 'countdown',
+      title: '倒计时',
+      endAt: Date.now() + 10 * 60_000
+    });
+    updateAgendaItem(countdown.id, { done: true });
     db.prepare(
       'INSERT INTO focus_sessions (mode, phase, started_at, ended_at, seconds, created_at) VALUES (?, ?, ?, ?, ?, ?)'
     ).run('timer', 'work', now - 60_000, now, 300, now);
     const stats = agendaStats(now);
     const today = stats.days[stats.days.length - 1];
     expect(today.tasksDone).toBe(1);
+    expect(today.countdownsDone).toBe(1);
+    expect(today.countdownSeconds).toBeGreaterThanOrEqual(590);
+    expect(stats.todayCountdownSeconds).toBeGreaterThanOrEqual(590);
     expect(today.focusSeconds).toBe(300);
     expect(stats.todayFocusSeconds).toBe(300);
   });

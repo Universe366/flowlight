@@ -999,6 +999,10 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:font-menu') as Promise<Result<boolean>>,
   onCompanionFontScale: (cb: (value: number) => void) =>
     on<number>('companion:font-scale', (value) => cb(value)),
+  companionWebMenu: () =>
+    ipcRenderer.invoke('companion:web-menu') as Promise<Result<boolean>>,
+  onCompanionWebAction: (cb: (action: string) => void) =>
+    on<string>('companion:web-action', (action) => cb(action)),
   companionFind: (text: string, forward?: boolean) =>
     ipcRenderer.invoke('companion:find', text, forward) as Promise<Result<boolean>>,
   companionFindStop: () =>

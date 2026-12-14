@@ -168,6 +168,7 @@ export function CompanionWindow() {
   const requestRef = useRef('');
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const webActionRef = useRef<(action: string) => void>(() => undefined);
   /** 最近一次发送的内容，用于出错后重试。 */
   const lastUserRef = useRef<{ text: string; images: string[] } | null>(null);
 
@@ -803,6 +804,20 @@ export function CompanionWindow() {
     window.setTimeout(() => inputRef.current?.focus(), 80);
   };
 
+  webActionRef.current = (action: string) => {
+    if (action === 'ask') void askCurrentPage();
+    else if (action === 'rate') void window.bsub.companionRateMenu?.();
+    else if (action === 'zoom') void window.bsub.companionZoomMenu?.();
+    else if (action === 'find') setFindOpen(true);
+    else if (action === 'new-tab') void window.bsub.companionTabNew?.();
+    else if (action === 'all-tabs') void window.bsub.companionTabListMenu?.();
+  };
+
+  useEffect(
+    () => window.bsub.onCompanionWebAction?.((action) => webActionRef.current(action)),
+    []
+  );
+
   const toggleBookmark = async () => {
     const url = activeTab?.url;
     if (!url || !/^https?:/i.test(url)) return;
@@ -1378,16 +1393,25 @@ export function CompanionWindow() {
                   <Plus size={12} />
                 </button>
               </span>
-              <button
-                type="button"
-                className="companion-tab-new"
+                <button
+                  type="button"
+                  className="companion-tab-new"
                 title="新标签页"
                 onClick={() => void window.bsub.companionTabNew?.()}
               >
-                <Plus size={12} />
+                  <Plus size={12} />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="companion-web-more"
+                title="网页工具（问当前页 / 倍速 / 缩放 / 查找 / 标签）"
+                aria-label="网页工具"
+                onClick={() => void window.bsub.companionWebMenu?.()}
+              >
+                <MoreHorizontal size={14} />
               </button>
             </div>
-          </div>
           {findOpen ? (
             <form
               className="companion-find"

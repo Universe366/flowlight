@@ -574,6 +574,8 @@ export interface AgendaDayStats {
   date: string;
   tasksDone: number;
   countdownsDone: number;
+  /** 当天完成的倒计时计划时长（秒） */
+  countdownSeconds: number;
   focusSeconds: number;
 }
 
@@ -583,6 +585,9 @@ export interface AgendaStats {
   totalTasksDone: number;
   todayFocusSeconds: number;
   weekFocusSeconds: number;
+  todayCountdownSeconds: number;
+  weekCountdownSeconds: number;
+  totalCountdownSeconds: number;
 }
 
 export interface LocalUsageStats {

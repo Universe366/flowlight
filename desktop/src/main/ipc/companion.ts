@@ -236,6 +236,25 @@ export function registerCompanionIpc(): void {
     return ok(true);
   });
 
+  ipcMain.handle('companion:web-menu', () => {
+    const win = getCompanionWindow();
+    const send = (action: string) => {
+      win?.webContents.send('companion:web-action', action);
+    };
+    const menu = Menu.buildFromTemplate([
+      { label: '问当前页…', click: () => send('ask') },
+      { type: 'separator' },
+      { label: '播放倍速…', click: () => send('rate') },
+      { label: '页面缩放…', click: () => send('zoom') },
+      { label: '页内查找…', click: () => send('find') },
+      { type: 'separator' },
+      { label: '新建标签页', click: () => send('new-tab') },
+      { label: '全部标签…', click: () => send('all-tabs') }
+    ]);
+    menu.popup({ window: win || undefined });
+    return ok(true);
+  });
+
   ipcMain.handle('companion:rate-menu', () => {
     const win = getCompanionWindow();
     const state = companionTabsSnapshot();

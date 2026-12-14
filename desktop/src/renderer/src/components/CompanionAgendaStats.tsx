@@ -33,17 +33,17 @@ export function CompanionAgendaStats({ onClose }: { onClose: () => void }) {
                 <b>{stats.days[stats.days.length - 1]?.tasksDone || 0}</b>
                 <span>今日任务</span>
               </div>
-              <div>
-                <b>{Math.round(stats.todayFocusSeconds / 60)}</b>
-                <span>今日专注分钟</span>
-              </div>
-              <div>
-                <b>{stats.openTasks}</b>
-                <span>未完成任务</span>
-              </div>
-              <div>
-                <b>{stats.totalTasksDone}</b>
-                <span>累计完成</span>
+                <div>
+                  <b>{Math.round(stats.todayCountdownSeconds / 60)}</b>
+                  <span>今日倒计时分钟</span>
+                </div>
+                <div>
+                  <b>{Math.round(stats.todayFocusSeconds / 60)}</b>
+                  <span>今日专注分钟</span>
+                </div>
+                <div>
+                  <b>{stats.openTasks}</b>
+                  <span>未完成任务</span>
               </div>
             </div>
             <div className="companion-agenda-chart">
@@ -59,8 +59,11 @@ export function CompanionAgendaStats({ onClose }: { onClose: () => void }) {
               })}
             </div>
             <div className="companion-agenda-stats-foot">
-              <span>近 7 天专注 {Math.round(stats.weekFocusSeconds / 60)} 分钟</span>
-              <span>柱状为每日完成任务 / 倒计时数</span>
+                <span>
+                  近 7 天专注 {Math.round(stats.weekFocusSeconds / 60)} 分钟 · 倒计时{' '}
+                  {Math.round(stats.weekCountdownSeconds / 60)} 分钟
+                </span>
+                <span>累计完成 {stats.totalTasksDone} · 倒计时共 {Math.round(stats.totalCountdownSeconds / 60)} 分钟</span>
             </div>
           </>
         ) : (
