@@ -4,6 +4,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -177,11 +179,57 @@ namespace FlowlightInstallerUi
             return stream;
         }
 
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+        private static extern int RmStartSession(out uint pSessionHandle, int dwSessionFlags, StringBuilder strSessionKey);
+
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+        private static extern int RmRegisterResources(uint pSessionHandle, uint nFiles, string[] rgsFilenames, uint nApplications, IntPtr rgApplications, uint nServices, string[] rgsServiceNames);
+
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+        private static extern int RmShutdown(uint pSessionHandle, int lActionFlags, IntPtr fnStatus);
+
+        [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+        private static extern int RmEndSession(uint pSessionHandle);
+
+        /// <summary>
+        /// 通过 Windows Restart Manager 关闭占用安装目录文件的任何进程（不依赖进程名），
+        /// 适用于 Electron 主进程已退出但子进程/其他进程仍持有文件句柄的情况。
+        /// </summary>
+        private static void CloseProcessesUsingInstallFiles(string installDir)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir)) return;
+                string self = null;
+                try { self = Process.GetCurrentProcess().MainModule == null ? null : Process.GetCurrentProcess().MainModule.FileName; } catch { }
+                var files = Directory.GetFiles(installDir, "*", SearchOption.TopDirectoryOnly)
+                    .Where(f => self == null || !string.Equals(f, self, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                if (files.Length == 0) return;
+                var key = new StringBuilder(33);
+                uint session;
+                if (RmStartSession(out session, 0, key) != 0) return;
+                try
+                {
+                    RmRegisterResources(session, (uint)files.Length, files, 0, IntPtr.Zero, 0, null);
+                    // RmForceShutdown 会强制关闭占用这些文件的进程。
+                    RmShutdown(session, 1, IntPtr.Zero);
+                }
+                finally
+                {
+                    RmEndSession(session);
+                }
+                System.Threading.Thread.Sleep(500);
+            }
+            catch { }
+        }
+
         internal static void DirectInstall(string installDir, Action<string> progress)
         {
             if (string.IsNullOrWhiteSpace(installDir)) throw new InvalidOperationException("安装位置为空");
             installDir = Path.GetFullPath(installDir);
             Directory.CreateDirectory(installDir);
+            CloseProcessesUsingInstallFiles(installDir);
             var fullRoot = installDir.TrimEnd('\\') + "\\";
             if (progress != null) progress("正在复制程序文件…");
             using (var stream = OpenResource("flowlight-app.zip"))
@@ -203,14 +251,14 @@ namespace FlowlightInstallerUi
                     }
                     var parent = Path.GetDirectoryName(destination);
                     if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-                    ExtractEntryWithRetry(entry, destination);
+                    ExtractEntryWithRetry(entry, destination, installDir);
                     if (progress != null && (index % 40 == 0 || index == total)) progress("正在复制文件 " + index + "/" + total + "…");
                 }
             }
             if (progress != null) progress("正在写入卸载程序与注册信息…");
             var uninstallerName = "Uninstall 流光.exe";
             var uninstallerPath = Path.Combine(installDir, uninstallerName);
-            WriteResourceWithRetry("flowlight-uninstaller.exe", uninstallerPath);
+            WriteResourceWithRetry("flowlight-uninstaller.exe", uninstallerPath, installDir);
             TryDelete(Path.Combine(installDir, "Uninstall 流光.inner.exe"));
             TryDelete(Path.Combine(installDir, "resources", "uninstall-helper.bin"));
             var appExe = Path.Combine(installDir, "流光.exe");
@@ -255,10 +303,10 @@ namespace FlowlightInstallerUi
             if (progress != null) progress("安装完成");
         }
 
-        private static void ExtractEntryWithRetry(ZipArchiveEntry entry, string destination)
+        private static void ExtractEntryWithRetry(ZipArchiveEntry entry, string destination, string installDir)
         {
             Exception last = null;
-            for (var attempt = 0; attempt < 6; attempt += 1)
+            for (var attempt = 0; attempt < 20; attempt += 1)
             {
                 try
                 {
@@ -273,17 +321,25 @@ namespace FlowlightInstallerUi
                     entry.ExtractToFile(destination, true);
                     return;
                 }
-                catch (IOException ex) { last = ex; }
-                catch (UnauthorizedAccessException ex) { last = ex; }
-                System.Threading.Thread.Sleep(400);
+                catch (IOException ex)
+                {
+                    last = ex;
+                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    last = ex;
+                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
+                }
+                System.Threading.Thread.Sleep(500);
             }
-            throw new InvalidOperationException("无法写入安装文件（可能正在被流光占用或目录没有写入权限）：" + destination, last);
+            throw new InvalidOperationException("无法写入安装文件（可能正在被流光占用或目录没有写入权限）：" + destination + (last == null ? "" : "；" + last.Message), last);
         }
 
-        private static void WriteResourceWithRetry(string resourceSuffix, string destination)
+        private static void WriteResourceWithRetry(string resourceSuffix, string destination, string installDir)
         {
             Exception last = null;
-            for (var attempt = 0; attempt < 6; attempt += 1)
+            for (var attempt = 0; attempt < 20; attempt += 1)
             {
                 try
                 {
@@ -294,11 +350,19 @@ namespace FlowlightInstallerUi
                     }
                     return;
                 }
-                catch (IOException ex) { last = ex; }
-                catch (UnauthorizedAccessException ex) { last = ex; }
-                System.Threading.Thread.Sleep(400);
+                catch (IOException ex)
+                {
+                    last = ex;
+                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    last = ex;
+                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
+                }
+                System.Threading.Thread.Sleep(500);
             }
-            throw new InvalidOperationException("无法写入卸载程序（可能正在被占用或目录没有写入权限）：" + destination, last);
+            throw new InvalidOperationException("无法写入卸载程序（可能正在被占用或目录没有写入权限）：" + destination + (last == null ? "" : "；" + last.Message), last);
         }
 
         private static string DetectExistingDirForSilent()
