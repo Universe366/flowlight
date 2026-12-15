@@ -377,6 +377,45 @@ namespace FlowlightInstallerUi
             return false;
         }
 
+        internal static bool CloseRunningApp()
+        {
+            var names = new[] { "流光", "Flowlight", "Shizi", "拾字", "liuguang" };
+            foreach (var name in names)
+            {
+                try
+                {
+                    foreach (var process in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            if (process.HasExited) continue;
+                            // 先礼貌地请求关闭主窗口；托盘驻留不退出时再强制结束。
+                            process.CloseMainWindow();
+                            if (!process.WaitForExit(1200))
+                            {
+                                process.Kill();
+                                process.WaitForExit(3000);
+                            }
+                        }
+                        catch
+                        {
+                            // 单个进程关闭失败时继续尝试其他进程，最后通过 IsAppRunning 统一确认。
+                        }
+                        finally
+                        {
+                            process.Dispose();
+                        }
+                    }
+                }
+                catch
+                {
+                    // 枚举失败时继续处理其他进程名。
+                }
+            }
+            try { System.Threading.Thread.Sleep(500); } catch { }
+            return !IsAppRunning();
+        }
+
         private static string DefaultInstallDir()
         {
             var overrideDir = Environment.GetEnvironmentVariable("FLOWLIGHT_INSTALL_DIR");
@@ -654,13 +693,24 @@ namespace FlowlightInstallerUi
         {
             if (IsAppRunning())
             {
-                MessageBox.Show(
+                var choice = MessageBox.Show(
                     this,
-                    "流光正在运行，暂时不能安装。\n\n请先完全退出流光（包括主窗口、随身窗口和托盘图标），然后再点击安装。",
+                    "检测到流光仍在运行。\n\n选择“是”：自动关闭正在运行的流光并继续安装。\n选择“否”：取消安装，稍后手动退出后再试。",
                     "流光安装",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-                return;
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question,
+                    MessageBoxResult.Yes);
+                if (choice != MessageBoxResult.Yes) return;
+                if (!CloseRunningApp())
+                {
+                    MessageBox.Show(
+                        this,
+                        "没能自动关闭流光，请先在任务管理器中结束流光进程（包括托盘图标）后再点击安装。",
+                        "流光安装",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                    return;
+                }
             }
             var dir = (_pathBox.Text ?? "").Trim().Trim('"');
             if (string.IsNullOrWhiteSpace(dir))
