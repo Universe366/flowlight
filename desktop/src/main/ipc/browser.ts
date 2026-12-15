@@ -36,6 +36,7 @@ import {
   updateDownload
 } from '../library';
 import { activeDownloadIds, controlDownload } from '../downloads';
+import { resolveDownloadDir } from '../downloadsHook';
 import { seek } from '../page';
 import { loadSettings, saveSettings, settingsSnapshot } from '../settings';
 import { setZoomTarget } from '../zoomTarget';
@@ -669,12 +670,14 @@ export function registerBrowserIpc(ctx: IpcContext): void {
 
   ipcMain.handle('downloads:reveal-folder', async (): Promise<Result<boolean>> => {
     try {
-      const withPath = listDownloads(300).find((row) => row.path);
+      const withPath = listDownloads(300).find((row) => row.path && fs.existsSync(row.path));
       if (withPath?.path) {
         shell.showItemInFolder(withPath.path);
         return { ok: true, data: true };
       }
-      const error = await shell.openPath(app.getPath('downloads'));
+      const downloadDir = resolveDownloadDir();
+      fs.mkdirSync(downloadDir, { recursive: true });
+      const error = await shell.openPath(downloadDir);
       return error ? { ok: false, error } : { ok: true, data: true };
     } catch (error) {
       return failure<boolean>(error);

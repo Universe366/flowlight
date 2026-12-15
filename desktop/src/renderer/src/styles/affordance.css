@@ -290,6 +290,29 @@ html.is-settings-window .settings-page.is-standalone .settings-page-head {
   padding-bottom: 14px;
 }
 
+/* 主窗口侧栏在窄窗口下不要挤占网页区；网页侧栏工具条也随宽度收紧。 */
+.sidebar {
+  max-width: min(46vw, 420px);
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    max-width: 52vw;
+  }
+
+  .sidebar-web-toolbar {
+    gap: 0;
+  }
+
+  .sidebar-web-toolbar button {
+    width: 21px;
+  }
+
+  .sidebar-web-zoom-value {
+    min-width: 34px;
+  }
+}
+
 
 /* 2026-12: 地址栏右侧工具栏支持拖动排序 / 右键隐藏。 */
 .address-bar .nav-btn { position: relative; }

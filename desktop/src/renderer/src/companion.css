@@ -1578,6 +1578,17 @@ body,
   }
 }
 
+/* 中等宽度也收进「更多」菜单，避免网页工具栏被窗口边缘截断。 */
+@media (min-width: 561px) and (max-width: 720px) {
+  .companion-web-tools {
+    display: none;
+  }
+
+  .companion-web-more {
+    display: inline-grid;
+  }
+}
+
 /* 紧凑头部：标签栏 + 地址栏，速率/缩放收进标签栏右侧，不再占一整行状态栏。 */
 .companion-bar {
   height: 40px;

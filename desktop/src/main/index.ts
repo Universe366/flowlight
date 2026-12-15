@@ -80,6 +80,8 @@ import { bootstrapRenderer, handleCloseRequest } from './windowLifecycle';
 // 实测：开启时 PrePaint 可达 3365ms，关闭后 2ms。必须在 ready 之前设置。
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// 任务栏图标/分组依赖 AppUserModelId；必须在创建窗口前设置，不能等到窗口已显示。
+if (process.platform === 'win32') app.setAppUserModelId('com.shizi.desktop');
 
 // 自定义协议必须在 app ready 之前声明；插件 UI 通过 shizi-plugin:// 加载。
 installPluginScheme();
@@ -166,7 +168,7 @@ function resolveResource(name: string): string | null {
 
 // 所有窗口统一使用流光图标，避免任务栏/窗口标题栏回退到 Electron 默认图标。
 app.on('browser-window-created', (_event, win) => {
-  const iconPath = resolveResource('extension/icons/icon128.png') || resolveResource('tray.png');
+  const iconPath = resolveResource('icon.ico') || resolveResource('extension/icons/icon128.png') || resolveResource('tray.png');
   if (!iconPath) return;
   try {
     win.setIcon(iconPath);

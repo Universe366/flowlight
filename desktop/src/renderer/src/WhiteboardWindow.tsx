@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowDown, ArrowUp, Camera, Check, ChevronsDown, ChevronsUp, Circle, Copy, Diamond, Download, Eraser, ExternalLink, Eye,
-  GitBranch, Hand, ImagePlus, Lock, LockOpen, Map as MapIcon, Maximize, Minus, MousePointer2, MoveRight, Pencil, Plus, Redo2,
+  GitBranch, Hand, House, ImagePlus, Lock, LockOpen, Map as MapIcon, Maximize, Minus, MousePointer2, MoveRight, Pencil, Plus, Redo2,
   RotateCw, Square, StickyNote, Trash2, Type, Undo2, Upload, X, ZoomIn, ZoomOut
 } from 'lucide-react';
 import type { WhiteboardMeta } from '../../shared/types';
@@ -85,6 +85,19 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     reader.onerror = () => reject(new Error('图片读取失败'));
     reader.readAsDataURL(blob);
   });
+}
+
+/** 把截图 data URL 转成 File，避免 fetch(data:) 被 CSP 的 connect-src 拦截。 */
+function dataUrlToFile(dataUrl: string, name = 'screenshot.png'): File {
+  const comma = dataUrl.indexOf(',');
+  if (comma < 0) throw new Error('截图数据无效');
+  const head = dataUrl.slice(0, comma);
+  const body = dataUrl.slice(comma + 1);
+  const mime = /data:([^;]+)/.exec(head)?.[1] || 'image/png';
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new File([bytes], name, { type: mime });
 }
 
 /** 把白板内图片资源迁移到 memo-assets 文件：旧版 data URL 在下次打开该白板时自动转换。 */
@@ -505,6 +518,17 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     setSelectedIds(elementsRef.current.map((item) => item.id));
   }, []);
 
+  const clearBoard = useCallback(() => {
+    if (!elementsRef.current.length) return;
+    if (!window.confirm('确定清空当前白板的全部元素吗？清空后仍可用 Ctrl+Z 撤销。')) return;
+    commitElements([], true);
+    setSelectedIds([]);
+    editBeforeRef.current = null;
+    editingIdRef.current = null;
+    setEditingId(null);
+    flash('已清空白板，可 Ctrl+Z 撤销');
+  }, [commitElements, flash]);
+
   const moveSelectedLayer = useCallback((mode: 'front' | 'back' | 'up' | 'down') => {
     const ids = new Set(selectedIdsRef.current);
     if (!ids.size) return;
@@ -576,7 +600,9 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       let saved: Awaited<ReturnType<NonNullable<typeof window.bsub.memoAddImage>>> | undefined;
       if (window.bsub.memoAddImageFile) {
         saved = await window.bsub.memoAddImageFile(file);
-      } else {
+      }
+      if (!saved?.ok) {
+        // 内存里的 File（截图/粘贴）没有本地路径，退回 base64 保存；CSP 下也不能 fetch(data:)。
         const raw = await readFileAsDataUrl(file);
         const compressed = await compressImageDataUrl(raw);
         saved = await window.bsub.memoAddImage?.(compressed);
@@ -616,9 +642,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         return;
       }
       if (result.action !== 'whiteboard' || !result.dataUrl) return;
-      const blob = await (await fetch(result.dataUrl)).blob();
-      const file = new File([blob], 'screenshot.png', { type: 'image/png' });
-      await addImageFile(file);
+      await addImageFile(dataUrlToFile(result.dataUrl));
     } catch (error) {
       flash('截图导入失败：' + ((error as Error)?.message || '未知错误'));
     } finally {
@@ -1084,6 +1108,11 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         return;
       }
       const mod = event.ctrlKey || event.metaKey;
+      if (mod && (event.key === '0' || event.code === 'Digit0' || event.code === 'Numpad0')) {
+        event.preventDefault();
+        fitView();
+        return;
+      }
       if (mod && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) redo(); else undo();
@@ -1155,7 +1184,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [copySelected, deleteSelected, duplicateSelected, pasteClipboard, redo, selectAllElements, undo]);
+  }, [copySelected, deleteSelected, duplicateSelected, fitView, pasteClipboard, redo, selectAllElements, undo]);
 
   const createBoard = useCallback(async () => {
     setReady(false);
@@ -1613,6 +1642,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
           <button type="button" className="wb-tool-btn" title="重做（Ctrl+Shift+Z）" aria-label="重做" onClick={redo}><Redo2 size={15} /></button>
           <button type="button" className="wb-tool-btn" title="复制选中（Ctrl+D）" aria-label="复制选中" disabled={!hasSelection} onClick={duplicateSelected}><Check size={14} /></button>
           <button type="button" className="wb-tool-btn danger" title="删除选中（Delete）" aria-label="删除选中" disabled={!hasSelection} onClick={deleteSelected}><Trash2 size={15} /></button>
+          <button type="button" className="wb-tool-btn danger" title="清空白板所有元素（可 Ctrl+Z 撤销）" aria-label="清空白板" disabled={!elements.length} onClick={clearBoard}><Eraser size={15} /></button>
         </div>
         {hasSelection ? (
           <div className="wb-tool-group" aria-label="选中对象操作">
@@ -1650,7 +1680,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
           <button type="button" className="wb-tool-btn" title="缩小" aria-label="缩小" onClick={() => zoomBy(0.85)}><ZoomOut size={15} /></button>
           <button type="button" className="wb-zoom-label" title="点击恢复 100%" onClick={() => setViewBoth({ ...view, zoom: 1 })}>{Math.round(view.zoom * 100)}%</button>
           <button type="button" className="wb-tool-btn" title="放大" aria-label="放大" onClick={() => zoomBy(1.18)}><ZoomIn size={15} /></button>
-          <button type="button" className="wb-tool-btn" title="适应全部内容" aria-label="适应全部内容" onClick={fitView}><Maximize size={14} /></button>
+          <button type="button" className="wb-tool-btn" title="归位：适应全部内容并回到内容所在位置（Ctrl+0）" aria-label="归位" onClick={fitView}><House size={15} /></button>
           <button type="button" className="wb-tool-btn" title="全屏预览白板内容" aria-label="全屏预览白板内容" onClick={() => setPreviewOpen(true)}><Eye size={15} /></button>
           <button type="button" className={'wb-tool-btn' + (showMinimap ? ' is-active' : '')} title={showMinimap ? '隐藏缩略导航' : '显示缩略导航'} aria-label="切换缩略导航" aria-pressed={showMinimap} onClick={() => setShowMinimap((value) => !value)}><MapIcon size={15} /></button>
         </div>
@@ -1822,12 +1852,13 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
             className="wb-minimap"
             width={minimap.mapWidth}
             height={minimap.mapHeight}
-            aria-label="白板缩略导航：点击或拖动定位视口"
+            aria-label="白板缩略导航：点击或拖动定位视口，双击归位"
             onPointerDown={jumpToMinimap}
             onPointerMove={(event) => {
               if (event.buttons === 1) jumpToMinimap(event);
             }}
             onWheel={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => { event.stopPropagation(); fitView(); }}
           >
             <rect className="wb-minimap-bg" width={minimap.mapWidth} height={minimap.mapHeight} rx={10} />
             <g transform={`translate(${minimap.offsetX} ${minimap.offsetY}) scale(${minimap.scale})`}>

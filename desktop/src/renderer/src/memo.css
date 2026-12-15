@@ -1312,3 +1312,101 @@ body.is-resizing-memo-side * { cursor: col-resize !important; }
   color: var(--accent-ink);
   font-weight: 650;
 }
+
+/* ---------- 统一图表工作台：模板与属性面板 ---------- */
+.diagram-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.diagram-templates > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.diagram-templates button {
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--memo-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.diagram-templates button:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--memo-line));
+  color: var(--accent);
+}
+
+.diagram-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.diagram-inspector-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.diagram-inspector-field {
+  display: flex;
+  flex: 1 1 130px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.diagram-inspector-field input,
+.diagram-inspector-field select {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--memo-line);
+  border-radius: 8px;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+.diagram-inspector-field input:focus,
+.diagram-inspector-field select:focus {
+  border-color: var(--accent);
+}
+
+.diagram-inspector-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  color: var(--muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.diagram-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.diagram-ai-modify.danger {
+  color: var(--danger, #d64545);
+}
+
+.diagram-ai-modify.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--danger, #d64545) 45%, var(--memo-line));
+  color: var(--danger, #d64545);
+}

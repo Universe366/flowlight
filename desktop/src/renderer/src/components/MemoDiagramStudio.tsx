@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Code2, Copy, Download, GitBranch, ListTree, Plus, Redo2, Sparkles, Trash2, Undo2, X } from 'lucide-react';
-import { DiagramCanvas } from './DiagramCanvas';
-import type { DiagramDirection, DiagramShape, DiagramArrow } from '../lib/memoDiagram';
+import { DiagramCanvas, type DiagramSelection } from './DiagramCanvas';
+import type { DiagramArrow, DiagramDirection, DiagramShape } from '../lib/memoDiagram';
 import {
-  addMindChild, addMindSibling, createFlowNode, defaultFlowDraft, defaultMindDraft,
-  flattenMind, flowDraftToSource, mindmapToSource, newMindId, parseDiagramDraft, removeMindNode, updateMindLabel
-} from '../lib/memoDiagramModel';
-import type { FlowDraft, MindNode } from '../lib/memoDiagramModel';
+  createBlankDoc, docFromSource, docToSource, layoutDoc, nextDocNodeId, treeFromDoc,
+  type DiagramDoc, type DiagramLayoutMode
+} from '../lib/diagramDoc';
 import {
   diagramToSvg, flowchartToMarkdown, mindmapToMarkdown, mindmapToOpml, svgToPngBase64
 } from '../lib/diagramExport';
@@ -34,8 +33,8 @@ const DIRECTIONS: Array<{ value: DiagramDirection; label: string }> = [
 ];
 
 const SHAPES: Array<{ value: DiagramShape; label: string }> = [
-  { value: 'rect', label: '矩形' },
   { value: 'round', label: '圆角' },
+  { value: 'rect', label: '矩形' },
   { value: 'diamond', label: '菱形（判断）' },
   { value: 'circle', label: '圆形' }
 ];
@@ -50,79 +49,104 @@ function safeFileName(value: string): string {
   return (value.trim() || '图表').replace(/[\\/:*?"<>|]/g, '_').slice(0, 48);
 }
 
-/** 可视化图表编辑器：键盘快捷编辑（Tab/Enter/方向键/Backspace）+ 实时预览 + 多格式导出。 */
+function templateDoc(kind: 'mindmap' | 'flowchart' | 'meeting' | 'project'): DiagramDoc {
+  if (kind === 'flowchart') {
+    return {
+      layout: 'flowchart', direction: 'LR',
+      nodes: [
+        { id: 'n1', label: '开始', shape: 'round', tone: 'accent' },
+        { id: 'n2', label: '要做吗？', shape: 'diamond', tone: 'warn' },
+        { id: 'n3', label: '执行步骤', shape: 'rect', tone: 'default' },
+        { id: 'n4', label: '结束', shape: 'round', tone: 'ok' }
+      ],
+      edges: [
+        { from: 'n1', to: 'n2', label: '', style: 'solid', arrow: true },
+        { from: 'n2', to: 'n3', label: '是', style: 'solid', arrow: true },
+        { from: 'n2', to: 'n4', label: '否', style: 'solid', arrow: true },
+        { from: 'n3', to: 'n4', label: '', style: 'solid', arrow: true }
+      ]
+    };
+  }
+  const rootLabel = kind === 'meeting' ? '会议纪要' : kind === 'project' ? '项目计划' : '中心主题';
+  const branches = kind === 'meeting' ? ['议题', '结论', '待办', '负责人'] : kind === 'project' ? ['目标', '里程碑', '分工', '风险'] : ['分支一', '分支二', '分支三'];
+  const nodes: DiagramDoc['nodes'] = [{ id: 'n1', label: rootLabel, shape: 'round', tone: 'accent' }];
+  const edges: DiagramDoc['edges'] = [];
+  branches.forEach((label, index) => {
+    const id = `n${index + 2}`;
+    nodes.push({ id, label, shape: 'round', tone: index % 2 === 0 ? 'default' : 'ok' });
+    edges.push({ from: 'n1', to: id, label: '', style: 'solid', arrow: false });
+    if (index === 0) {
+      nodes.push({ id: `n${branches.length + 2}`, label: '要点 A', shape: 'rect', tone: 'default' });
+      edges.push({ from: id, to: `n${branches.length + 2}`, label: '', style: 'solid', arrow: false });
+      nodes.push({ id: `n${branches.length + 3}`, label: '要点 B', shape: 'rect', tone: 'default' });
+      edges.push({ from: id, to: `n${branches.length + 3}`, label: '', style: 'solid', arrow: false });
+    }
+  });
+  return { layout: 'mindmap', direction: 'LR', nodes, edges };
+}
+
+const TEMPLATES: Array<{ id: 'mindmap' | 'flowchart' | 'meeting' | 'project'; label: string }> = [
+  { id: 'mindmap', label: '思维导图' },
+  { id: 'flowchart', label: '流程图' },
+  { id: 'meeting', label: '会议纪要' },
+  { id: 'project', label: '项目计划' }
+];
+
+/** 统一图表工作台：同一份节点/连线数据，可在思维导图与流程图布局之间切换。 */
 export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, saveLabel, onInsertWhiteboard }: Props) {
-  const initial = useMemo(() => parseDiagramDraft(source || ''), [source]);
-  const [mode, setMode] = useState<'flowchart' | 'mindmap'>(initial.kind);
-  const [flow, setFlow] = useState<FlowDraft>(() => (initial.kind === 'flowchart' ? initial.flow : defaultFlowDraft()));
-  const [mind, setMind] = useState<MindNode>(() => (initial.kind === 'mindmap' ? initial.mind : defaultMindDraft()));
+  const initial = useMemo(() => docFromSource(source || ''), [source]);
+  const [doc, setDoc] = useState<DiagramDoc>(initial);
+  const [selected, setSelected] = useState<DiagramSelection | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportStatus, setExportStatus] = useState('');
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiStatus, setAiStatus] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'visual' | 'source'>('visual');
   const [sourceDraft, setSourceDraft] = useState('');
   const [sourceStatus, setSourceStatus] = useState('');
-  const historyRef = useRef<Array<{ mode: 'flowchart' | 'mindmap'; flow: FlowDraft; mind: MindNode }>>([]);
-  const futureRef = useRef<Array<{ mode: 'flowchart' | 'mindmap'; flow: FlowDraft; mind: MindNode }>>([]);
-  const lastSnapshotRef = useRef({ mode, flow, mind });
+  const historyRef = useRef<DiagramDoc[]>([]);
+  const futureRef = useRef<DiagramDoc[]>([]);
+  const lastDocRef = useRef(doc);
   const applyingHistoryRef = useRef(false);
-  const inputRefs = useRef<Map<string, HTMLInputElement>>(new Map());
-  const sourceText = mode === 'flowchart' ? flowDraftToSource(flow) : mindmapToSource(mind);
-  const mindRows = useMemo(() => flattenMind(mind), [mind]);
 
-  // 记录图表编辑历史：任何节点/连线/布局改动都可以 Ctrl+Z 撤销。
+  const layout = useMemo(() => layoutDoc(doc), [doc]);
+  const sourceText = useMemo(() => docToSource(doc), [doc]);
+
   useEffect(() => {
     if (applyingHistoryRef.current) {
       applyingHistoryRef.current = false;
-      lastSnapshotRef.current = { mode, flow, mind };
+      lastDocRef.current = doc;
       return;
     }
-    const prev = lastSnapshotRef.current;
-    if (prev.mode !== mode) {
-      lastSnapshotRef.current = { mode, flow, mind };
-      return;
-    }
-    if (prev.flow === flow && prev.mind === mind) return;
-    historyRef.current.push(prev);
+    if (lastDocRef.current === doc) return;
+    historyRef.current.push(lastDocRef.current);
     if (historyRef.current.length > 80) historyRef.current.shift();
     futureRef.current = [];
-    lastSnapshotRef.current = { mode, flow, mind };
-  }, [mode, flow, mind]);
+    lastDocRef.current = doc;
+  }, [doc]);
 
   const undo = useCallback(() => {
     const prev = historyRef.current.pop();
     if (!prev) return;
-    futureRef.current.push({ mode, flow, mind });
+    futureRef.current.push(doc);
     applyingHistoryRef.current = true;
-    setMode(prev.mode);
-    setFlow(prev.flow);
-    setMind(prev.mind);
-    setSelectedId(null);
-  }, [mode, flow, mind]);
+    setDoc(prev);
+    setSelected(null);
+    setEditingId(null);
+  }, [doc]);
 
   const redo = useCallback(() => {
     const next = futureRef.current.pop();
     if (!next) return;
-    historyRef.current.push({ mode, flow, mind });
+    historyRef.current.push(doc);
     applyingHistoryRef.current = true;
-    setMode(next.mode);
-    setFlow(next.flow);
-    setMind(next.mind);
-    setSelectedId(null);
-  }, [mode, flow, mind]);
+    setDoc(next);
+    setSelected(null);
+    setEditingId(null);
+  }, [doc]);
 
-  const focusInput = (id: string) => {
-    window.setTimeout(() => {
-      const input = inputRefs.current.get(id);
-      if (!input) return;
-      input.focus();
-      input.select();
-      input.scrollIntoView?.({ block: 'nearest' });
-    }, 0);
-  };
   const flash = (message: string) => {
     setExportStatus(message);
     window.setTimeout(() => setExportStatus((current) => (current === message ? '' : current)), 2200);
@@ -131,21 +155,21 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (viewMode === 'source') { setViewMode('visual'); return; }
         event.preventDefault();
         onClose();
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key === 'Enter') {
         event.preventDefault();
-        onSave(mode === 'flowchart' ? flowDraftToSource(flow) : mindmapToSource(mind));
+        onSave(docToSource(doc));
         return;
       }
-      const mod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (mod && key === 'z') {
         event.preventDefault();
-        if (event.shiftKey) redo();
-        else undo();
+        if (event.shiftKey) redo(); else undo();
         return;
       }
       if (mod && key === 'y') {
@@ -155,9 +179,138 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [flow, mind, mode, onClose, onSave, redo, undo]);
+  }, [doc, onClose, onSave, redo, undo, viewMode]);
 
-  const patchFlow = (updater: (draft: FlowDraft) => FlowDraft) => setFlow((current) => updater(current));
+  const selectedNode = selected?.type === 'node' ? doc.nodes.find((node) => node.id === selected.id) || null : null;
+  const selectedEdgeIndex = selected?.type === 'edge' ? doc.edges.findIndex((edge) => edge.from === selected.from && edge.to === selected.to) : -1;
+  const selectedEdge = selectedEdgeIndex >= 0 ? doc.edges[selectedEdgeIndex] : null;
+
+  const addChildNode = (parentId?: string) => {
+    const parent = parentId || doc.nodes[0]?.id;
+    if (!parent) {
+      const fresh = createBlankDoc(doc.layout);
+      setDoc(fresh);
+      setSelected({ type: 'node', id: fresh.nodes[0].id });
+      setEditingId(fresh.nodes[0].id);
+      return;
+    }
+    const id = nextDocNodeId(doc.nodes);
+    const node: DiagramDoc['nodes'][number] = {
+      id,
+      label: '新节点',
+      shape: doc.layout === 'mindmap' ? 'round' : 'rect',
+      tone: 'default'
+    };
+    setDoc((prev) => ({
+      ...prev,
+      nodes: [...prev.nodes, node],
+      edges: [...prev.edges, { from: parent, to: id, label: '', style: 'solid' as const, arrow: prev.layout === 'flowchart' }]
+    }));
+    setSelected({ type: 'node', id });
+    setEditingId(id);
+  };
+
+  const addSiblingNode = (nodeId?: string) => {
+    if (!nodeId) { addChildNode(); return; }
+    const incoming = doc.edges.find((edge) => edge.to === nodeId);
+    if (!incoming) { addChildNode(nodeId); return; }
+    addChildNode(incoming.from);
+  };
+
+  const addConnection = (from: string, to: string) => {
+    if (!from || !to || from === to) return;
+    setDoc((prev) => {
+      if (prev.edges.some((edge) => edge.from === from && edge.to === to)) return prev;
+      return { ...prev, edges: [...prev.edges, { from, to, label: '', style: 'solid', arrow: prev.layout === 'flowchart' }] };
+    });
+  };
+
+  const deleteSelection = () => {
+    if (!selected) return;
+    if (selected.type === 'node') {
+      setDoc((prev) => {
+        const nodes = prev.nodes.filter((node) => node.id !== selected.id);
+        const edges = prev.edges.filter((edge) => edge.from !== selected.id && edge.to !== selected.id);
+        if (!nodes.length) return prev;
+        return { ...prev, nodes, edges };
+      });
+      setSelected(null);
+      setEditingId(null);
+      return;
+    }
+    setDoc((prev) => ({ ...prev, edges: prev.edges.filter((edge) => !(edge.from === selected.from && edge.to === selected.to)) }));
+    setSelected(null);
+  };
+
+  const changeLabel = (id: string, label: string) => {
+    setDoc((prev) => ({ ...prev, nodes: prev.nodes.map((node) => (node.id === id ? { ...node, label: label.trim() || '未命名' } : node)) }));
+  };
+
+  const changeShape = (id: string, shape: DiagramShape) => {
+    setDoc((prev) => ({ ...prev, nodes: prev.nodes.map((node) => (node.id === id ? { ...node, shape } : node)) }));
+  };
+
+  const changeEdge = (patch: Partial<DiagramDoc['edges'][number]>) => {
+    if (selectedEdgeIndex < 0) return;
+    setDoc((prev) => ({ ...prev, edges: prev.edges.map((edge, index) => (index === selectedEdgeIndex ? { ...edge, ...patch } : edge)) }));
+  };
+
+  const changeLayout = (layoutMode: DiagramLayoutMode) => {
+    setDoc((prev) => (prev.layout === layoutMode ? prev : { ...prev, layout: layoutMode }));
+    setSelected(null);
+    setEditingId(null);
+  };
+
+  const applyTemplate = (kind: 'mindmap' | 'flowchart' | 'meeting' | 'project') => {
+    setDoc(templateDoc(kind));
+    setSelected(null);
+    setEditingId(null);
+    setViewMode('visual');
+  };
+
+  const applySource = () => {
+    const text = sourceDraft.trim();
+    if (!/^(?:flowchart|graph|mindmap)\b/i.test(text)) {
+      setSourceStatus('源码需要以 flowchart / graph / mindmap 开头');
+      return;
+    }
+    const next = docFromSource(text);
+    if (!next.nodes.length) {
+      setSourceStatus('没有解析到任何节点');
+      return;
+    }
+    setDoc(next);
+    setViewMode('visual');
+    setSelected(null);
+    setEditingId(null);
+    setSourceStatus('');
+    flash('已应用 Mermaid 源码');
+  };
+
+  const onCanvasKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (selected?.type === 'node') {
+      if (event.key === 'Tab') { event.preventDefault(); addChildNode(selected.id); return; }
+      if (event.key === 'Enter') { event.preventDefault(); addSiblingNode(selected.id); return; }
+      if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); deleteSelection(); return; }
+      if (event.key === 'F2') { event.preventDefault(); setEditingId(selected.id); return; }
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        const index = doc.nodes.findIndex((node) => node.id === selected.id);
+        const next = doc.nodes[index + (event.key === 'ArrowUp' ? -1 : 1)];
+        if (next) { event.preventDefault(); setSelected({ type: 'node', id: next.id }); }
+        return;
+      }
+    }
+    if (selected?.type === 'edge' && (event.key === 'Delete' || event.key === 'Backspace')) {
+      event.preventDefault();
+      deleteSelection();
+      return;
+    }
+    if (!selected && (event.key === 'Tab' || event.key === 'Enter')) {
+      event.preventDefault();
+      addChildNode();
+    }
+  };
 
   const runAi = async (action: 'generate' | 'modify') => {
     const prompt = aiPrompt.trim();
@@ -170,23 +323,19 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
     setAiStatus(action === 'modify' ? 'AI 正在修改当前图表…' : 'AI 正在生成图表…');
     try {
       const res = await window.bsub.diagramAi({
-        kind: mode,
+        kind: doc.layout,
         prompt,
         action,
         ...(action === 'modify' ? { source: sourceText } : {})
       });
       if (!res.ok) throw new Error(res.error);
-      const draft = parseDiagramDraft(res.data.source);
-      setMode(res.data.kind);
-      if (res.data.kind === 'mindmap') {
-        if (draft.kind !== 'mindmap' || !draft.mind.label) throw new Error('AI 返回的思维导图无法解析');
-        setMind(draft.mind);
-      } else {
-        if (draft.kind !== 'flowchart' || !draft.flow.nodes.length) throw new Error('AI 返回的流程图无法解析');
-        setFlow(draft.flow);
-      }
+      const next = docFromSource(res.data.source);
+      if (!next.nodes.length) throw new Error('AI 返回的图表无法解析');
+      setDoc(next);
+      setSelected(null);
+      setEditingId(null);
       setAiPrompt('');
-      setAiStatus('已应用 AI 结果，可继续手动调整后保存');
+      setAiStatus('已应用 AI 结果，可继续在画布上调整');
     } catch (error) {
       setAiStatus('AI 失败：' + ((error as Error)?.message || '未知错误'));
     } finally {
@@ -194,233 +343,8 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
     }
   };
 
-  const addFlowNode = () => {
-    const node = createFlowNode(flow.nodes, `步骤 ${flow.nodes.length + 1}`, 'round');
-    const previous = flow.nodes[flow.nodes.length - 1];
-    setFlow((current) => ({
-      ...current,
-      nodes: [...current.nodes, node],
-      edges: previous
-        ? [...current.edges, { from: previous.id, to: node.id, label: '', style: 'solid', arrow: true }]
-        : current.edges
-    }));
-    setSelectedId(node.id);
-    focusInput(node.id);
-  };
-
-  const addFlowBranch = (fromId?: string) => {
-    const node = createFlowNode(flow.nodes, '分支', 'rect');
-    setFlow((current) => ({
-      ...current,
-      nodes: [...current.nodes, node],
-      edges: fromId
-        ? [...current.edges, { from: fromId, to: node.id, label: '', style: 'solid', arrow: true }]
-        : current.edges
-    }));
-    setSelectedId(node.id);
-    focusInput(node.id);
-  };
-
-  const addFlowEdge = () => {
-    setFlow((current) => {
-      if (current.nodes.length < 2) return current;
-      const from = current.nodes[current.nodes.length - 2];
-      const to = current.nodes[current.nodes.length - 1];
-      return { ...current, edges: [...current.edges, { from: from.id, to: to.id, label: '', style: 'solid', arrow: true }] };
-    });
-  };
-
-  const removeFlowNode = (id: string) => {
-    const index = flow.nodes.findIndex((node) => node.id === id);
-    const fallback = flow.nodes[index - 1] || flow.nodes[index + 1];
-    setFlow((current) => {
-      if (current.nodes.length <= 1) return current;
-      return {
-        ...current,
-        nodes: current.nodes.filter((node) => node.id !== id),
-        edges: current.edges.filter((edge) => edge.from !== id && edge.to !== id)
-      };
-    });
-    if (fallback) {
-      setSelectedId(fallback.id);
-      focusInput(fallback.id);
-    }
-  };
-
-  const patchFlowEdge = (index: number, patch: Partial<FlowDraft['edges'][number]>) => {
-    patchFlow((current) => ({ ...current, edges: current.edges.map((edge, i) => (i === index ? { ...edge, ...patch } : edge)) }));
-  };
-
-  const removeFlowEdge = (index: number) => {
-    patchFlow((current) => ({ ...current, edges: current.edges.filter((_, i) => i !== index) }));
-  };
-
-  const applySource = () => {
-    const text = sourceDraft.trim();
-    if (!/^(?:flowchart|graph|mindmap)\b/i.test(text)) {
-      setSourceStatus('源码需要以 flowchart / graph / mindmap 开头');
-      return;
-    }
-    const draft = parseDiagramDraft(text);
-    if (draft.kind === 'mindmap') {
-      setMode('mindmap');
-      setMind(draft.mind);
-    } else {
-      if (!draft.flow.nodes.length) {
-        setSourceStatus('没有解析到任何节点');
-        return;
-      }
-      setMode('flowchart');
-      setFlow(draft.flow);
-    }
-    setViewMode('visual');
-    setSelectedId(null);
-    setSourceStatus('');
-    flash('已应用 Mermaid 源码');
-  };
-
-  const onCanvasKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.nativeEvent.isComposing) return;
-    if (mode === 'flowchart') {
-      if (event.key === 'Enter' || event.key === 'Tab') {
-        event.preventDefault();
-        addFlowBranch(selectedId || undefined);
-        return;
-      }
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        if (selectedId && flow.nodes.length > 1) {
-          event.preventDefault();
-          removeFlowNode(selectedId);
-        }
-        return;
-      }
-      if (event.key === 'F2' && selectedId) {
-        event.preventDefault();
-        focusInput(selectedId);
-        return;
-      }
-      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-        const index = flow.nodes.findIndex((node) => node.id === selectedId);
-        const next = flow.nodes[index + (event.key === 'ArrowUp' ? -1 : 1)];
-        if (next) {
-          event.preventDefault();
-          setSelectedId(next.id);
-        }
-      }
-      return;
-    }
-    if (event.key === 'Tab' || (event.key === 'Enter' && (!selectedId || selectedId === mind.id))) {
-      event.preventDefault();
-      const id = newMindId();
-      const parentId = selectedId || mind.id;
-      setMind((current) => addMindChild(current, parentId, '新分支', id));
-      setSelectedId(id);
-      focusInput(id);
-      return;
-    }
-    if (event.key === 'Enter' && selectedId) {
-      event.preventDefault();
-      const id = newMindId();
-      setMind((current) => addMindSibling(current, selectedId, '新分支', id));
-      setSelectedId(id);
-      focusInput(id);
-      return;
-    }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && selectedId && selectedId !== mind.id) {
-      event.preventDefault();
-      const index = mindRows.findIndex((row) => row.node.id === selectedId);
-      const fallback = mindRows[Math.max(0, index - 1)]?.node.id || mind.id;
-      setMind((current) => removeMindNode(current, selectedId));
-      setSelectedId(fallback);
-      focusInput(fallback);
-      return;
-    }
-    if (event.key === 'F2' && selectedId) {
-      event.preventDefault();
-      focusInput(selectedId);
-      return;
-    }
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      const index = mindRows.findIndex((row) => row.node.id === selectedId);
-      const next = mindRows[index + (event.key === 'ArrowUp' ? -1 : 1)];
-      if (next) {
-        event.preventDefault();
-        setSelectedId(next.node.id);
-      }
-    }
-  };
-
-  const focusMindRow = (index: number) => {
-    const row = mindRows[index];
-    if (row) focusInput(row.node.id);
-  };
-
-  const onMindKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>, item: (typeof mindRows)[number], index: number) => {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      const id = newMindId();
-      setMind((current) => addMindChild(current, item.node.id, '新分支', id));
-      focusInput(id);
-      return;
-    }
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      const id = newMindId();
-      setMind((current) => addMindSibling(current, item.node.id, '新分支', id));
-      focusInput(id);
-      return;
-    }
-    if (event.key === 'Backspace' && !item.node.label.trim() && item.depth > 0) {
-      event.preventDefault();
-      const fallback = mindRows[index - 1]?.node.id || item.parentId;
-      setMind((current) => removeMindNode(current, item.node.id));
-      if (fallback) focusInput(fallback);
-      return;
-    }
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      focusMindRow(index + (event.key === 'ArrowUp' ? -1 : 1));
-    }
-  };
-
-  const onFlowKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>, nodeId: string, index: number) => {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      const node = createFlowNode(flow.nodes, '新步骤', 'round');
-      setFlow((current) => ({
-        ...current,
-        nodes: [...current.nodes, node],
-        edges: [...current.edges, { from: nodeId, to: node.id, label: '', style: 'solid', arrow: true }]
-      }));
-      focusInput(node.id);
-      return;
-    }
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      addFlowBranch(nodeId);
-      return;
-    }
-    if (event.key === 'Backspace' && !(flow.nodes[index]?.label || '').trim() && flow.nodes.length > 1) {
-      event.preventDefault();
-      removeFlowNode(nodeId);
-      return;
-    }
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      const target = flow.nodes[index + (event.key === 'ArrowUp' ? -1 : 1)];
-      if (target) focusInput(target.id);
-    }
-  };
-
   const saveExport = async (content: string, filename: string, filters: Array<{ name: string; extensions: string[] }>, encoding?: 'base64') => {
-    const res = await window.bsub.saveTextFile?.({
-      content,
-      filename,
-      filters,
-      ...(encoding ? { encoding } : {})
-    });
+    const res = await window.bsub.saveTextFile?.({ content, filename, filters, ...(encoding ? { encoding } : {}) });
     if (res?.ok && !('canceled' in res.data)) flash('已导出 ' + filename);
     else if (res && !res.ok) flash('导出失败：' + res.error);
     else setExportStatus('');
@@ -430,7 +354,7 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
     setExportOpen(false);
     try {
       const svg = diagramToSvg(sourceText);
-      const base = safeFileName(mode === 'mindmap' ? mind.label : '流程图');
+      const base = safeFileName(doc.layout === 'mindmap' ? doc.nodes[0]?.label || '思维导图' : doc.nodes[0]?.label || '流程图');
       if (format === 'copy') {
         await navigator.clipboard?.writeText(sourceText);
         flash('已复制 Mermaid 源码');
@@ -452,20 +376,17 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
         return;
       }
       if (format === 'md') {
-        const content = mode === 'mindmap' ? mindmapToMarkdown(mind) : flowchartToMarkdown(sourceText);
+        const content = doc.layout === 'mindmap' ? mindmapToMarkdown(treeFromDoc(doc)) : flowchartToMarkdown(sourceText);
         await saveExport(content, base + '.md', [{ name: 'Markdown', extensions: ['md'] }]);
         return;
       }
       if (format === 'opml') {
-        if (mode !== 'mindmap') throw new Error('只有思维导图支持导出 OPML');
-        await saveExport(mindmapToOpml(mind), base + '.opml', [{ name: 'OPML 大纲', extensions: ['opml'] }]);
+        if (doc.layout !== 'mindmap') throw new Error('只有思维导图布局支持导出 OPML');
+        await saveExport(mindmapToOpml(treeFromDoc(doc)), base + '.opml', [{ name: 'OPML 大纲', extensions: ['opml'] }]);
         return;
       }
       if (format === 'json') {
-        const payload = mode === 'mindmap'
-          ? { type: 'mindmap', version: 1, root: mind }
-          : { type: 'flowchart', version: 1, ...flow };
-        await saveExport(JSON.stringify(payload, null, 2), base + '.json', [{ name: 'JSON 数据', extensions: ['json'] }]);
+        await saveExport(JSON.stringify({ type: doc.layout, version: 1, doc }, null, 2), base + '.json', [{ name: 'JSON 数据', extensions: ['json'] }]);
       }
     } catch (error) {
       flash('导出失败：' + ((error as Error)?.message || '未知错误'));
@@ -478,15 +399,15 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
         <header className="diagram-studio-head">
           <div className="diagram-studio-title">
             <span>{isNew ? '新建图表' : '编辑图表'}</span>
-            <strong>流程图 / 思维导图</strong>
+            <strong>图表工作台</strong>
           </div>
-          <div className="diagram-studio-modes" role="tablist">
-            <button type="button" role="tab" aria-selected={mode === 'flowchart'} className={mode === 'flowchart' ? 'is-active' : ''} onClick={() => { setMode('flowchart'); setSelectedId(null); setViewMode('visual'); }}><GitBranch size={13} /> 流程图</button>
-            <button type="button" role="tab" aria-selected={mode === 'mindmap'} className={mode === 'mindmap' ? 'is-active' : ''} onClick={() => { setMode('mindmap'); setSelectedId(null); setViewMode('visual'); }}><ListTree size={13} /> 思维导图</button>
+          <div className="diagram-studio-modes" role="tablist" aria-label="布局方式">
+            <button type="button" role="tab" aria-selected={doc.layout === 'mindmap'} className={doc.layout === 'mindmap' ? 'is-active' : ''} onClick={() => changeLayout('mindmap')}><ListTree size={13} /> 思维导图</button>
+            <button type="button" role="tab" aria-selected={doc.layout === 'flowchart'} className={doc.layout === 'flowchart' ? 'is-active' : ''} onClick={() => changeLayout('flowchart')}><GitBranch size={13} /> 流程图</button>
           </div>
           <div className="diagram-view-modes" role="tablist" aria-label="编辑视图">
             <button type="button" className={viewMode === 'visual' ? 'is-active' : ''} onClick={() => { if (viewMode === 'source') applySource(); else setViewMode('visual'); }}>可视化</button>
-            <button type="button" className={viewMode === 'source' ? 'is-active' : ''} onClick={() => { setSourceDraft(sourceText); setSourceStatus(''); setViewMode('source'); setSelectedId(null); }}><Code2 size={12} /> 源码</button>
+            <button type="button" className={viewMode === 'source' ? 'is-active' : ''} onClick={() => { setSourceDraft(sourceText); setSourceStatus(''); setViewMode('source'); setSelected(null); setEditingId(null); }}><Code2 size={12} /> 源码</button>
           </div>
           <button type="button" className="diagram-studio-iconbtn" title="撤销（Ctrl+Z）" aria-label="撤销" onClick={undo}><Undo2 size={14} /></button>
           <button type="button" className="diagram-studio-iconbtn" title="重做（Ctrl+Shift+Z）" aria-label="重做" onClick={redo}><Redo2 size={14} /></button>
@@ -500,7 +421,7 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
                 <button type="button" role="menuitem" onClick={() => void runExport('svg')}>SVG 矢量图</button>
                 <button type="button" role="menuitem" onClick={() => void runExport('mermaid')}>Mermaid 源码</button>
                 <button type="button" role="menuitem" onClick={() => void runExport('md')}>Markdown</button>
-                {mode === 'mindmap' ? <button type="button" role="menuitem" onClick={() => void runExport('opml')}>OPML 大纲</button> : null}
+                {doc.layout === 'mindmap' ? <button type="button" role="menuitem" onClick={() => void runExport('opml')}>OPML 大纲</button> : null}
                 <button type="button" role="menuitem" onClick={() => void runExport('json')}>JSON 数据</button>
                 <button type="button" role="menuitem" onClick={() => void runExport('copy')}><Copy size={11} /> 复制 Mermaid 源码</button>
               </div>
@@ -510,7 +431,7 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
         </header>
 
         <div className="diagram-studio-body">
-          <div className="diagram-studio-preview" aria-label="图表预览">
+          <div className="diagram-studio-preview" aria-label="图表画布">
             {viewMode === 'source' ? (
               <div className="diagram-source-editor">
                 <textarea
@@ -535,31 +456,18 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
             ) : (
               <>
                 <DiagramCanvas
-                  mode={mode}
-                  flow={flow}
-                  mind={mind}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
+                  doc={doc}
+                  layout={layout}
+                  selected={selected}
+                  onSelect={setSelected}
+                  editingId={editingId}
+                  onEditingChange={setEditingId}
+                  onLabelChange={changeLabel}
+                  onCreateEdge={addConnection}
+                  onAddNode={() => addChildNode()}
                   onKeyDown={onCanvasKeyDown}
-                  onLabelChange={(id, label) => {
-                    if (mode === 'flowchart') {
-                      setFlow((current) => ({
-                        ...current,
-                        nodes: current.nodes.map((node) => (node.id === id ? { ...node, label } : node))
-                      }));
-                    } else {
-                      setMind((current) => updateMindLabel(current, id, label));
-                    }
-                  }}
-                  onCreateEdge={(from, to) => {
-                    setFlow((current) =>
-                      current.edges.some((edge) => edge.from === from && edge.to === to)
-                        ? current
-                        : { ...current, edges: [...current.edges, { from, to, label: '', style: 'solid', arrow: true }] }
-                    );
-                  }}
                 />
-                <p className="diagram-canvas-hint">点击节点选中 · 双击原地改名 · 拖动节点右侧圆点可连线 · Enter/Tab 添加 · Delete 删除</p>
+                <p className="diagram-canvas-hint">双击空白处新建节点 · 双击节点改名 · 拖右侧圆点连线 · 选中后 Tab 子节点 / Enter 同级 / Delete 删除 / F2 改名</p>
               </>
             )}
           </div>
@@ -570,7 +478,7 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
               <div className="diagram-ai-box">
                 <textarea
                   value={aiPrompt}
-                  placeholder={mode === 'mindmap' ? '例如：做一份「周末旅行计划」思维导图，含交通、住宿、行李、预算四个分支' : '例如：用户登录流程，含验证码校验与失败重试'}
+                  placeholder={doc.layout === 'mindmap' ? '例如：做一份「周末旅行计划」思维导图，含交通、住宿、行李、预算四个分支' : '例如：用户登录流程，含验证码校验与失败重试'}
                   aria-label="AI 图表描述或修改要求"
                   rows={2}
                   onChange={(event) => setAiPrompt(event.target.value)}
@@ -592,149 +500,108 @@ export function MemoDiagramStudio({ source, isNew, onSave, onClose, embedded, sa
               </div>
               {aiStatus ? <p className="diagram-studio-tip diagram-ai-status">{aiStatus}</p> : null}
             </section>
-            {mode === 'flowchart' ? (
-              <>
-                <div className="diagram-studio-toolbar">
-                  <label>
-                    <span>方向</span>
-                    <select value={flow.direction} onChange={(event) => patchFlow((current) => ({ ...current, direction: event.target.value as DiagramDirection }))}>
-                      {DIRECTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+
+            <div className="diagram-studio-toolbar">
+              <label>
+                <span>布局</span>
+                <select value={doc.layout} onChange={(event) => changeLayout(event.target.value as DiagramLayoutMode)}>
+                  <option value="mindmap">思维导图（树形）</option>
+                  <option value="flowchart">流程图</option>
+                </select>
+              </label>
+              {doc.layout === 'flowchart' ? (
+                <label>
+                  <span>方向</span>
+                  <select value={doc.direction} onChange={(event) => setDoc((prev) => ({ ...prev, direction: event.target.value as DiagramDirection }))}>
+                    {DIRECTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              <span className="diagram-studio-grow" />
+              <button type="button" className="diagram-studio-add" onClick={() => addChildNode(selectedNode?.id)}><Plus size={12} /> 添加节点</button>
+              <button type="button" className="diagram-ai-modify" onClick={() => addSiblingNode(selectedNode?.id)} disabled={!selectedNode}>添加同级</button>
+            </div>
+
+            <div className="diagram-templates" aria-label="模板">
+              <span>模板</span>
+              {TEMPLATES.map((item) => (
+                <button key={item.id} type="button" onClick={() => applyTemplate(item.id)}>{item.label}</button>
+              ))}
+            </div>
+
+            {selectedNode ? (
+              <section className="diagram-studio-section">
+                <h4>选中的节点</h4>
+                <div className="diagram-inspector">
+                  <label className="diagram-inspector-field">
+                    <span>文字</span>
+                    <input value={selectedNode.label} aria-label="节点文字" onChange={(event) => changeLabel(selectedNode.id, event.target.value)} />
+                  </label>
+                  <label className="diagram-inspector-field">
+                    <span>形状</span>
+                    <select value={selectedNode.shape} aria-label="节点形状" onChange={(event) => changeShape(selectedNode.id, event.target.value as DiagramShape)}>
+                      {SHAPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   </label>
-                  <span className="diagram-studio-grow" />
-                  <button type="button" className="diagram-studio-add" onClick={addFlowNode}><Plus size={12} /> 添加步骤</button>
-                  <button type="button" className="diagram-studio-add" onClick={addFlowEdge} disabled={flow.nodes.length < 2}><Plus size={12} /> 添加连线</button>
-                </div>
-                <p className="diagram-studio-tip">键盘快捷：在节点文字里按 <kbd>Enter</kbd> 直接连出下一步，<kbd>Tab</kbd> 添加分支，<kbd>↑</kbd><kbd>↓</kbd> 切换节点，清空文字后 <kbd>Backspace</kbd> 删除节点。</p>
-
-                <section className="diagram-studio-section">
-                  <h4>节点</h4>
-                  <div className="diagram-node-list">
-                    {flow.nodes.map((node, nodeIndex) => (
-                      <div key={node.id} className="diagram-node-row">
-                        <span className="diagram-id">{node.id}</span>
-                        <input
-                          ref={(el) => {
-                            if (el) inputRefs.current.set(node.id, el);
-                            else inputRefs.current.delete(node.id);
-                          }}
-                          value={node.label}
-                          aria-label={'节点 ' + node.id + ' 文本'}
-                          placeholder="节点文字"
-                          onChange={(event) => patchFlow((current) => ({
-                            ...current,
-                            nodes: current.nodes.map((item) => (item.id === node.id ? { ...item, label: event.target.value } : item))
-                          }))}
-                          onKeyDown={(event) => onFlowKeyDown(event, node.id, nodeIndex)}
-                        />
-                        <select
-                          value={node.shape}
-                          aria-label={'节点 ' + node.id + ' 形状'}
-                          onChange={(event) => patchFlow((current) => ({
-                            ...current,
-                            nodes: current.nodes.map((item) => (item.id === node.id ? { ...item, shape: event.target.value as DiagramShape } : item))
-                          }))}
-                        >
-                          {SHAPES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                        </select>
-                        <button type="button" className="diagram-row-remove" title="删除节点" aria-label={'删除节点 ' + node.id} disabled={flow.nodes.length <= 1} onClick={() => removeFlowNode(node.id)}><Trash2 size={12} /></button>
-                      </div>
-                    ))}
+                  <div className="diagram-inspector-actions">
+                    <button type="button" className="diagram-studio-add" onClick={() => addChildNode(selectedNode.id)}><Plus size={12} /> 子节点（Tab）</button>
+                    <button type="button" className="diagram-ai-modify" onClick={() => addSiblingNode(selectedNode.id)}><Plus size={12} /> 同级（Enter）</button>
+                    <button type="button" className="diagram-ai-modify" onClick={() => setEditingId(selectedNode.id)}>改名（F2）</button>
+                    <button type="button" className="diagram-ai-modify danger" onClick={deleteSelection}><Trash2 size={12} /> 删除</button>
                   </div>
-                </section>
-
-                <section className="diagram-studio-section">
-                  <h4>连线</h4>
-                  {flow.edges.length ? (
-                    <div className="diagram-edge-list">
-                      {flow.edges.map((edge, index) => (
-                        <div key={index} className="diagram-edge-row">
-                          <select aria-label={'连线 ' + (index + 1) + ' 起点'} value={edge.from} onChange={(event) => patchFlowEdge(index, { from: event.target.value })}>
-                            {flow.nodes.map((node) => <option key={node.id} value={node.id}>{node.id} · {node.label || '未命名'}</option>)}
-                          </select>
-                          <span className="diagram-edge-arrow" aria-hidden>→</span>
-                          <select aria-label={'连线 ' + (index + 1) + ' 终点'} value={edge.to} onChange={(event) => patchFlowEdge(index, { to: event.target.value })}>
-                            {flow.nodes.map((node) => <option key={node.id} value={node.id}>{node.id} · {node.label || '未命名'}</option>)}
-                          </select>
-                          <input aria-label={'连线 ' + (index + 1) + ' 标签'} value={edge.label} placeholder="标签（可选）" onChange={(event) => patchFlowEdge(index, { label: event.target.value })} />
-                          <select aria-label={'连线 ' + (index + 1) + ' 线型'} value={edge.style} onChange={(event) => patchFlowEdge(index, { style: event.target.value as DiagramArrow })}>
-                            {EDGE_STYLES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                          </select>
-                          <label className="diagram-edge-arrow-toggle">
-                            <input type="checkbox" checked={edge.arrow} onChange={(event) => patchFlowEdge(index, { arrow: event.target.checked })} />
-                            箭头
-                          </label>
-                          <button type="button" className="diagram-row-remove" title="删除连线" aria-label={'删除连线 ' + (index + 1)} onClick={() => removeFlowEdge(index)}><Trash2 size={12} /></button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="diagram-studio-tip">还没有连线；在节点的文字框里按 Enter 就会自动添加下一个节点并连好箭头。</p>
-                  )}
-                </section>
-              </>
-            ) : (
-              <>
-                <div className="diagram-studio-toolbar">
-                  <label className="diagram-mind-root">
-                    <span>中心主题</span>
-                    <input
-                      ref={(el) => {
-                        if (el) inputRefs.current.set(mind.id, el);
-                        else inputRefs.current.delete(mind.id);
-                      }}
-                      value={mind.label}
-                      onChange={(event) => setMind((current) => updateMindLabel(current, current.id, event.target.value))}
-                      onKeyDown={(event) => onMindKeyDown(event, mindRows[0], 0)}
-                    />
+                </div>
+              </section>
+            ) : selectedEdge ? (
+              <section className="diagram-studio-section">
+                <h4>选中的连线</h4>
+                <div className="diagram-inspector">
+                  <div className="diagram-inspector-row">
+                    <label className="diagram-inspector-field">
+                      <span>起点</span>
+                      <select value={selectedEdge.from} onChange={(event) => changeEdge({ from: event.target.value })}>
+                        {doc.nodes.map((node) => <option key={node.id} value={node.id}>{node.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="diagram-inspector-field">
+                      <span>终点</span>
+                      <select value={selectedEdge.to} onChange={(event) => changeEdge({ to: event.target.value })}>
+                        {doc.nodes.map((node) => <option key={node.id} value={node.id}>{node.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <label className="diagram-inspector-field">
+                    <span>标签（可选）</span>
+                    <input value={selectedEdge.label} placeholder="例如：是 / 否" onChange={(event) => changeEdge({ label: event.target.value })} />
                   </label>
-                  <span className="diagram-studio-grow" />
-                  <button type="button" className="diagram-studio-add" onClick={() => {
-                    const id = newMindId();
-                    setMind((current) => addMindChild(current, current.id, '新分支', id));
-                    focusInput(id);
-                  }}><Plus size={12} /> 添加分支</button>
+                  <div className="diagram-inspector-row">
+                    <label className="diagram-inspector-field">
+                      <span>线型</span>
+                      <select value={selectedEdge.style} onChange={(event) => changeEdge({ style: event.target.value as DiagramArrow })}>
+                        {EDGE_STYLES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="diagram-inspector-check">
+                      <input type="checkbox" checked={selectedEdge.arrow} onChange={(event) => changeEdge({ arrow: event.target.checked })} />
+                      箭头
+                    </label>
+                  </div>
+                  <div className="diagram-inspector-actions">
+                    <button type="button" className="diagram-ai-modify danger" onClick={deleteSelection}><Trash2 size={12} /> 删除连线</button>
+                  </div>
                 </div>
-                <p className="diagram-studio-tip">键盘快捷：<kbd>Tab</kbd> 给当前节点加子项，<kbd>Enter</kbd> 加同级，<kbd>↑</kbd><kbd>↓</kbd> 切换节点，清空文字后 <kbd>Backspace</kbd> 删除；输入时直接打字即可。</p>
-                <div className="diagram-mind-list">
-                  {mindRows.filter((item) => item.depth > 0).map((item, rowIndex) => {
-                    const index = rowIndex + 1;
-                    return (
-                      <div key={item.node.id} className="diagram-mind-row" style={{ paddingLeft: Math.min(84, (item.depth - 1) * 16) }}>
-                        <span className="diagram-mind-bullet" aria-hidden />
-                        <input
-                          ref={(el) => {
-                            if (el) inputRefs.current.set(item.node.id, el);
-                            else inputRefs.current.delete(item.node.id);
-                          }}
-                          value={item.node.label}
-                          aria-label={'导图节点 ' + item.node.label}
-                          placeholder="主题"
-                          onChange={(event) => setMind((current) => updateMindLabel(current, item.node.id, event.target.value))}
-                          onKeyDown={(event) => onMindKeyDown(event, item, index)}
-                        />
-                        <button type="button" className="diagram-row-action" title="添加子项（Tab）" onClick={() => {
-                          const id = newMindId();
-                          setMind((current) => addMindChild(current, item.node.id, '新分支', id));
-                          focusInput(id);
-                        }}><Plus size={11} /> 子项</button>
-                        <button type="button" className="diagram-row-action" title="添加同级（Enter）" onClick={() => {
-                          const id = newMindId();
-                          setMind((current) => addMindSibling(current, item.node.id, '新分支', id));
-                          focusInput(id);
-                        }}><Plus size={11} /> 同级</button>
-                        <button type="button" className="diagram-row-remove" title="删除这个分支" aria-label={'删除导图节点 ' + item.node.label} onClick={() => setMind((current) => removeMindNode(current, item.node.id))}><Trash2 size={12} /></button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
+              </section>
+            ) : (
+              <section className="diagram-studio-section">
+                <h4>怎么用</h4>
+                <p className="diagram-studio-tip">在画布上双击空白处新建节点，双击节点直接改名；选中节点后按 <kbd>Tab</kbd> 加子节点、<kbd>Enter</kbd> 加同级、<kbd>F2</kbd> 改名、<kbd>Delete</kbd> 删除。拖动节点右侧圆点到另一个节点即可连线；选中连线可修改标签、线型和箭头。</p>
+                <p className="diagram-studio-tip">同一份数据可以随时在「思维导图」和「流程图」布局之间切换，不需要重新录入。</p>
+              </section>
             )}
           </div>
         </div>
 
         <footer className="diagram-studio-foot">
-          <span>{exportStatus || '画布：单击选中 · 双击改名 · Enter/Tab 添加 · Delete 删除 · Ctrl+Z 撤销 · Ctrl+Enter 保存'}</span>
+          <span>{exportStatus || '画布：双击新建/改名 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖圆点连线 · Ctrl+Z 撤销 · Ctrl+Enter 保存'}</span>
           {onInsertWhiteboard ? (
             <button type="button" onClick={() => onInsertWhiteboard(sourceText)}>插入白板</button>
           ) : null}

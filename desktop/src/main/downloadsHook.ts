@@ -9,6 +9,27 @@ import { storageCategoryPath } from './storageLocations';
 import { registerDownloadItem, unregisterDownloadItem } from './downloads';
 import { maybeAddDownloadToTransfer } from './downloadToTransfer';
 
+/** 浏览器下载的实际保存目录：设置/环境变量优先，否则数据目录的 downloads。 */
+export function resolveDownloadDir(): string {
+  const configuredDir = String(process.env.BSUB_DOWNLOAD_DIR || '').trim();
+  let autoDir = configuredDir;
+  if (!autoDir) {
+    try {
+      autoDir = loadSettings().general.download.dir.trim();
+    } catch {
+      autoDir = '';
+    }
+  }
+  if (!autoDir) {
+    try {
+      autoDir = storageCategoryPath('downloads');
+    } catch {
+      autoDir = app.getPath('downloads');
+    }
+  }
+  return autoDir;
+}
+
 /**
  * 浏览器下载 → 本地库记录。
  *
@@ -22,23 +43,8 @@ export function installDownloadHook(getWindow: () => BrowserWindow | null): void
   };
 
   const handleDownload = (item: DownloadItem): void => {
-    const configuredDir = String(process.env.BSUB_DOWNLOAD_DIR || '').trim();
-    let autoDir = configuredDir;
-    if (!autoDir) {
-      try {
-        autoDir = loadSettings().general.download.dir.trim();
-      } catch {
-        autoDir = '';
-      }
-    }
     // 没特别设置时默认下载到数据目录的 downloads（可在设置 → 分类存储位置更改），不再弹保存框。
-    if (!autoDir) {
-      try {
-        autoDir = storageCategoryPath('downloads');
-      } catch {
-        autoDir = app.getPath('downloads');
-      }
-    }
+    const autoDir = resolveDownloadDir();
     try {
       fs.mkdirSync(autoDir, { recursive: true });
       item.setSavePath(path.join(autoDir, item.getFilename()));
