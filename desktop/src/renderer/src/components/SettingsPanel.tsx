@@ -16,7 +16,6 @@ import { PluginsSection } from './settings/PluginsSection';
 import { AgentSection } from './settings/AgentSection';
 import { AddressSearchGroup } from './settings/AddressSearchGroup';
 import { AppearanceGroup } from './settings/AppearanceGroup';
-import { BrowserToolbarSection } from './settings/BrowserToolbarSection';
 import { ShortcutsSection } from './settings/ShortcutsSection';
 import { GeneralGroup } from './settings/GeneralGroup';
 import { EdgeDockSection } from './settings/EdgeDockSection';
@@ -81,11 +80,13 @@ function updateText(status: UpdateStatus | null): string {
 export function SettingsPanel({
   group = 'all',
   onDirtyChange,
-  onOpenSubtitles
+  onOpenSubtitles,
+  onFlushReady
 }: {
   group?: string;
   onDirtyChange?: (dirty: boolean) => void;
   onOpenSubtitles?: () => void;
+  onFlushReady?: (flush: () => Promise<boolean>) => void;
 } = {}) {
   const show = (key: string) =>
     !group || group === 'all' || group === key || Boolean(settingsQuery.trim());
@@ -947,7 +948,14 @@ export function SettingsPanel({
       const response = await window.bsub.saveSettings(snapshot);
       if (response.ok) {
         const savedJson = JSON.stringify(response.data.settings);
+        const sentJson = JSON.stringify(snapshot);
         savedJsonRef.current = savedJson;
+        // 主进程保存时可能补默认值/归一化字段；若期间没有新的编辑，把草稿同步为已保存版本，
+        // 避免“明明保存成功，关闭设置时还提示未保存”。
+        if (draftRef.current && JSON.stringify(draftRef.current) === sentJson) {
+          draftRef.current = response.data.settings;
+          setDraft(response.data.settings);
+        }
         setDataDir(response.data.dataDir);
         setMessage('已自动保存');
         setDirty(draftRef.current ? JSON.stringify(draftRef.current) !== savedJson : false);
@@ -966,6 +974,10 @@ export function SettingsPanel({
 
   const saveRef = useRef(save);
   saveRef.current = save;
+
+  useEffect(() => {
+    onFlushReady?.(() => saveRef.current(draftRef.current));
+  }, [onFlushReady]);
 
   // 设置页不要求用户每次点保存：停顿约 0.6 秒后自动落盘；Ctrl+S 仍可立即保存。
   useEffect(() => {
@@ -1378,7 +1390,6 @@ export function SettingsPanel({
 
       {show('browser') && (
         <>
-          <BrowserToolbarSection value={draft.general} onChange={(patch) => updateGeneral(patch)} />
           <AddressSearchGroup value={draft.general} onChange={(patch) => updateGeneral(patch)} />
           <ReadingGroup value={draft.general} onChange={(patch) => updateGeneral(patch)} />
           <SitePermissionsSection

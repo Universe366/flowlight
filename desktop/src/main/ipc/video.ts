@@ -18,6 +18,7 @@ import { transcribeFile } from '../asr';
 import { probeDuration } from '../media';
 import { loadSettings } from '../settings';
 import { addExportRecord } from '../library/exports';
+import { maybeAddDownloadToTransfer } from '../downloadToTransfer';
 import { synthesizeVideo } from '../synthesize';
 import { downloadOnlineVideo, probeOnlineVideo } from '../onlineVideo';
 import { dubVideo, listTtsVoices } from '../dub';
@@ -561,6 +562,7 @@ export function registerVideoIpc(ctx: IpcContext): void {
               addExportRecord(result.path, 'online-download', recordTitle || '在线视频')
             );
             trackJob(() => finishJob(requestId, 'done', null, '下载完成'));
+            maybeAddDownloadToTransfer(result.path);
             ctx.send('download:done', { requestId, path: result.path });
           } catch (error) {
             const message = controller.signal.aborted

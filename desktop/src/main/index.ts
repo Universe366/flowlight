@@ -164,6 +164,17 @@ function resolveResource(name: string): string | null {
   return null;
 }
 
+// 所有窗口统一使用流光图标，避免任务栏/窗口标题栏回退到 Electron 默认图标。
+app.on('browser-window-created', (_event, win) => {
+  const iconPath = resolveResource('extension/icons/icon128.png') || resolveResource('tray.png');
+  if (!iconPath) return;
+  try {
+    win.setIcon(iconPath);
+  } catch {
+    // 个别平台/无边框窗口不支持时忽略。
+  }
+});
+
 function flushMainTasks(): void {
   const tasks = pendingMainTasks;
   pendingMainTasks = [];

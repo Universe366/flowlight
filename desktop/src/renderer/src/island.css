@@ -327,3 +327,63 @@ html.is-island-window body {
   color: rgba(255, 255, 255, 0.68);
   font-size: 10.5px;
 }
+
+/* 2026-12: 灵动岛改用更通透的浅色玻璃 + 深色文字，避免白色字在亮背景上看不清。 */
+html.is-island-window body {
+  color: #14172b;
+  text-shadow: none;
+}
+
+.island-shell {
+  border-color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.84) 0%, rgba(241, 244, 255, 0.72) 55%, rgba(231, 236, 255, 0.78) 100%);
+  box-shadow: 0 10px 28px rgba(28, 35, 90, 0.18), 0 2px 6px rgba(28, 35, 90, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(145, 155, 220, 0.18);
+  -webkit-backdrop-filter: blur(26px) saturate(170%) brightness(1.04);
+  backdrop-filter: blur(26px) saturate(170%) brightness(1.04);
+}
+
+.island-pill,
+.island-time,
+.island-hero-time { color: #14172b; }
+
+.island-pill:hover .island-chevron { color: #14172b; }
+
+.island-date, .island-hero-date, .island-countdown, .island-idle, .island-chevron, .island-section-title, .island-item-sub, .island-empty {
+  color: rgba(20, 23, 43, 0.68);
+}
+
+.island-countdown svg { color: #3d49c9; }
+.island-countdown strong, .island-item-value { color: #3b46c7; }
+.island-divider { background: rgba(20, 23, 43, 0.16); }
+
+.island-item {
+  border-color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.52);
+  color: #14172b;
+}
+
+.island-item:hover {
+  border-color: rgba(124, 92, 255, 0.35);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.island-item-actions button {
+  border-color: rgba(20, 23, 43, 0.12);
+  background: rgba(255, 255, 255, 0.58);
+  color: #28304f;
+}
+
+.island-item-actions button:hover:not(:disabled) {
+  border-color: rgba(124, 92, 255, 0.4);
+  background: rgba(255, 255, 255, 0.9);
+  color: #14172b;
+}
+
+.island-item-icon { background: rgba(59, 130, 246, 0.14); color: #2c56b8; }
+.island-item.is-focus .island-item-icon { background: rgba(245, 158, 11, 0.18); color: #a15c00; }
+.island-item.is-task .island-item-icon { background: rgba(16, 185, 129, 0.16); color: #0f766e; }
+.island-item-title { color: #14172b; }
+.island-item-value { color: #3b46c7; }
+.island-item.is-focus .island-item-value { color: #a15c00; }
+.island-item.is-task .island-item-value { color: #0f766e; }
+.island-empty { border-color: rgba(20, 23, 43, 0.16); background: rgba(255, 255, 255, 0.38); }

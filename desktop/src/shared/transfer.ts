@@ -1,4 +1,4 @@
-import type { Result } from './types';
+import type { MemoItem, Result, WhiteboardMeta } from './types';
 
 /**
  * 文件中转站：桌面端专用的本机文件暂存区。
@@ -149,6 +149,10 @@ export interface TransferBrowseResult {
  */
 export interface TransferApi {
   transferList: () => Promise<Result<TransferItem[]>>;
+  /** 把条目复制到笔记附件并新建一篇笔记。 */
+  transferToMemo: (id: string) => Promise<Result<{ memo: MemoItem }>>;
+  /** 把条目复制到笔记附件并新建一个白板（图片会生成图片元素）。 */
+  transferToWhiteboard: (id: string) => Promise<Result<{ whiteboard: WhiteboardMeta; link: string }>>;
   transferAdd: (
     paths: string[],
     options?: { batchId?: string; allowDuplicate?: boolean }

@@ -1079,6 +1079,10 @@ export default function App() {
       <AddressBar
         tab={startOpen || settingsOpen || libraryOpen ? null : active}
         toolbar={browserToolbar}
+        onToolbarChange={(next) => {
+          setBrowserToolbar(next);
+          void persistGeneral({ browserToolbar: next });
+        }}
         focusSignal={addressFocus}
         bookmarked={bookmarked}
         onToggleBookmark={() => openBookmarkDialog()}

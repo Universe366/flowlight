@@ -17059,3 +17059,67 @@ sup:has(> .cite-ref) {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
+
+/* 2026-12: 截图浮层（提示、取色器、底部工具栏）统一使用流光的玻璃主题与 accent，不再用固定的暗色/粉红渐变。 */
+.shot-hint {
+  border-color: var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+.shot-toolbar {
+  border-color: var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text);
+  box-shadow: var(--glass-shadow), var(--shadow-sm);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+.shot-toolbar button {
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.shot-toolbar button:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--text);
+}
+.shot-toolbar button:focus-visible { outline: 2px solid var(--accent); }
+.shot-toolbar button:first-child,
+.shot-toolbar button:first-child:hover {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  box-shadow: none;
+  color: var(--text);
+}
+.shot-toolbar .shot-tool.is-active {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+  box-shadow: none;
+}
+.shot-toolbar button[title^='识别图片'],
+.shot-toolbar button[title^='保存到中转站'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.shot-toolbar button[title^='识别图片']:hover,
+.shot-toolbar button[title^='保存到中转站']:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--surface));
+  color: var(--accent-ink);
+}
+.shot-toolbar .shot-toolbar-cancel { background: transparent; color: var(--muted); }
+.shot-toolbar .shot-toolbar-cancel:hover { background: var(--surface-2); color: var(--text); }
+.shot-tool-sep { background: var(--border); }
+.shot-color-loupe {
+  border-color: var(--glass-border);
+  background: var(--glass-overlay);
+  box-shadow: var(--glass-shadow);
+}
+.shot-color-meta { color: var(--text); }
+.shot-color-meta span { border-color: var(--border); }

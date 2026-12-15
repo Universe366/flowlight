@@ -1,4 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron';
+import { randomUUID } from 'node:crypto';
 import type { Result } from '../../shared/types';
 import type {
   TransferAddResult,
@@ -12,6 +13,10 @@ import type {
   TransferUsage
 } from '../../shared/transfer';
 import { failure } from './shared';
+import { createMemo } from '../library';
+import { saveMemoFileFromPath, saveMemoImageFromPath } from '../memoAssets';
+import { saveWhiteboard } from '../whiteboardStore';
+import { buildObjectLink } from '../../shared/objectLinks';
 import {
   addTransferPaths,
   addTransferImage,
@@ -96,6 +101,67 @@ export function registerTransferIpc(): void {
   ipcMain.handle('transfer:list', async (): Promise<Result<TransferItem[]>> => {
     try {
       return ok(await listTransferItems());
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:to-memo', async (_event, id: unknown) => {
+    try {
+      const target = String(id || '').trim();
+      const item = (await listTransferItems()).find((row) => row.id === target);
+      if (!item) throw new Error('中转站条目不存在');
+      const link = buildObjectLink('transfer', item.id);
+      let content = `[在中转站打开「${item.name}」](${link})`;
+      if (item.kind === 'file' && item.isImage) {
+        const image = saveMemoImageFromPath(item.storedPath);
+        content = `![${item.name}](${image.url})\n\n` + content;
+      } else if (item.kind === 'file') {
+        const file = saveMemoFileFromPath(item.storedPath, item.name);
+        content = `[${file.name}](${file.url})\n\n` + content;
+      } else {
+        content = `文件夹：${item.name}\n\n` + content;
+      }
+      const memo = createMemo({ title: item.name, content });
+      return ok({ memo });
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle('transfer:to-whiteboard', async (_event, id: unknown) => {
+    try {
+      const target = String(id || '').trim();
+      const item = (await listTransferItems()).find((row) => row.id === target);
+      if (!item) throw new Error('中转站条目不存在');
+      const link = buildObjectLink('transfer', item.id);
+      let element;
+      if (item.kind === 'file' && item.isImage) {
+        const image = saveMemoImageFromPath(item.storedPath);
+        element = {
+          id: `img-${randomUUID()}`,
+          type: 'image' as const,
+          x: 80,
+          y: 80,
+          width: 320,
+          height: 240,
+          url: image.url
+        };
+      } else {
+        element = {
+          id: `note-${randomUUID()}`,
+          type: 'sticky' as const,
+          x: 80,
+          y: 80,
+          width: 320,
+          height: 200,
+          text: `${item.kind === 'folder' ? '📁' : '📎'} ${item.name}\n\n${link}`,
+          color: '#fde68a'
+        };
+      }
+      const data = JSON.stringify({ elements: [element], view: { x: 0, y: 0, zoom: 1 } });
+      const whiteboard = saveWhiteboard({ name: `中转站 · ${item.name}`, data });
+      return ok({ whiteboard, link });
     } catch (error) {
       return failure(error);
     }

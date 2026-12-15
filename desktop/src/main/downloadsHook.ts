@@ -7,6 +7,7 @@ import { addDownload, updateDownload } from './library';
 import { loadSettings } from './settings';
 import { storageCategoryPath } from './storageLocations';
 import { registerDownloadItem, unregisterDownloadItem } from './downloads';
+import { maybeAddDownloadToTransfer } from './downloadToTransfer';
 
 /**
  * 浏览器下载 → 本地库记录。
@@ -91,9 +92,10 @@ export function installDownloadHook(getWindow: () => BrowserWindow | null): void
     item.on('done', (_event, state) => {
       if (state === 'completed') {
         sync('completed', true);
+        const savedPath = item.getSavePath();
+        maybeAddDownloadToTransfer(savedPath);
         // 下载完成弹系统通知；点击通知在文件夹中显示。
         if (loadSettings().general.downloadNotify !== false) {
-          const savedPath = item.getSavePath();
           showSystemNotification({
             title: '下载完成',
             body: item.getFilename(),

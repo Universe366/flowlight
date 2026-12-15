@@ -172,6 +172,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     startupUrl: '',
     homeUrl: '',
     downloadNotify: true,
+    downloadToTransfer: true,
     reminderSound: true,
     blockTrackers: false,
     disableGpuCompositing: false,
@@ -978,6 +979,7 @@ function normalize(input: unknown): AppSettings {
     base.general.startupUrl = String(raw.general.startupUrl || '').trim().slice(0, 2000);
     base.general.homeUrl = String(raw.general.homeUrl || '').trim().slice(0, 2000);
     base.general.downloadNotify = raw.general.downloadNotify !== false;
+    base.general.downloadToTransfer = raw.general.downloadToTransfer !== false;
     base.general.blockTrackers = raw.general.blockTrackers === true;
     base.general.disableGpuCompositing = raw.general.disableGpuCompositing === true;
     base.general.forceAvc = raw.general.forceAvc === true;

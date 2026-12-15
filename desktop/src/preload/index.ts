@@ -988,7 +988,6 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:tab-close', id) as Promise<Result<boolean>>,
   companionAddressMenu: () => ipcRenderer.invoke('companion:address-menu') as Promise<Result<boolean>>,
   companionDownloadsMenu: () => ipcRenderer.invoke('companion:downloads-menu') as Promise<Result<boolean>>,
-  companionSettingsMenu: () => ipcRenderer.invoke('companion:settings-menu') as Promise<Result<boolean>>,
   companionOpenSettings: () => ipcRenderer.invoke('companion:open-settings') as Promise<Result<boolean>>,
   companionOpenSidebarPage: (pageId: string) =>
     ipcRenderer.invoke('companion:open-sidebar-page', pageId) as Promise<Result<boolean>>,
@@ -1653,6 +1652,12 @@ const api: BsubApi = {
   },
   transferList: () =>
     ipcRenderer.invoke('transfer:list') as Promise<Result<TransferItem[]>>,
+  transferToMemo: (id: string) =>
+    ipcRenderer.invoke('transfer:to-memo', id) as Promise<Result<{ memo: MemoItem }>>,
+  transferToWhiteboard: (id: string) =>
+    ipcRenderer.invoke('transfer:to-whiteboard', id) as Promise<
+      Result<{ whiteboard: WhiteboardMeta; link: string }>
+    >,
   transferAdd: (paths: string[], options?: { batchId?: string; allowDuplicate?: boolean }) =>
     ipcRenderer.invoke('transfer:add', paths, options) as Promise<Result<TransferAddResult>>,
   transferCancel: (batchId: string) =>

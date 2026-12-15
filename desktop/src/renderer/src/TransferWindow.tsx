@@ -20,7 +20,9 @@ import {
   Search,
   Settings2,
   Share2,
+  Pencil,
   Star,
+  StickyNote,
   Tag,
   Trash2,
   Upload,
@@ -49,6 +51,7 @@ import {
 } from './components/TransferFiles';
 import { formatSize, formatTime } from './lib/transferFormat';
 import { CopyObjectLinkButton } from './components/CopyObjectLinkButton';
+import { buildObjectLink } from '../../shared/objectLinks';
 import './transfer.css';
 
 /**
@@ -1283,6 +1286,26 @@ export function TransferWindow({ embedded = false, request }: { embedded?: boole
     () => sortedEntries.filter((entry) => selectedKeys.includes(entry.key)),
     [selectedKeys, sortedEntries]
   );
+
+  const sendSelectedTo = async (kind: 'memo' | 'whiteboard') => {
+    const item = selectedEntries[0]?.item;
+    if (!item) return;
+    try {
+      if (kind === 'memo') {
+        const response = await window.bsub.transferToMemo(item.id);
+        if (!response.ok) throw new Error(response.error);
+        showToast('ok', `已发送到笔记：${response.data.memo.title}`);
+        void window.bsub.companionOpenObjectLink?.(buildObjectLink('memo', response.data.memo.id));
+      } else {
+        const response = await window.bsub.transferToWhiteboard(item.id);
+        if (!response.ok) throw new Error(response.error);
+        showToast('ok', `已发送到白板：${response.data.whiteboard.name}`);
+        void window.bsub.companionOpenObjectLink?.(buildObjectLink('whiteboard', response.data.whiteboard.id));
+      }
+    } catch (error) {
+      showToast('error', `发送失败：${(error as Error)?.message || String(error)}`);
+    }
+  };
   const handledTransferRequestRef = useRef(0);
   useEffect(() => {
     if (!request?.itemId || handledTransferRequestRef.current === request.at) return;
@@ -2201,13 +2224,21 @@ export function TransferWindow({ embedded = false, request }: { embedded?: boole
           </span>
           <span className="transfer-bar-spacer" />
           {mode === 'station' && selectedEntries.length === 1 && selectedEntries[0].item ? (
-            <CopyObjectLinkButton
-              kind="transfer"
-              id={selectedEntries[0].item.id}
-              className="transfer-btn"
-              size={13}
-              title="复制中转站内部链接"
-            />
+            <>
+              <CopyObjectLinkButton
+                kind="transfer"
+                id={selectedEntries[0].item.id}
+                className="transfer-btn"
+                size={13}
+                title="复制中转站内部链接"
+              />
+              <button type="button" className="transfer-btn" onClick={() => void sendSelectedTo('memo')}>
+                <StickyNote size={13} /> 发送到笔记
+              </button>
+              <button type="button" className="transfer-btn" onClick={() => void sendSelectedTo('whiteboard')}>
+                <Pencil size={13} /> 发送到白板
+              </button>
+            </>
           ) : null}
           {tab === 'trash' ? (
             <>

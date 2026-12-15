@@ -71,7 +71,7 @@ function ensureIsland(): BrowserWindow {
     fullscreenable: false,
     focusable: false,
     skipTaskbar: true,
-    alwaysOnTop: true,
+    alwaysOnTop: false,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -80,7 +80,7 @@ function ensureIsland(): BrowserWindow {
       nodeIntegration: false
     }
   });
-  island.setAlwaysOnTop(true, 'screen-saver');
+  // 灵动岛使用普通窗口层级：被其他应用窗口遮挡时不再强行浮在最上面。
   island.on('closed', () => {
     island = null;
   });
@@ -103,6 +103,11 @@ export function attachCompanionIsland(win: BrowserWindow): void {
   expanded = false;
   hostHidden = false;
   ensureIsland();
+  try {
+    island?.setParentWindow(win);
+  } catch {
+    // 某些平台不支持子窗口关系时退化为普通窗口。
+  }
   const update = () => {
     layoutIsland();
     syncIslandVisibility();

@@ -17,6 +17,7 @@ export function SettingsPage({
     () => SETTINGS_GROUPS.find((item) => item.id === 'appearance')?.id || SETTINGS_GROUPS[0].id
   );
   const [dirty, setDirty] = useState(false);
+  const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
   const [toc, setToc] = useState<Array<{ title: string }>>([]);
   const [activeToc, setActiveToc] = useState(0);
   const [settingsQuery, setSettingsQuery] = useState('');
@@ -26,11 +27,26 @@ export function SettingsPage({
   const Icon = active.icon;
   const searchResults = useMemo(() => searchSettingsItems(settingsQuery), [settingsQuery]);
 
+  const flushPending = async (): Promise<boolean> => {
+    if (!dirty) return true;
+    try {
+      return await flushRef.current();
+    } catch {
+      return false;
+    }
+  };
+
   const close = async () => {
     if (dirty) {
+      const saved = await flushPending();
+      if (saved) {
+        setDirty(false);
+        onClose();
+        return;
+      }
       const ok = await askConfirm({
-        title: '有未保存的设置',
-        description: '关闭后这次的修改会丢失。',
+        title: '设置保存失败',
+        description: '刚才的修改还没能写入，仍然关闭会丢失这次修改。',
         confirmText: '仍然关闭',
         danger: false
       });
@@ -41,9 +57,15 @@ export function SettingsPage({
 
   const openSubtitles = async () => {
     if (dirty) {
+      const saved = await flushPending();
+      if (saved) {
+        setDirty(false);
+        onOpenSubtitles();
+        return;
+      }
       const ok = await askConfirm({
-        title: '有未保存的设置',
-        description: '打开字幕面板会关闭设置，这次的修改会丢失。',
+        title: '设置保存失败',
+        description: '刚才的修改还没能写入，仍然打开字幕面板会丢失这次修改。',
         confirmText: '仍然打开',
         danger: false
       });
@@ -218,7 +240,14 @@ export function SettingsPage({
           )}
         </nav>
         <div className="settings-page-content" ref={contentRef}>
-          <SettingsPanel group={group} onDirtyChange={setDirty} onOpenSubtitles={() => void openSubtitles()} />
+          <SettingsPanel
+            group={group}
+            onDirtyChange={setDirty}
+            onOpenSubtitles={() => void openSubtitles()}
+            onFlushReady={(flush) => {
+              flushRef.current = flush;
+            }}
+          />
         </div>
         {toc.length > 2 && (
           <aside className="settings-toc" aria-label="本页目录">

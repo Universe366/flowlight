@@ -1377,3 +1377,44 @@ body,
 @media (max-width: 620px) {
   .toolbox-time-grid { grid-template-columns: 1fr; }
 }
+
+/* 2026-12: 工具入口改为单行横向可滚动工具条；不再因为窗口变窄换成多行，排序与显示/隐藏仍在「管理」里。 */
+.toolbox-body { flex-direction: column; }
+.toolbox-side {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-height: none;
+  padding: 6px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+.toolbox-side-group {
+  flex: none;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+}
+.toolbox-side-group + .toolbox-side-group { margin-top: 0; padding-left: 6px; border-left: 1px solid var(--border); }
+.toolbox-side-label { flex: none; width: auto; padding: 0 2px; font-size: 10px; }
+.toolbox-side-list { flex: none; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+.toolbox-nav-row { flex: none; }
+.toolbox-nav-item { width: auto; padding: 6px 8px; white-space: nowrap; }
+.toolbox-nav-item .toolbox-nav-label { max-width: 88px; }
+.toolbox-side-empty { padding: 4px 6px; white-space: nowrap; }
+.toolbox-side-foot { flex: none; flex-direction: row; flex-wrap: nowrap; margin-top: 0; padding-top: 0; gap: 4px; }
+.toolbox-new-btn { width: auto; white-space: nowrap; }
+@media (max-width: 620px) {
+  .toolbox-side { flex-wrap: nowrap; max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .toolbox-side-group { width: auto; flex: none; flex-wrap: nowrap; }
+  .toolbox-side-label { width: auto; }
+  .toolbox-side-list { flex: none; flex-wrap: nowrap; }
+  .toolbox-side-foot { flex-direction: row; }
+}

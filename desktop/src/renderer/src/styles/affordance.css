@@ -41,7 +41,7 @@ button:not(:disabled):active {
 ) {
   border: 1px solid color-mix(in srgb, var(--border-strong) 72%, transparent);
   background: var(--glass-bg-strong);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 8px color-mix(in srgb, #1a1f3a 8%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
   transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
@@ -74,7 +74,7 @@ button:not(:disabled):active {
 ):hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
   background: color-mix(in srgb, var(--accent) 10%, var(--glass-bg-strong));
-  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 5px 16px color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
   transform: translateY(-1px);
 }
 
@@ -114,8 +114,8 @@ button:not(:disabled):active {
 :root[data-ui-glass='on'] .companion-tabs button.is-active {
   border-color: transparent;
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 :root[data-ui-glass='on'] :is(
@@ -194,13 +194,13 @@ button:not(:disabled):active {
   border-color: color-mix(in srgb, var(--accent) 72%, transparent);
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 :root[data-ui-glass='on'] :is(.primary-btn:not(:disabled), .mini-btn.primary:not(:disabled)):hover {
   border-color: color-mix(in srgb, var(--accent) 88%, transparent);
   background: color-mix(in srgb, var(--accent) 88%, white);
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 32%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 :root[data-ui-glass='on'] :is(.primary-btn:not(:disabled), .mini-btn.primary:not(:disabled)):active {
@@ -220,3 +220,44 @@ button:not(:disabled):active {
   color: var(--danger);
 }
 
+
+/* 2026-12: 地址栏右侧工具栏支持拖动排序 / 右键隐藏。 */
+.address-bar .nav-btn { position: relative; }
+.address-bar .nav-btn.is-drop-before::before,
+.address-bar .nav-btn.is-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.address-bar .nav-btn.is-drop-before::before { left: -3px; }
+.address-bar .nav-btn.is-drop-after::after { right: -3px; }
+
+/* 2026-12: 深色模式下按钮不再叠加高亮描边，避免一圈圈诡异的亮线；只保留清晰的底色和悬浮/按下态。 */
+@media (prefers-color-scheme: dark) {
+  :root[data-ui-glass='on'] :is(
+    .icon-btn, .mini-btn, .companion-action, .companion-close, .companion-tabs button,
+    .companion-address button, .companion-tab-new, .companion-tab-close, .companion-agenda-new,
+    .companion-agenda-icon, .memo-icon, .transfer-actionbtn, .transfer-icon, .transfer-win,
+    .toolbox-win-btn, .toolbox-bar button, .wb-title-btn, .wb-win-btn, .wb-tool-btn, .wb-export-btn,
+    .settings-swatch, .address-bar .nav-btn, .app-titlebar-btn, .primary-btn, .mini-btn.primary
+  ) {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  :root[data-ui-glass='on'] :is(
+    .icon-btn:not(:disabled), .mini-btn:not(:disabled), .companion-action:not(:disabled),
+    .companion-close:not(:disabled), .companion-tabs button:not(:disabled),
+    .companion-address button:not(:disabled), .memo-icon:not(:disabled),
+    .transfer-actionbtn:not(:disabled), .transfer-icon:not(:disabled), .settings-swatch:not(:disabled),
+    .address-bar .nav-btn:not(:disabled), .app-titlebar-btn:not(:disabled),
+    .primary-btn:not(:disabled), .mini-btn.primary:not(:disabled)
+  ):hover {
+    border-color: color-mix(in srgb, var(--accent) 28%, transparent) !important;
+    box-shadow: none !important;
+  }
+}

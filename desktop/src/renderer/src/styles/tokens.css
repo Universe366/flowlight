@@ -163,9 +163,9 @@
     --glass-bg-soft: color-mix(in srgb, var(--surface) 22%, transparent);
     --glass-card: color-mix(in srgb, var(--surface) 64%, transparent);
     --glass-overlay: color-mix(in srgb, var(--surface) 90%, transparent);
-    --glass-border: rgba(255, 255, 255, 0.15);
-    --glass-highlight: rgba(255, 255, 255, 0.24);
-    --glass-sheen: rgba(255, 255, 255, 0.09);
+    --glass-border: rgba(255, 255, 255, 0.1);
+    --glass-highlight: rgba(255, 255, 255, 0.12);
+    --glass-sheen: rgba(255, 255, 255, 0.05);
     --glass-shadow: 0 28px 78px rgba(0, 0, 0, 0.58);
     --group-blue: #6ea4ff;
     --group-green: #4fc48f;

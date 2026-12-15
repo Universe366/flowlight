@@ -1554,7 +1554,7 @@ html.is-transfer-window * {
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--muted);
+  color: var(--text);
   font: inherit;
   font-size: 10px;
   white-space: nowrap;
@@ -1569,12 +1569,12 @@ html.is-transfer-window * {
 .transfer-actionbtn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent-contrast, #fff);
+  color: var(--accent-ink);
 }
 
 .transfer-actionbtn.primary:hover:not(:disabled) {
   filter: brightness(1.05);
-  color: var(--accent-contrast, #fff);
+  color: var(--accent-ink);
 }
 
 .transfer-actionbtn.danger:hover:not(:disabled) {

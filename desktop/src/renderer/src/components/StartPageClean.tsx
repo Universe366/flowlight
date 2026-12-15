@@ -12,6 +12,7 @@ import type {
   AgendaItem,
   AppSettings,
   Bookmark,
+  SidebarPage,
   StartShortcut,
   TabInfo
 } from '../../../shared/types';
@@ -32,6 +33,7 @@ import {
 import { parseBookmarksHtml } from './start/bookmarks';
 import { StartPageGroupFolderManager } from './StartPageGroupFolderManager';
 import { StartPageLinks } from './StartPageLinks';
+import { SiteIcon } from './start/SiteIcon';
 import { StartPageAppearanceSettings } from './StartPageAppearanceSettings';
 import { StartPageShortcutDialog } from './StartPageShortcutDialog';
 import { StartPageShortcutList } from './StartPageShortcutList';
@@ -258,6 +260,7 @@ export function StartPageClean({
   const [weather, setWeather] = useState<Weather | null>(null);
   const [hot, setHot] = useState<string[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [sidebarPages, setSidebarPages] = useState<SidebarPage[]>([]);
   const [notes, setNotes] = useState(readNotes);
   const [showNotes, setShowNotes] = useState(() => readBool(SHOW_NOTES_KEY, false));
   const [showTabs, setShowTabs] = useState(() => readBool(TABS_KEY, true));
@@ -333,6 +336,7 @@ export function StartPageClean({
       const next = response.data.settings.general;
       setGeneral(next);
       setShortcuts(Array.isArray(next.startShortcuts) ? next.startShortcuts : []);
+      setSidebarPages(Array.isArray(next.sidebarPages) ? next.sidebarPages : []);
       setEngine(isSearchEngineId(next.searchEngine) ? next.searchEngine : 'bing');
       setCityDraft(String(next.startCity || '上海'));
     });
@@ -1358,6 +1362,33 @@ export function StartPageClean({
               </button>
             ))}
           </div>
+
+          {sidebarPages.length > 0 && (
+            <div className="sc-sidebar-pages">
+              <div className="sc-sidebar-pages-title">侧栏网页</div>
+              <div className="sc-sidebar-pages-list">
+                {sidebarPages.map((page) => {
+                  const item: StartShortcut = {
+                    id: 'sidebar:' + page.id,
+                    label: page.title || hostOf(page.url) || page.url,
+                    url: page.url
+                  };
+                  return (
+                    <button
+                      key={page.id}
+                      type="button"
+                      className="sc-sidebar-page"
+                      title={page.url}
+                      onClick={() => onNavigate(page.url)}
+                    >
+                      <SiteIcon item={item} />
+                      <span className="sc-link-label">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <StartPageLinks
             folders={folders}

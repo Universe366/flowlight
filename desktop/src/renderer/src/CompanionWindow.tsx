@@ -1252,9 +1252,9 @@ export function CompanionWindow() {
           <button
             type="button"
             className="companion-action"
-            title="快捷设置（字体 / 快捷键 / 完整设置）"
-            aria-label="快捷设置"
-            onClick={() => void window.bsub.companionSettingsMenu?.()}
+            title="打开设置"
+            aria-label="打开设置"
+            onClick={() => void window.bsub.companionOpenSettings?.()}
           >
             <Settings size={14} />
           </button>

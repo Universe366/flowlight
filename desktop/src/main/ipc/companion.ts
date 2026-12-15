@@ -40,8 +40,7 @@ import {
   openCompanionWindow,
   restoreFromCompanion,
   setCompanionClosedHandler,
-  showCompanionAgenda,
-  showCompanionView
+  showCompanionAgenda
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow, showMainWindowWithEvent } from '../mainWindowShow';
@@ -202,25 +201,15 @@ export function registerCompanionIpc(): void {
   ipcMain.handle('companion:menu', () => {
     const win = getCompanionWindow();
     const menu = Menu.buildFromTemplate([
-        {
-          label: '打开主窗口（资料库 / 设置）',
-          click: () => showMainWindow()
-        },
       {
-        label: '白板（无限画布）',
-        click: () => {
-          showCompanionView('whiteboard');
-        }
-      },
-      { type: 'separator' },
-      {
-        label: '设置…',
-        click: () => showMainWindowWithEvent('app:open-settings', null)
+        label: '打开主窗口',
+        click: () => showMainWindow()
       },
       {
         label: '快捷键说明',
         click: () => showShortcutHelp()
       },
+      { type: 'separator' },
       { label: '退出流光', click: () => app.quit() }
     ]);
     menu.popup({ window: win || undefined });
@@ -238,7 +227,7 @@ export function registerCompanionIpc(): void {
   });
 
   ipcMain.handle('companion:open-settings', () => {
-    showMainWindowWithEvent('app:open-settings', null);
+    showMainWindowWithEvent('ui:open-settings', null);
     return ok(true);
   });
 
@@ -253,33 +242,6 @@ export function registerCompanionIpc(): void {
     const id = String(pageId || '').trim();
     if (!id) return ok(false);
     showMainWindowWithEvent('app:open-sidebar-page', id);
-    return ok(true);
-  });
-
-  ipcMain.handle('companion:settings-menu', () => {
-    const win = getCompanionWindow();
-    const current = loadSettings().general.sidebarFontScale || 1;
-    const menu = Menu.buildFromTemplate([
-      {
-        label: '字体大小',
-        submenu: FONT_SCALE_PRESETS.map((item) => ({
-          label: item.label,
-          type: 'radio' as const,
-          checked: Math.abs(current - item.value) < 0.001,
-          click: () => {
-            const settings = loadSettings();
-            settings.general.sidebarFontScale = item.value;
-            saveSettings(settings);
-            win?.webContents.send('companion:font-scale', item.value);
-          }
-        }))
-      },
-      { type: 'separator' },
-      { label: '快捷键说明', click: () => showShortcutHelp() },
-      { label: '打开完整设置…', click: () => showMainWindowWithEvent('app:open-settings', null) },
-      { label: '打开主窗口', click: () => showMainWindow() }
-    ]);
-    menu.popup({ window: win || undefined });
     return ok(true);
   });
 

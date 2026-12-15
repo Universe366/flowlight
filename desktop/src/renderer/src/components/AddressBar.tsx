@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -17,8 +17,8 @@ import {
   StarPlus,
   X
 } from 'lucide-react';
-import type { Bookmark as BookmarkItem, BrowserToolbarSettings, HistoryEntry, TabInfo } from '../../../shared/types';
-import { DEFAULT_BROWSER_TOOLBAR } from '../../../shared/browserToolbar';
+import type { Bookmark as BookmarkItem, BrowserToolbarItemId, BrowserToolbarSettings, HistoryEntry, TabInfo } from '../../../shared/types';
+import { BROWSER_TOOLBAR_ITEMS, BROWSER_TOOLBAR_ITEM_IDS, DEFAULT_BROWSER_TOOLBAR, normalizeBrowserToolbar } from '../../../shared/browserToolbar';
 import { SEARCH_ENGINES, searchEngineLabel, type SearchEngineId } from '../../../shared/searchEngines';
 import { bilibiliUrlFromInput, isBilibiliVideoInput } from '../../../shared/bilibili';
 import { canonicalUrl, compactUrl } from '../../../shared/url';
@@ -58,10 +58,13 @@ export function AddressBar({
   onToggleDark,
   zoom = 1,
   zoomPulse = 0,
-  onOpenZoom
+  onOpenZoom,
+  onToolbarChange
 }: {
   tab: TabInfo | null;
   toolbar?: BrowserToolbarSettings;
+  /** 拖动排序或右键隐藏工具栏按钮时回写设置 */
+  onToolbarChange?: (next: BrowserToolbarSettings) => void;
   focusSignal?: number;
   bookmarked: boolean;
   onToggleBookmark: () => void;
@@ -90,13 +93,79 @@ export function AddressBar({
   zoomPulse?: number;
   onOpenZoom?: (rect: { x: number; y: number; width: number; height: number }) => void;
 }) {
+  toolbar = normalizeBrowserToolbar(toolbar);
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState('');
   const [suggestions, setSuggestions] = useState<HistoryEntry[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const [suggestIndex, setSuggestIndex] = useState(-1);
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [toolbarDrag, setToolbarDrag] = useState<BrowserToolbarItemId | null>(null);
+  const [toolbarOver, setToolbarOver] = useState<{ id: BrowserToolbarItemId; after: boolean } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const toolbarOrder = toolbar.order?.length ? toolbar.order : BROWSER_TOOLBAR_ITEM_IDS;
+  const toolbarHidden = toolbar.hidden || [];
+  const toolbarItemLabel = (id: BrowserToolbarItemId) =>
+    BROWSER_TOOLBAR_ITEMS.find((item) => item.id === id)?.label || id;
+  const isToolbarVisible = (id: BrowserToolbarItemId) => !toolbarHidden.includes(id);
+  const saveToolbar = (patch: Partial<BrowserToolbarSettings>) => {
+    onToolbarChange?.(normalizeBrowserToolbar({ ...toolbar, ...patch }));
+  };
+  const hideToolbarItem = (id: BrowserToolbarItemId) => {
+    if (toolbarHidden.includes(id)) return;
+    saveToolbar({ hidden: [...toolbarHidden, id] });
+  };
+  const toolbarProps = (id: BrowserToolbarItemId, baseClassName: string) => {
+    const dropClass = toolbarOver?.id === id ? (toolbarOver.after ? ' is-drop-after' : ' is-drop-before') : '';
+    return {
+      draggable: true,
+      className: `${baseClassName}${dropClass}`,
+      style: { order: 20 + toolbarOrder.indexOf(id) },
+      onDragStart: (event: ReactDragEvent<HTMLButtonElement>) => {
+        setToolbarDrag(id);
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', id);
+      },
+      onDragEnd: () => {
+        setToolbarDrag(null);
+        setToolbarOver(null);
+      },
+      onDragOver: (event: ReactDragEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        if (!toolbarDrag || toolbarDrag === id) {
+          setToolbarOver(null);
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        setToolbarOver({ id, after: event.clientX > rect.left + rect.width / 2 });
+        event.dataTransfer.dropEffect = 'move';
+      },
+      onDragLeave: (event: ReactDragEvent<HTMLButtonElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+        setToolbarOver((current) => (current?.id === id ? null : current));
+      },
+      onDrop: (event: ReactDragEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        if (!toolbarDrag || toolbarDrag === id) {
+          setToolbarOver(null);
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        const after = event.clientX > rect.left + rect.width / 2;
+        const next = toolbarOrder.filter((item) => item !== toolbarDrag);
+        const index = next.indexOf(id);
+        next.splice(index + (after ? 1 : 0), 0, toolbarDrag);
+        setToolbarDrag(null);
+        setToolbarOver(null);
+        saveToolbar({ order: next });
+      },
+      onContextMenu: (event: ReactMouseEvent<HTMLButtonElement>) => {
+        event.preventDefault();
+        hideToolbarItem(id);
+      }
+    };
+  };
   const siteHost = useMemo(() => {
     try {
       return new URL(tab?.url || '').hostname.toLowerCase().replace(/^www\./, '');
@@ -369,7 +438,21 @@ export function AddressBar({
     []
   );
 
-  const runMenuChoice = (choice: string | null) => {
+  const runToolbarAction = (id: BrowserToolbarItemId) => {
+    if (id === 'speed') void window.bsub.toggleMediaPanel();
+    else if (id === 'bookmark') onToggleBookmark();
+    else if (id === 'startFavorite') void saveToStart();
+    else if (id === 'downloads') onOpenDownloads?.();
+    else if (id === 'library') onOpenLibrary();
+    else if (id === 'home') (onOpenHome || onOpenStart)();
+    else if (id === 'zoom') {
+      const rect = menuButtonRef.current?.getBoundingClientRect();
+      if (rect) onOpenZoom?.({ x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+    } else if (id === 'dark') onToggleDark?.();
+    else if (id === 'settings') onOpenSettings();
+  };
+
+  const runMenuChoice = async (choice: string | null) => {
     if (!choice) return;
     if (choice === 'history') onOpenHub('history');
     else if (choice === 'bookmarks') onOpenHub('bookmarks');
@@ -396,6 +479,19 @@ export function AddressBar({
     else if (choice === 'window' && tab?.url) void window.bsub.openInWindow?.(tab.url);
     else if (choice === 'find') onOpenFind?.();
     else if (choice === 'site-dark' && tab?.url) void window.bsub.setSiteDark(tab.url, !siteDarkOff);
+    else if (choice.startsWith('toolbar:')) runToolbarAction(choice.slice(8) as BrowserToolbarItemId);
+    else if (choice === 'toolbar-restore') {
+      const hidden = toolbar.hidden || [];
+      const restore = await window.bsub.popupMenu([
+        ...hidden.map((id) => ({ id: 'restore:' + id, label: '显示 ' + toolbarItemLabel(id) })),
+        { id: 'restore-all', label: '全部显示' }
+      ]);
+      if (restore === 'restore-all') saveToolbar({ hidden: [] });
+      else if (restore?.startsWith('restore:')) {
+        const restoreId = restore.slice(8) as BrowserToolbarItemId;
+        saveToolbar({ hidden: hidden.filter((id) => id !== restoreId) });
+      }
+    }
   };
 
   /** 后退/前进右键菜单：显示该方向可回到的历史条目。 */
@@ -460,7 +556,13 @@ export function AddressBar({
       readingResponse?.ok && tab?.url
         ? readingResponse.data.find((item) => item.url === tab.url)
         : undefined;
+    const hiddenItems = toolbarHidden.map((id) => ({
+      id: 'toolbar:' + id,
+      label: toolbarItemLabel(id) + '（已隐藏，点击执行）'
+    }));
     const choice = await window.bsub.popupMenu([
+      { id: 'toolbar-hint', label: '拖动工具栏按钮排序；右键按钮可隐藏', enabled: false },
+      { type: 'separator' },
       { id: 'history', label: '历史记录' },
       { id: 'bookmarks', label: '书签' },
       { id: 'downloads', label: '下载' },
@@ -489,9 +591,16 @@ export function AddressBar({
         id: 'site-dark',
         label: siteDarkOff ? '恢复此站深色' : '此站不启用深色',
         enabled: Boolean(tab?.url)
-      }
+      },
+      ...(hiddenItems.length
+        ? [
+            { type: 'separator' as const },
+            { id: 'toolbar-restore', label: '恢复隐藏的工具栏按钮…' },
+            ...hiddenItems
+          ]
+        : [])
     ]);
-    runMenuChoice(choice);
+    void runMenuChoice(choice);
   };
 
   const displayValue = editing
@@ -738,9 +847,9 @@ export function AddressBar({
       )}
       </div>
 
-      {toolbar.speed && (
+      {isToolbarVisible('speed') && (
         <button
-          className="nav-btn speed-btn"
+          {...toolbarProps('speed', 'nav-btn speed-btn')}
           title={`播放速度 ${formatMediaRate(tab?.playbackRate ?? 1)}（Alt+Shift+S）`}
           disabled={!tab}
           onClick={() => void window.bsub.toggleMediaPanel()}
@@ -749,9 +858,9 @@ export function AddressBar({
         </button>
       )}
 
-      {toolbar.bookmark && (
+      {isToolbarVisible('bookmark') && (
         <button
-          className={`nav-btn${bookmarked ? ' is-active' : ''}`}
+          {...toolbarProps('bookmark', 'nav-btn' + (bookmarked ? ' is-active' : ''))}
           title={bookmarked ? '编辑书签（Ctrl+D）' : '收藏此页（Ctrl+D）'}
           disabled={!tab}
           onClick={onToggleBookmark}
@@ -760,9 +869,9 @@ export function AddressBar({
         </button>
       )}
 
-      {toolbar.startFavorite && (
+      {isToolbarVisible('startFavorite') && (
         <button
-          className={`nav-btn${startSaved ? ' is-active' : ''}`}
+          {...toolbarProps('startFavorite', 'nav-btn' + (startSaved ? ' is-active' : ''))}
           title={startSaved ? '已添加到起始页' : '添加到起始页'}
           disabled={!tab || !/^https?:/i.test(tab.url)}
           onClick={() => void saveToStart()}
@@ -771,9 +880,9 @@ export function AddressBar({
         </button>
       )}
 
-      {toolbar.downloads && (
+      {isToolbarVisible('downloads') && (
         <button
-          className="nav-btn download-btn"
+          {...toolbarProps('downloads', 'nav-btn download-btn')}
           title={downloadsActive > 0 ? `下载中 ${downloadsActive} 个` : '下载'}
           onClick={onOpenDownloads}
         >
@@ -784,23 +893,23 @@ export function AddressBar({
         </button>
       )}
 
-      {toolbar.library && (
-        <button className="nav-btn" title="工作台：资料库 / 成片" onClick={onOpenLibrary}>
+      {isToolbarVisible('library') && (
+        <button {...toolbarProps('library', 'nav-btn')} title="工作台：资料库 / 成片" onClick={onOpenLibrary}>
           <Library size={15} />
         </button>
       )}
 
-      {toolbar.home && (
-        <button className="nav-btn" title="主页" onClick={onOpenHome || onOpenStart}>
+      {isToolbarVisible('home') && (
+        <button {...toolbarProps('home', 'nav-btn')} title="主页" onClick={onOpenHome || onOpenStart}>
           <Home size={15} />
         </button>
       )}
 
-      {toolbar.zoom && (
+      {isToolbarVisible('zoom') && (
         <button
           key={zoomPulse}
           type="button"
-          className="nav-btn zoom-btn"
+          {...toolbarProps('zoom', 'nav-btn zoom-btn')}
           title="缩放"
           aria-label={`缩放 ${Math.round((Number(zoom) || 1) * 100)}%`}
           disabled={!tab}
@@ -818,9 +927,9 @@ export function AddressBar({
         </button>
       )}
 
-      {toolbar.dark && (
+      {isToolbarVisible('dark') && (
         <button
-          className={`nav-btn${appDark ? ' is-active' : ''}`}
+          {...toolbarProps('dark', 'nav-btn' + (appDark ? ' is-active' : ''))}
           title={appDark ? '切换浅色模式' : '切换深色模式（程序 + 网页）'}
           aria-pressed={appDark}
           onClick={() => onToggleDark?.()}
@@ -829,8 +938,8 @@ export function AddressBar({
         </button>
       )}
 
-      {toolbar.settings && (
-        <button className="nav-btn settings-entry" title="设置" onClick={onOpenSettings}>
+      {isToolbarVisible('settings') && (
+        <button {...toolbarProps('settings', 'nav-btn settings-entry')} title="设置" onClick={onOpenSettings}>
           <Settings size={15} />
           {hasUpdate && <span className="settings-update-dot" />}
         </button>
@@ -838,7 +947,7 @@ export function AddressBar({
 
       {toolbar.menu && (
       <div className="address-menu-wrap">
-        <button className="nav-btn" title="菜单" onClick={() => void openMenu()}>
+        <button ref={menuButtonRef} style={{ order: 100 }} className="nav-btn" title="菜单" onClick={() => void openMenu()}>
           <MoreHorizontal size={17} />
         </button>
       </div>

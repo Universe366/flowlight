@@ -3359,3 +3359,8 @@ body,
   font-size: 10px;
   line-height: 1.5;
 }
+
+/* 2026-12: 随身窗口变窄时保留视图切换按钮：标签栏至少占一小段并可横向滚动，不再被右侧按钮挤到宽度为 0。 */
+.companion-views { flex: 1 1 auto; }
+.companion-views .companion-tabs { flex: 1 1 auto; min-width: 44px; }
+.companion-views > .companion-action { flex: none; }

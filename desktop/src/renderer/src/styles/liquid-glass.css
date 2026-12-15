@@ -97,8 +97,8 @@
 :root[data-ui-glass='on'] .companion-tabs button.is-active {
   border-color: transparent;
   background: var(--accent);
-  color: #fff;
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 :root[data-ui-glass='on'] .companion-line.user {
@@ -172,3 +172,12 @@
 ) {
   backdrop-filter: none !important;
 }
+
+/* 2026-12: 标签栏/活动标签的玻璃层次：避免标签与白色背景融成一体。 */
+:root[data-ui-glass='on'] .tab-strip { background: color-mix(in srgb, var(--surface-2) 74%, var(--accent-soft)); }
+:root[data-ui-glass='on'] .tab { color: var(--muted); }
+:root[data-ui-glass='on'] .tab:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--text); }
+:root[data-ui-glass='on'] .tab.is-active { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--text); box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 12%, transparent), inset 0 1px 0 var(--glass-highlight); }
+:root[data-ui-glass='on'] .app-shell.vertical-tabs .tab-strip { background: color-mix(in srgb, var(--surface-2) 80%, var(--accent-soft)); border-right-color: var(--glass-border); }
+:root[data-ui-glass='on'] .app-shell.vertical-tabs .tab { border: 1px solid transparent; border-radius: var(--radius-card); }
+:root[data-ui-glass='on'] .app-shell.vertical-tabs .tab.is-active { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }

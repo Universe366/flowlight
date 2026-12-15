@@ -1493,3 +1493,13 @@ body.sc-dragging {
     grid-template-columns: 1fr;
   }
 }
+
+/* 2026-12: 起始页增加侧栏网页入口（随身窗口与主窗口共用）。 */
+.sc-sidebar-pages { width: min(760px, 100%); margin-top: 16px; }
+.sc-sidebar-pages-title { padding: 0 6px 8px; color: var(--sc-muted); font-size: var(--fs-xs); font-weight: 650; }
+.sc-sidebar-pages-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-sidebar-page { display: inline-flex; align-items: center; gap: 8px; max-width: 230px; padding: 6px 12px 6px 6px; border: 1px solid var(--sc-border); border-radius: 13px; background: var(--sc-glass); color: var(--sc-text); font: inherit; cursor: pointer; transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease; }
+.sc-sidebar-page:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--accent) 40%, var(--sc-border)); background: var(--sc-glass-solid); }
+.sc-sidebar-page .start-tile-icon { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; box-shadow: none; }
+.sc-sidebar-page .start-tile-icon img { inset: 3px; width: 22px; height: 22px; border-radius: 6px; }
+.sc-sidebar-page .sc-link-label { max-width: 160px; overflow: hidden; color: var(--sc-text); text-overflow: ellipsis; white-space: nowrap; }

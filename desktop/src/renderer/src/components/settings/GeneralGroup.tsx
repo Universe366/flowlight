@@ -159,6 +159,17 @@ export function GeneralGroup({ value, onChange }: Props) {
         <label className="settings-check">
           <input
             type="checkbox"
+            checked={value.downloadToTransfer !== false}
+            onChange={(event) => onChange({ downloadToTransfer: event.target.checked })}
+          />
+          下载完成后自动加入中转站
+        </label>
+        <div className="settings-hint">
+          浏览器下载和在线视频下载都会复制一份到中转站，方便挑选、分享或发送到笔记/白板；会额外占用一份磁盘空间。
+        </div>
+        <label className="settings-check">
+          <input
+            type="checkbox"
             checked={value.reminderSound !== false}
             onChange={(event) => onChange({ reminderSound: event.target.checked })}
           />

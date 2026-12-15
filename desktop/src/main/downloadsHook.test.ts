@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => {
     updateDownload: vi.fn(),
     registerDownloadItem: vi.fn(),
     unregisterDownloadItem: vi.fn(),
+    maybeAddDownloadToTransfer: vi.fn(),
     getPath: vi.fn(() => 'C:/Users/me/Downloads')
   };
 });
@@ -56,6 +57,10 @@ vi.mock('./library', () => ({
 vi.mock('./downloads', () => ({
   registerDownloadItem: (...args: unknown[]) => mocks.registerDownloadItem(...args),
   unregisterDownloadItem: (...args: unknown[]) => mocks.unregisterDownloadItem(...args)
+}));
+
+vi.mock('./downloadToTransfer', () => ({
+  maybeAddDownloadToTransfer: (...args: unknown[]) => mocks.maybeAddDownloadToTransfer(...args)
 }));
 
 class FakeItem {
@@ -112,6 +117,7 @@ describe('installDownloadHook', () => {
     mocks.updateDownload.mockReset();
     mocks.registerDownloadItem.mockReset();
     mocks.unregisterDownloadItem.mockReset();
+    mocks.maybeAddDownloadToTransfer.mockReset();
     mocks.getPath.mockClear();
     delete process.env.BSUB_DOWNLOAD_DIR;
   });

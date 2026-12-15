@@ -302,7 +302,19 @@ describe('AddressBar 原生菜单', () => {
           downloads: false,
           dark: false,
           settings: false,
-          menu: false
+          menu: true,
+          order: [],
+          hidden: [
+            'speed',
+            'zoom',
+            'bookmark',
+            'startFavorite',
+            'library',
+            'home',
+            'downloads',
+            'dark',
+            'settings'
+          ]
         }}
       />
     );
@@ -314,8 +326,7 @@ describe('AddressBar 原生菜单', () => {
       '添加到起始页',
       '工作台：资料库 / 成片',
       '主页',
-      '设置',
-      '菜单'
+      '设置'
     ]) {
       expect(screen.queryByTitle(title)).toBeNull();
     }

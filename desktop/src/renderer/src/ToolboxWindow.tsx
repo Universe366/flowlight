@@ -2736,10 +2736,8 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
           if (!draggingTool || draggingTool === id) return;
           event.preventDefault();
           const rect = event.currentTarget.getBoundingClientRect();
-          const after =
-            window.innerWidth <= 620
-              ? event.clientX > rect.left + rect.width / 2
-              : event.clientY > rect.top + rect.height / 2;
+          // 工具条始终是单行横向排列，按水平中线判断插入位置。
+          const after = event.clientX > rect.left + rect.width / 2;
           moveToolItem(draggingTool, id, after);
           setDraggingTool(null);
         }}

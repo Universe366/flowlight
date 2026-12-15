@@ -86,6 +86,10 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
 
+      - name: Build branded installer UI
+        shell: pwsh
+        run: npm run build:installer-ui
+
       - name: Prepare green package
         shell: pwsh
         run: |
@@ -116,6 +120,7 @@ jobs:
           body_path: desktop/release/release-notes.md
           files: |
             desktop/release/liuguang-setup-*.exe
+            desktop/release/flowlight-installer-*.exe
             desktop/release/liuguang-*.zip
             desktop/release/liuguang-extension-*.zip
             desktop/release/latest.yml

@@ -1508,6 +1508,17 @@ export type PetStartCorner =
   | 'top-right'
   | 'top-left';
 
+export type BrowserToolbarItemId =
+  | 'speed'
+  | 'bookmark'
+  | 'startFavorite'
+  | 'downloads'
+  | 'library'
+  | 'home'
+  | 'zoom'
+  | 'dark'
+  | 'settings';
+
 export interface BrowserToolbarSettings {
   back: boolean;
   forward: boolean;
@@ -1527,6 +1538,10 @@ export interface BrowserToolbarSettings {
   dark: boolean;
   settings: boolean;
   menu: boolean;
+  /** 右侧工具栏按钮顺序（拖动排序） */
+  order: BrowserToolbarItemId[];
+  /** 被隐藏的按钮；隐藏后进入「更多」菜单 */
+  hidden: BrowserToolbarItemId[];
 }
 
 export interface AppSettings {
@@ -1587,6 +1602,8 @@ export interface AppSettings {
     homeUrl: string;
     /** 浏览器下载完成后弹系统通知 */
     downloadNotify: boolean;
+    /** 下载完成后自动复制到中转站，方便挑选和分享 */
+    downloadToTransfer: boolean;
     /** 任务 / 倒计时 / 专注到点时播放提示音 */
     reminderSound: boolean;
     /** 拦截常见统计/广告跟踪域名（默认关闭，可随时关掉） */

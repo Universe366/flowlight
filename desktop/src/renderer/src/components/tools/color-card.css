@@ -307,7 +307,7 @@
 .cc-btn.primary {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--accent-contrast, #fff);
+  color: var(--accent-ink);
 }
 
 .cc-btn:disabled {
