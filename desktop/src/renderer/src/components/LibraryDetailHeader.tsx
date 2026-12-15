@@ -3,6 +3,7 @@ import type { LibraryDetail, LibraryTag, LibraryVideo } from '../../../shared/ty
 import { formatDate } from '../lib/format';
 import { metaLine } from '../lib/libraryView';
 import { ExportMenu } from './ExportMenu';
+import { CopyObjectLinkButton } from './CopyObjectLinkButton';
 
 interface LibraryDetailHeaderProps {
   video: LibraryVideo | null;
@@ -51,6 +52,15 @@ export function LibraryDetailHeader({
               onSynthesize={onSynthesize}
             />
           )}
+          {video ? (
+            <CopyObjectLinkButton
+              kind="video"
+              id={video.id}
+              className="icon-btn"
+              size={13}
+              title="复制视频内部链接"
+            />
+          ) : null}
           <button
             className="icon-btn"
             title={

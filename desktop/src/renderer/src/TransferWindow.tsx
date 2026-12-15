@@ -48,6 +48,7 @@ import {
   type TransferSortKey
 } from './components/TransferFiles';
 import { formatSize, formatTime } from './lib/transferFormat';
+import { CopyObjectLinkButton } from './components/CopyObjectLinkButton';
 import './transfer.css';
 
 /**
@@ -147,7 +148,7 @@ function relativeParts(root: string, full: string): string[] {
     .filter(Boolean);
 }
 
-export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
+export function TransferWindow({ embedded = false, request }: { embedded?: boolean; request?: { at: number; itemId?: string } }) {
   const [items, setItems] = useState<TransferItem[]>([]);
   const [trash, setTrash] = useState<TransferItem[]>([]);
   const [usage, setUsage] = useState<TransferUsage | null>(null);
@@ -1282,6 +1283,22 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
     () => sortedEntries.filter((entry) => selectedKeys.includes(entry.key)),
     [selectedKeys, sortedEntries]
   );
+  const handledTransferRequestRef = useRef(0);
+  useEffect(() => {
+    if (!request?.itemId || handledTransferRequestRef.current === request.at) return;
+    const entry = stationEntries.find((item) => item.key === request.itemId);
+    if (!entry) return;
+    handledTransferRequestRef.current = request.at;
+    setTab('station');
+    setMode('station');
+    setSelectedKeys([entry.key]);
+    setQuery('');
+    setFilter('all');
+    setFavoritesOnly(false);
+    setTimeFilter('all');
+    setSizeFilter('all');
+    setSourceFilter('all');
+  }, [request, stationEntries]);
 
   const selectEntry = useCallback(
     (entry: TransferEntryView, event: React.MouseEvent) => {
@@ -2183,6 +2200,15 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
             已选 {selectedKeys.length} 项 · {formatSize(selectedEntries.reduce((sum, entry) => sum + entry.size, 0))}
           </span>
           <span className="transfer-bar-spacer" />
+          {mode === 'station' && selectedEntries.length === 1 && selectedEntries[0].item ? (
+            <CopyObjectLinkButton
+              kind="transfer"
+              id={selectedEntries[0].item.id}
+              className="transfer-btn"
+              size={13}
+              title="复制中转站内部链接"
+            />
+          ) : null}
           {tab === 'trash' ? (
             <>
               <button type="button" className="transfer-btn" onClick={() => void restoreSelected()}>

@@ -122,6 +122,7 @@ export function CompanionWindow() {
   });
   const [memoRequest, setMemoRequest] = useState<{ at: number; create?: boolean; id?: number } | null>(null);
   const [whiteboardRequest, setWhiteboardRequest] = useState<{ at: number; boardId?: string } | null>(null);
+  const [transferRequest, setTransferRequest] = useState<{ at: number; itemId?: string } | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState('');
@@ -1069,6 +1070,7 @@ export function CompanionWindow() {
       void window.bsub.companionTabNew?.(ref.id);
     } else if (ref.kind === 'transfer') {
       setTab('transfer');
+      setTransferRequest({ itemId: ref.id, at: Date.now() });
     } else if (ref.kind === 'agenda') {
       void window.bsub.agendaList?.().then((result) => {
         const item = result?.ok ? result.data.find((row) => String(row.id) === ref.id) : undefined;
@@ -1855,7 +1857,7 @@ export function CompanionWindow() {
         </div>
       ) : tab === 'transfer' ? (
         <div className="companion-embedded">
-          <TransferWindow embedded />
+          <TransferWindow embedded request={transferRequest ?? undefined} />
         </div>
       ) : (
         <div className="companion-embedded">
