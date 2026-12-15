@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 
-namespace LiuguangInstallerUi
+namespace FlowlightInstallerUi
 {
     internal static class Program
     {
@@ -34,9 +34,9 @@ namespace LiuguangInstallerUi
         {
             var asm = Assembly.GetExecutingAssembly();
             var name = asm.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith("liuguang-nsis.exe", StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(n => n.EndsWith("flowlight-nsis.exe", StringComparison.OrdinalIgnoreCase));
             if (name == null) throw new InvalidOperationException("安装器资源缺失");
-            var temp = Path.Combine(Path.GetTempPath(), "liuguang-setup-" + Guid.NewGuid().ToString("N") + ".exe");
+            var temp = Path.Combine(Path.GetTempPath(), "flowlight-setup-" + Guid.NewGuid().ToString("N") + ".exe");
             using (var input = asm.GetManifestResourceStream(name))
             using (var output = File.Create(temp))
             {
@@ -112,8 +112,8 @@ namespace LiuguangInstallerUi
         public InstallerWindow()
         {
             Title = "安装 流光";
-            Width = 920;
-            Height = 600;
+            Width = 960;
+            Height = 620;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -185,14 +185,12 @@ namespace LiuguangInstallerUi
 
         private static string DefaultInstallDir()
         {
-            var overrideDir = Environment.GetEnvironmentVariable("LIUGUANG_INSTALL_DIR");
+            var overrideDir = Environment.GetEnvironmentVariable("FLOWLIGHT_INSTALL_DIR");
             if (!string.IsNullOrWhiteSpace(overrideDir)) return overrideDir;
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var fresh = Path.Combine(local, "Programs", "流光");
-            var legacy = Path.Combine(local, "Programs", "shizi");
-            // 已安装过 0.239/0.240 的用户默认原地升级，避免出现两个安装目录。
-            if (File.Exists(Path.Combine(legacy, "流光.exe"))) return legacy;
-            return fresh;
+            // 安装目录使用英文品牌名，避免中文路径在命令行/脚本/旧系统组件里出问题。
+            // 旧版本装在“流光”、Liuguang 或 shizi 目录时，升级后由应用的数据迁移逻辑搬到新目录。
+            return Path.Combine(local, "Programs", "Flowlight");
         }
 
         private Border BuildBrandPanel()
@@ -262,7 +260,7 @@ namespace LiuguangInstallerUi
             });
             stack.Children.Add(new TextBlock
             {
-                Text = "LIUGUANG",
+                Text = "FLOWLIGHT",
                 Foreground = Brush("#5B5BFF"),
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
@@ -280,7 +278,7 @@ namespace LiuguangInstallerUi
 
             grid.Children.Add(new TextBlock
             {
-                Text = "FLOWLIGHT  ·  DESKTOP 0.240.1",
+                Text = "FLOWLIGHT  ·  DESKTOP 0.240.2",
                 Foreground = Brush("#7A82AA"),
                 FontSize = 10,
                 VerticalAlignment = VerticalAlignment.Bottom,
@@ -312,7 +310,7 @@ namespace LiuguangInstallerUi
             _pathBox.Background = Brushes.Transparent;
             _pathBox.Foreground = _text;
             _pathBox.BorderThickness = new Thickness(0);
-            _pathBox.FontSize = 14;
+            _pathBox.FontSize = 13;
             _pathBox.VerticalContentAlignment = VerticalAlignment.Center;
             _pathBox.CaretBrush = _text;
             _pathBox.SelectionBrush = Brush("#5B5BFF");
@@ -348,7 +346,7 @@ namespace LiuguangInstallerUi
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var hint = new TextBlock { Text = "流光 0.240.1", Foreground = Brush("#7A82AA"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var hint = new TextBlock { Text = "流光 0.240.2", Foreground = Brush("#7A82AA"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             footer.Children.Add(hint);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal };

@@ -2,11 +2,11 @@
 
 > 更新日期：2026-12-15
 > 最新发布：0.240.0（液态玻璃 UI / 更年轻的整体视觉与安装界面）
-> 适用版本：桌面 **0.240.1（安装器修正，未打 tag）** / 插件 **2.20.18**
+> 适用版本：桌面 **0.240.2（英文安装目录，未打 tag）** / 插件 **2.20.18**
 > 当前发布基线：tag `v0.240.0`
 > 最新 Release：`v0.240.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.240.1 安装器修正（未打 tag）
+> 工作区：0.240.2 英文品牌名与英文安装目录（未打 tag）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -19,6 +19,13 @@
 3. 哪些事不要碰。
 
 ---
+
+## 0.240.2（2026-12-15，英文品牌名与英文安装目录，未打 tag）
+
+- 官方英文名定为 Flowlight；自绘安装器与内层 NSIS 默认安装目录改为 `%LOCALAPPDATA%\Programs\Flowlight`；
+- 首次启动数据迁移支持旧 `流光` / `Liuguang` 目录，继续兼容 `拾字` / `shizi`；
+- 验证：npm run check（230 文件 / 1243 用例通过，1 跳过）；npm run pack 生成 0.240.2；Flowlight 自绘安装器构建成功；通过界面安装到临时 Flowlight 目录成功并卸载清理；旧流光目录 data 自动迁移到 Flowlight\data 探测通过；
+- 未验证：SmartScreen/签名、ARM64、旧版安装目录的自动卸载清理（仅迁移数据）；
 
 ## 0.240.1（2026-12-15，安装器修正，未打 tag）
 

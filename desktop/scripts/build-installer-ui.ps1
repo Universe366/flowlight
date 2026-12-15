@@ -14,7 +14,7 @@ if (-not (Test-Path -LiteralPath $inner)) {
 $icon = Join-Path $desktop 'build\icon.ico'
 $appIcon = Join-Path $repo 'docs\assets\brand\icon-512.png'
 $source = Join-Path $PSScriptRoot 'installer-ui\Program.cs'
-$out = Join-Path $desktop "release\liuguang-installer-$Version.exe"
+$out = Join-Path $desktop "release\flowlight-installer-$Version.exe"
 $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $csc = Join-Path $fw 'csc.exe'
 $refs = @(
@@ -32,7 +32,7 @@ $cscArgs = @(
   '/optimize+',
   ('/out:' + $out),
   ('/win32icon:' + $icon),
-  ('/resource:' + $inner + ',liuguang-nsis.exe'),
+  ('/resource:' + $inner + ',flowlight-nsis.exe'),
   ('/resource:' + $appIcon + ',app-icon.png'),
   $source
 )

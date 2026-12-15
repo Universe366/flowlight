@@ -206,7 +206,7 @@ export function defaultInstallDataDir(): string {
 function migrateLegacyInstallData(installData: string): void {
   if (hasUsableData(installData)) return;
   const parent = path.dirname(path.dirname(installData));
-  for (const name of ['拾字', 'shizi', 'Shizi']) {
+  for (const name of ['拾字', 'shizi', 'Shizi', '流光', 'Liuguang']) {
     const legacy = path.join(parent, name, DATA_DIR_NAME);
     if (samePath(legacy, installData) || !hasUsableData(legacy)) continue;
     const failed = copyDir(legacy, installData);

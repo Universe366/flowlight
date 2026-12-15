@@ -5,5 +5,5 @@
  * 一次性数据迁移兼容。
  */
 export const APP_NAME = '流光';
-export const APP_NAME_EN = 'Liuguang';
+export const APP_NAME_EN = 'Flowlight';
 export const APP_TAGLINE = '网页、字幕与笔记的随身工作台';

@@ -29,10 +29,10 @@ Function bsubNormalizeDir
   ${If} $R1 == "\"
     StrCpy $R0 "$R0" -1
   ${EndIf}
-  StrLen $R1 "${APP_FILENAME}"
+  StrLen $R1 "Flowlight"
   StrCpy $R2 "$R0" "" -$R1
-  ${If} $R2 != "${APP_FILENAME}"
-    StrCpy $R0 "$R0\${APP_FILENAME}"
+  ${If} $R2 != "Flowlight"
+    StrCpy $R0 "$R0\Flowlight"
   ${EndIf}
 FunctionEnd
 
@@ -84,6 +84,8 @@ FunctionEnd
 !macro customPageAfterChangeDir
   Page custom bsubOptionsPageShow bsubOptionsPageLeave
   Function bsubOptionsPageShow
+    ; 安装目录固定使用英文品牌名，避免中文路径带来的兼容问题。
+    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Flowlight"
     !insertmacro MUI_HEADER_TEXT "选择安装位置" "流光会安装到这里"
     nsDialogs::Create 1018
     Pop $0
