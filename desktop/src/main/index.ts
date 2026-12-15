@@ -49,7 +49,7 @@ import { installPluginProtocol, installPluginScheme } from './plugins';
 import { installMemoProtocol, installMemoScheme } from './memoAssets';
 import { startAgent, stopAgent } from './agent';
 import { checkForUpdates, disposeUpdater, initUpdater } from './updater';
-import { applyDataDirOverride, scheduleOldDataCleanup } from './dataDir';
+import { applyDataDirOverride, maybeMigrateDataToInstallDir, scheduleOldDataCleanup } from './dataDir';
 import { migrateLegacyUserData } from './userDataMigration';
 import { loadSession } from './session';
 import { createSessionPersister, createTray as createTrayShell } from './shell';
@@ -586,8 +586,12 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
 
 app
   .whenReady()
-  .then(() => {
+  .then(async () => {
     if (!hasSingleInstanceLock) return;
+    if (!reminderHelper) {
+      // 老用户数据默认从 AppData 迁到 <安装目录>\data；用户确认后复制、清理并重启。
+      if (await maybeMigrateDataToInstallDir()) return;
+    }
     if (reminderHelper) {
       const file = reminderHelperFile();
       if (file) void runReminderHelper(file).catch((error) => console.warn('[quit-reminder]', error));

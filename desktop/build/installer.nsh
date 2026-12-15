@@ -56,11 +56,11 @@ FunctionEnd
       Abort
     ${EndIf}
 
-    ${NSD_CreateCheckbox} 0 0 100% 14u "同时删除本地数据（设置、字幕库、登录状态、缓存、日志、临时转写文件）"
+    ${NSD_CreateCheckbox} 0 0 100% 14u "同时删除本地数据（推荐：设置、资料库、登录状态、笔记、白板、中转站、缓存、日志、模型）"
     Pop $1
-    ${NSD_Uncheck} $1
+    ${NSD_Check} $1
 
-    ${NSD_CreateLabel} 0 22u 100% 48u "不勾选：只删除程序文件和快捷方式，保留数据目录 $APPDATA\bsub-desktop。$\r$\n勾选：删除当前数据目录（含自定义位置）、更新缓存和临时转写文件，无法恢复。"
+    ${NSD_CreateLabel} 0 24u 100% 64u "默认勾选：删除程序目录下的 data、旧版本数据目录、自定义数据位置、更新缓存和临时文件，卸载后不残留程序数据。$\r$\n取消勾选：只删除程序文件和系统注册信息，保留个人数据（会在完成页前提示保留位置）。$\r$\n注意：程序注册的默认浏览器、URL 关联、开机启动项和快捷方式始终会清理。"
     Pop $2
 
     nsDialogs::Show
@@ -74,14 +74,29 @@ FunctionEnd
 !macroend
 
 !macro customUnInstall
-  ; 移除「默认应用」登记，避免卸载后残留一个指向不存在程序的浏览器项。
+  ; 移除「默认应用」登记与旧版协议键，避免卸载后残留一个指向不存在程序的浏览器项。
   ; 键与 src/main/defaultBrowser.ts 的 browserRegistrationPlan 一一对应。
   DeleteRegKey HKCU "Software\Classes\ShiziHTML"
   DeleteRegKey HKCU "Software\Clients\StartMenuInternet\Shizi"
   DeleteRegValue HKCU "Software\RegisteredApplications" "Shizi"
+  DeleteRegKey HKCU "Software\Classes\Shizi"
+
+  ; Electron 开机启动可能写入 Run / StartupApproved，一并清理。
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "拾字"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "shizi"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Shizi"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "拾字"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "shizi"
+
+  ; 更新缓存和临时文件不属于用户数据，始终清理。
+  RMDir /r "$LOCALAPPDATA\shizi-updater"
+  RMDir /r "$LOCALAPPDATA\bsub-desktop-updater"
+  RMDir /r "$INSTDIR\data\.tmp"
 
   ${If} $DeleteAppData == "1"
-    ; 设置、字幕库、总结、登录 Cookie、Electron 缓存、日志都在 userData 里。
+    ; 新版默认数据目录：<安装目录>\data。
+    RMDir /r "$INSTDIR\data"
+    ; 旧版本默认 userData（AppData / LocalAppData）。
     RMDir /r "$APPDATA\shizi"
     RMDir /r "$APPDATA\bsub-desktop"
     RMDir /r "$LOCALAPPDATA\shizi"
@@ -126,18 +141,28 @@ FunctionEnd
       Delete "$APPDATA\shizi-cleanup.txt"
       Delete "$APPDATA\bsub-desktop-cleanup.txt"
     bsubNoCleanup:
-    ; 自动更新下载的安装包缓存。
-    RMDir /r "$LOCALAPPDATA\shizi-updater"
-    RMDir /r "$LOCALAPPDATA\bsub-desktop-updater"
-
-    ; 转写过程中产生的 bsub-asr-* 临时目录（异常退出时可能残留）。
+    ; 转写过程中产生的 bsub-asr-*、shizi-* 临时目录（异常退出时可能残留）。
     FindFirst $0 $1 "$TEMP\bsub-asr-*"
     ${Do}
-      StrCmp $1 "" done
+      StrCmp $1 "" doneAsr
       RMDir /r "$TEMP\$1"
       FindNext $0 $1
     ${Loop}
-    done:
+    doneAsr:
+    FindClose $0
+    FindFirst $0 $1 "$TEMP\shizi-*"
+    ${Do}
+      StrCmp $1 "" doneShizi
+      RMDir /r "$TEMP\$1"
+      FindNext $0 $1
+    ${Loop}
+    doneShizi:
     FindClose $0
   ${EndIf}
+
+  ; 无论是否保留个人数据，都清理旧版遗留的指向文件 / 清理列表文件本身。
+  Delete "$APPDATA\shizi-location.txt"
+  Delete "$APPDATA\bsub-desktop-location.txt"
+  Delete "$APPDATA\shizi-cleanup.txt"
+  Delete "$APPDATA\bsub-desktop-cleanup.txt"
 !macroend

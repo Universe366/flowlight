@@ -3,11 +3,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { checkpointLibrary, closeLibrary, initLibrary } from './library';
 import { loadSettings, saveSettings } from './settings';
+import { chooseDataRoot } from './dataRootPolicy';
 
 const POINTER_NAME = 'shizi-location.txt';
 const LEGACY_POINTER_NAME = 'bsub-desktop-location.txt';
 const CLEANUP_NAME = 'shizi-cleanup.txt';
 const LEGACY_CLEANUP_NAME = 'bsub-desktop-cleanup.txt';
+const DATA_DIR_NAME = 'data';
+const MIGRATION_SKIP_MARKER = '.data-migration-skip';
+/** 判断目录里是否已有本程序的数据；用于区分空壳目录和真正迁移过的数据。 */
+const DATA_MARKERS = [
+  'settings.json',
+  'library.db',
+  'library.db-wal',
+  'chat.db',
+  'whiteboards.json',
+  'permissions.json',
+  'session.json',
+  'memo-assets',
+  'transfer',
+  'plugins',
+  'models'
+];
+
+let pendingMigration: { from: string; to: string } | null = null;
 
 function pointerFile(): string {
   return path.join(app.getPath('appData'), POINTER_NAME);
@@ -140,26 +159,160 @@ function copyDir(from: string, to: string): number {
   return failed;
 }
 
+function hasUsableData(dir: string): boolean {
+  try {
+    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) return false;
+    return DATA_MARKERS.some((name) => fs.existsSync(path.join(dir, name)));
+  } catch {
+    return false;
+  }
+}
+
+/** 安装目录可能位于 Program Files 等只读位置；探测是否真的可写。 */
+function ensureWritableDir(dir: string): boolean {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const probe = path.join(dir, '.shizi-write-probe-' + process.pid);
+    fs.writeFileSync(probe, 'ok', 'utf8');
+    fs.rmSync(probe, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function setDataRoot(dir: string): void {
+  const resolved = path.resolve(dir);
+  try {
+    fs.mkdirSync(resolved, { recursive: true });
+  } catch {
+    // 目录创建失败时交给 Electron 默认行为
+  }
+  app.setPath('userData', resolved);
+  // Chromium 缓存、Cookie、LocalStorage 也统一落在同一个数据目录里。
+  try {
+    app.setPath('sessionData', resolved);
+  } catch {
+    // 旧版 Electron 未提供 sessionData 时忽略
+  }
+}
+
+/** 安装版默认数据目录：<安装目录>\\data；开发模式沿用 Electron 默认 userData。 */
+export function defaultInstallDataDir(): string {
+  return path.join(path.dirname(app.getPath('exe')), DATA_DIR_NAME);
+}
+
+/** 检测旧版本数据并返回待迁移信息；真正的迁移在 app ready 之后弹窗确认。 */
+export function pendingDataMigration(): { from: string; to: string } | null {
+  return pendingMigration ? { ...pendingMigration } : null;
+}
+
+/** app ready 后调用：询问用户是否把旧 userData 迁移到安装目录 data。返回 true 表示已重启。 */
+export async function maybeMigrateDataToInstallDir(): Promise<boolean> {
+  const pending = pendingMigration;
+  pendingMigration = null;
+  if (!pending) return false;
+  const { from, to } = pending;
+  const result = await dialog.showMessageBox({
+    type: 'question',
+    buttons: ['迁移并清理旧目录（推荐）', '迁移但保留旧目录', '暂不迁移'],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+    title: '迁移数据到安装目录',
+    message: '检测到旧版本数据，是否迁移到安装目录的 data 文件夹？',
+    detail: '旧位置：' + from + '\n新位置：' + to + '\n\n迁移会复制设置、资料库、登录状态、笔记、白板、中转站等数据，完成后程序会自动重启。\n\n选择“暂不迁移”会继续使用旧位置，之后仍可在设置里迁移。'
+  });
+  if (result.response === 2) {
+    try {
+      fs.writeFileSync(path.join(from, MIGRATION_SKIP_MARKER), '1', 'utf8');
+    } catch {
+      // 写不了标记就下次再问
+    }
+    return false;
+  }
+  const keepOld = result.response === 1;
+  const targetExisted = fs.existsSync(to);
+  try {
+    if (hasUsableData(to)) throw new Error('安装目录 data 里已经有数据，不能覆盖');
+    const failed = copyDir(from, to);
+    if (failed > 0) throw new Error('有 ' + failed + ' 个文件/目录复制失败');
+    for (const name of DATA_MARKERS) {
+      const source = path.join(from, name);
+      if (fs.existsSync(source) && !fs.existsSync(path.join(to, name))) {
+        throw new Error('没有复制到 ' + name);
+      }
+    }
+    if (!keepOld) rememberOldDataDir(from);
+    app.relaunch();
+    app.exit(0);
+    return true;
+  } catch (error) {
+    // 清理半成品目标内容，保证下一次还能安全迁移。
+    try {
+      if (!targetExisted) {
+        for (const name of DATA_MARKERS) fs.rmSync(path.join(to, name), { recursive: true, force: true });
+      }
+    } catch {
+      // 忽略清理失败
+    }
+    setDataRoot(from);
+    await dialog.showMessageBox({
+      type: 'error',
+      title: '迁移数据失败',
+      message: '数据没有迁移成功，程序会继续使用旧位置，旧数据没有丢失。',
+      detail: String((error as Error)?.message || error)
+    });
+    return false;
+  }
+}
+
 /** 启动时读取自定义数据目录；必须在任何 userData 读写之前调用。 */
 export function applyDataDirOverride(): string | null {
+  pendingMigration = null;
   try {
+    // 测试/开发用临时目录由 index.ts 单独处理。
+    if (process.env.BSUB_USER_DATA) return null;
+    const original = path.resolve(app.getPath('userData'));
     const current = pointerFile();
     const legacy = legacyPointerFile();
     const file = fs.existsSync(current) ? current : fs.existsSync(legacy) ? legacy : '';
-    if (!file) return null;
-    const target = fs.readFileSync(file, 'utf8').trim();
-    if (!target) return null;
-    const resolved = path.resolve(target);
-    if (!fs.existsSync(resolved)) return null;
-    if (file === legacy) {
-      try {
-        fs.copyFileSync(legacy, current);
-      } catch {
-        // 指针复制失败不影响本次启动
+    if (file) {
+      const target = fs.readFileSync(file, 'utf8').trim();
+      if (target) {
+        const resolved = path.resolve(target);
+        if (fs.existsSync(resolved)) {
+          if (file === legacy) {
+            try {
+              fs.copyFileSync(legacy, current);
+            } catch {
+              // 指针复制失败不影响本次启动
+            }
+          }
+          setDataRoot(resolved);
+          return resolved;
+        }
       }
     }
-    app.setPath('userData', resolved);
-    return resolved;
+    // 开发模式沿用 Electron 默认 userData，避免污染 node_modules/electron。
+    if (!app.isPackaged) return null;
+    const installData = defaultInstallDataDir();
+    if (!ensureWritableDir(installData)) {
+      // 安装目录不可写（例如 Program Files）：降级到用户目录，并继续使用旧数据。
+      console.warn('[data] install data dir not writable, fallback to userData:', installData);
+      setDataRoot(original);
+      return original;
+    }
+    const choice = chooseDataRoot({
+      installHasData: hasUsableData(installData),
+      originalHasData: hasUsableData(original),
+      skipMarker: fs.existsSync(path.join(original, MIGRATION_SKIP_MARKER)),
+      originalUserData: original,
+      installDataDir: installData
+    });
+    pendingMigration = choice.pendingMigration;
+    setDataRoot(choice.root);
+    return choice.root;
   } catch {
     return null;
   }
