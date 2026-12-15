@@ -1014,6 +1014,31 @@ export function SettingsPanel({
     }
   };
 
+  const runUpdateAction = async (
+    action: () => Promise<{ ok: true; data: UpdateStatus } | { ok: false; error: string }>
+  ) => {
+    try {
+      const response = await action();
+      if (response.ok) {
+        setUpdateState(response.data);
+        return;
+      }
+      setUpdateState((previous) => ({
+        ...(previous || { currentVersion: version, state: 'error' as const }),
+        state: 'error',
+        error: response.error,
+        checkedAt: Date.now()
+      }));
+    } catch (error) {
+      setUpdateState((previous) => ({
+        ...(previous || { currentVersion: version, state: 'error' as const }),
+        state: 'error',
+        error: (error as Error)?.message || '更新操作失败',
+        checkedAt: Date.now()
+      }));
+    }
+  };
+
   const installExtension = async () => {
     setInstallingExtension(true);
     setError('');
@@ -1609,8 +1634,8 @@ export function SettingsPanel({
         statusText={updateText(updateState)}
         value={draft.update}
         onChange={(next) => setDraft({ ...draft, update: next })}
-        onCheck={() => void window.bsub.checkForUpdates()}
-        onDownload={() => void window.bsub.downloadUpdate()}
+        onCheck={() => void runUpdateAction(() => window.bsub.checkForUpdates())}
+        onDownload={() => void runUpdateAction(() => window.bsub.downloadUpdate())}
         onSkip={() => void skipCurrentUpdate()}
         onInstall={() => void window.bsub.installUpdate()}
         onOpenReleases={() => void window.bsub.openReleasesPage()}

@@ -223,7 +223,7 @@ function startMainServices(): void {
   if (mainServicesStarted || !mainWindow || !tabManager) return;
   mainServicesStarted = true;
   void startBridge(mainWindow);
-  initUpdater(mainWindow);
+  initUpdater();
   void startAgent(mainWindow, tabManager);
 }
 

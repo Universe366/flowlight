@@ -1,11 +1,9 @@
-import { app } from 'electron';
-import type { BrowserWindow } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import type { UpdateInfo } from 'electron-updater';
 import type { UpdateStatus } from '../shared/types';
 import { loadSettings, saveSettings } from './settings';
 
-let win: BrowserWindow | null = null;
 let status: UpdateStatus = {
   state: 'idle',
   currentVersion: app.getVersion()
@@ -14,7 +12,15 @@ let timer: NodeJS.Timeout | null = null;
 let initialized = false;
 
 function send(): void {
-  if (win && !win.isDestroyed()) win.webContents.send('update:status', status);
+  // 设置窗口、主窗口、随身窗口都可能展示更新状态；广播给所有存活窗口。
+  for (const target of BrowserWindow.getAllWindows()) {
+    if (target.isDestroyed()) continue;
+    try {
+      target.webContents.send('update:status', status);
+    } catch {
+      // 窗口正在关闭时忽略
+    }
+  }
 }
 
 function setStatus(patch: Partial<UpdateStatus>): void {
@@ -34,10 +40,9 @@ function notesOf(info: UpdateInfo): string {
   return '';
 }
 
-export function initUpdater(window: BrowserWindow): void {
+export function initUpdater(): void {
   if (initialized) return;
   initialized = true;
-  win = window;
 
   const settings = loadSettings();
   if (!app.isPackaged && process.env.BSUB_UPDATE_TEST !== '1') {
