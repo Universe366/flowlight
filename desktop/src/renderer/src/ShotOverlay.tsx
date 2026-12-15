@@ -78,7 +78,7 @@ export function ShotOverlay() {
   const [image, setImage] = useState<{ dataUrl: string; width: number; height: number } | null>(
     null
   );
-  const [mode, setMode] = useState<'chat' | 'transfer' | 'color'>('chat');
+  const [mode, setMode] = useState<'chat' | 'transfer' | 'color' | 'whiteboard'>('chat');
   const [start, setStart] = useState<Point | null>(null);
   const [current, setCurrent] = useState<Point | null>(null);
   const [selection, setSelection] = useState<Rect | null>(null);
@@ -104,7 +104,13 @@ export function ShotOverlay() {
         }
         setImage(payload);
         setMode(
-          payload.mode === 'transfer' ? 'transfer' : payload.mode === 'color' ? 'color' : 'chat'
+          payload.mode === 'transfer'
+            ? 'transfer'
+            : payload.mode === 'color'
+              ? 'color'
+              : payload.mode === 'whiteboard'
+                ? 'whiteboard'
+                : 'chat'
         );
     });
     return () => {
@@ -137,6 +143,10 @@ export function ShotOverlay() {
             ? event.key === '1'
               ? 'transfer'
               : null
+            : mode === 'whiteboard'
+              ? event.key === '1'
+                ? 'whiteboard'
+                : null
             : event.key === '1'
               ? 'image'
             : event.key === '2'
@@ -193,7 +203,7 @@ export function ShotOverlay() {
     }
   };
 
-  const finish = (action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer') => {
+  const finish = (action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'whiteboard') => {
     if (!selection) return;
     const annotatedDataUrl = flatten();
     void window.bsub.shotDone({
@@ -276,7 +286,12 @@ export function ShotOverlay() {
 
   // 「保存到中转站」比普通动作长，宽度不够时文字会溢出按钮背景。
   const toolbarSize = {
-    width: mode === 'transfer' ? Math.min(430, Math.max(360, window.innerWidth - 16)) : 520,
+    width:
+      mode === 'transfer'
+        ? Math.min(430, Math.max(360, window.innerWidth - 16))
+        : mode === 'whiteboard'
+          ? Math.min(380, Math.max(340, window.innerWidth - 16))
+          : 520,
     height: 46
   };
   const toolbar = selection
@@ -456,6 +471,10 @@ export function ShotOverlay() {
             {mode === 'transfer' ? (
               <button type="button" title="保存到中转站（1）" onClick={() => finish('transfer')}>
                 保存到中转站
+              </button>
+            ) : mode === 'whiteboard' ? (
+              <button type="button" title="导入白板（1）" onClick={() => finish('whiteboard')}>
+                导入白板
               </button>
             ) : (
               <>

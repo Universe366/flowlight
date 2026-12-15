@@ -44,6 +44,7 @@ import {
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow, showMainWindowWithEvent } from '../mainWindowShow';
+import { openSettingsWindow } from '../settingsWindow';
 import { openCompanionObjectLink } from '../companion';
 import { listBookmarks, listBrowseHistory } from '../library/history';
 import { listDownloads } from '../library';
@@ -227,7 +228,7 @@ export function registerCompanionIpc(): void {
   });
 
   ipcMain.handle('companion:open-settings', () => {
-    showMainWindowWithEvent('ui:open-settings', null);
+    openSettingsWindow();
     return ok(true);
   });
 

@@ -767,12 +767,12 @@ export function PetWindow() {
 
   /** 统一处理「框选结果」：本地按钮和全局快捷键共用。 */
   const handleShotResult = async (result: {
-    action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'color';
+    action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'color' | 'whiteboard';
     dataUrl: string;
     width: number;
     height: number;
   }) => {
-    if (result.action === 'transfer' || result.action === 'color') return;
+    if (result.action === 'transfer' || result.action === 'color' || result.action === 'whiteboard') return;
     openChatPanel();
     if (result.action === 'image') {
       setShot(result.dataUrl);

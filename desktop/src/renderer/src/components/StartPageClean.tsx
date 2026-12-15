@@ -31,6 +31,16 @@ import {
   type Weather
 } from './start/model';
 import { parseBookmarksHtml } from './start/bookmarks';
+import {
+  Bookmark as BookmarkIcon,
+  Command,
+  Download,
+  History,
+  Library,
+  ListChecks,
+  Search as SearchIcon,
+  Settings
+} from 'lucide-react';
 import { StartPageGroupFolderManager } from './StartPageGroupFolderManager';
 import { StartPageLinks } from './StartPageLinks';
 import { SiteIcon } from './start/SiteIcon';
@@ -1318,6 +1328,26 @@ export function StartPageClean({
             }}
             onCloseSuggest={() => setSuggestOpen(false)}
           />
+          <nav className="sc-quick" aria-label="快捷操作">
+            {[
+              { label: '资料库', icon: Library, run: onOpenLibrary },
+              { label: '任务', icon: ListChecks, run: onOpenTasks },
+              { label: '书签管理', icon: BookmarkIcon, run: onOpenBookmarks },
+              { label: '下载', icon: Download, run: onOpenDownloads },
+              { label: '历史', icon: History, run: onOpenHistory },
+              { label: '全局搜索', icon: SearchIcon, run: onOpenGlobalSearch },
+              { label: '命令面板', icon: Command, run: onOpenCommandPalette },
+              { label: '设置', icon: Settings, run: onOpenSettings }
+            ].map((action) => {
+              const Icon = action.icon;
+              return (
+                <button key={action.label} type="button" className="sc-quick-btn" title={action.label} onClick={action.run}>
+                  <Icon size={15} />
+                  <span>{action.label}</span>
+                </button>
+              );
+            })}
+          </nav>
           <div className="sc-groups">
             <button
               type="button"

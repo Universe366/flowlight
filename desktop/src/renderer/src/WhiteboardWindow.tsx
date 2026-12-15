@@ -1,28 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
-  Check, Circle, Copy, Download, Eraser, ExternalLink, Hand, ImagePlus, Maximize, Minus, MousePointer2, MoveRight,
-  Pencil, Plus, Redo2, Square, StickyNote, Trash2, Type, Undo2, Upload, X, ZoomIn, ZoomOut
+  ArrowDown, ArrowUp, Camera, Check, ChevronsDown, ChevronsUp, Circle, Copy, Diamond, Download, Eraser, ExternalLink, Eye,
+  GitBranch, Hand, ImagePlus, Lock, LockOpen, Map as MapIcon, Maximize, Minus, MousePointer2, MoveRight, Pencil, Plus, Redo2,
+  RotateCw, Square, StickyNote, Trash2, Type, Undo2, Upload, X, ZoomIn, ZoomOut
 } from 'lucide-react';
 import type { WhiteboardMeta } from '../../shared/types';
 import {
-  PEN_COLORS, STICKY_COLORS, boardToSvg, boundsOf, clampView, hitTopElement, moveElement, normalizeRect,
-  pointsToPath, unionBounds, wbId, textLines
+  PEN_COLORS, STICKY_COLORS, boardToSvg, boundsOf, clampView, elementCenter, elementRotation, hitTopElement,
+  imageCorners, isBoxElement, isElementLocked, moveElement, normalizeAngle, normalizeRect, pointsToPath, rotatePoint, unionBounds, wbId, textLines
 } from './lib/whiteboardModel';
-import type { WbElement, WbImage, WbLine, WbPoint, WbShape, WbSticky, WbStroke, WbText, WbView } from './lib/whiteboardModel';
-import { svgToPngBase64 } from './lib/diagramExport';
+import type { WbBoxElement, WbDiagram, WbElement, WbImage, WbLine, WbPoint, WbShape, WbSticky, WbStroke, WbText, WbView } from './lib/whiteboardModel';
+import { diagramToSvg, svgToPngBase64 } from './lib/diagramExport';
 import { CopyObjectLinkButton } from './components/CopyObjectLinkButton';
+import { MemoDiagramStudio } from './components/MemoDiagramStudio';
+import './memo.css';
 import './whiteboard.css';
 
-type Tool = 'select' | 'hand' | 'pen' | 'eraser' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text' | 'sticky';
+type Tool = 'select' | 'hand' | 'pen' | 'eraser' | 'rect' | 'ellipse' | 'diamond' | 'line' | 'arrow' | 'text' | 'sticky';
 
 type Interaction =
   | { kind: 'pan'; startClient: WbPoint; startView: WbView }
-  | { kind: 'move'; id: string; startWorld: WbPoint; original: WbElement; before: WbElement[] }
+  | { kind: 'move'; ids: string[]; startWorld: WbPoint; originals: WbElement[]; before: WbElement[] }
   | { kind: 'resize'; id: string; startWorld: WbPoint; original: WbElement; before: WbElement[] }
+  | { kind: 'rotate'; id: string; center: WbPoint; startAngle: number; original: WbBoxElement; before: WbElement[] }
   | { kind: 'pen'; id: string; before: WbElement[]; changed: boolean }
   | { kind: 'erase'; before: WbElement[]; changed: boolean }
-  | { kind: 'shape'; id: string; tool: 'rect' | 'ellipse' | 'line' | 'arrow'; start: WbPoint; before: WbElement[] };
+  | { kind: 'shape'; id: string; tool: 'rect' | 'ellipse' | 'diamond' | 'line' | 'arrow'; start: WbPoint; before: WbElement[] }
+  | { kind: 'marquee'; start: WbPoint; current: WbPoint; additive: boolean; base: string[] };
 
 const TOOL_ITEMS: Array<{ id: Tool; label: string; key: string; icon: typeof Pencil }> = [
   { id: 'select', label: '选择 / 移动', key: 'V', icon: MousePointer2 },
@@ -31,13 +36,14 @@ const TOOL_ITEMS: Array<{ id: Tool; label: string; key: string; icon: typeof Pen
   { id: 'eraser', label: '橡皮（点击删除元素）', key: 'E', icon: Eraser },
   { id: 'rect', label: '矩形', key: 'R', icon: Square },
   { id: 'ellipse', label: '椭圆', key: 'O', icon: Circle },
+  { id: 'diamond', label: '菱形', key: 'D', icon: Diamond },
   { id: 'line', label: '直线', key: 'L', icon: Minus },
   { id: 'arrow', label: '箭头', key: 'A', icon: MoveRight },
   { id: 'text', label: '文字', key: 'T', icon: Type },
   { id: 'sticky', label: '便签', key: 'N', icon: StickyNote }
 ];
 
-const SHAPE_TOOLS: Tool[] = ['rect', 'ellipse', 'line', 'arrow'];
+const SHAPE_TOOLS: Tool[] = ['rect', 'ellipse', 'diamond', 'line', 'arrow'];
 
 function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -157,6 +163,28 @@ async function compressImageDataUrl(dataUrl: string, maxSide = 1800): Promise<st
   });
 }
 
+/** 白板里的原生图表元素：按元素宽高缩放 Mermaid 渲染结果。 */
+function WhiteboardDiagram({ element }: { element: WbDiagram }) {
+  const built = useMemo(() => diagramToSvg(element.source), [element.source]);
+  if (!built) {
+    return (
+      <g>
+        <rect x={element.x} y={element.y} width={element.width} height={element.height} rx={10} fill="#f8fafc" stroke="#cbd5e1" />
+        <text x={element.x + 14} y={element.y + 26} fontSize={13} fill="#64748b">图表无法渲染，双击重新编辑</text>
+      </g>
+    );
+  }
+  const inner = built.svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+  const sx = element.width / Math.max(1, built.width);
+  const sy = element.height / Math.max(1, built.height);
+  return (
+    <g
+      transform={`translate(${element.x} ${element.y}) scale(${sx} ${sy})`}
+      dangerouslySetInnerHTML={{ __html: inner }}
+    />
+  );
+}
+
 export function WhiteboardWindow({ embedded = false, request }: { embedded?: boolean; request?: { at: number; boardId?: string } }) {
   const [boards, setBoards] = useState<WhiteboardMeta[]>([]);
   const [boardId, setBoardId] = useState('');
@@ -167,7 +195,8 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   const [color, setColor] = useState(PEN_COLORS[0]);
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [stickyColor, setStickyColor] = useState(STICKY_COLORS[0]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [dashed, setDashed] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState('');
   const [ready, setReady] = useState(false);
@@ -178,12 +207,19 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   const [exportOpen, setExportOpen] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [panning, setPanning] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [showMinimap, setShowMinimap] = useState(true);
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
+  const [shotBusy, setShotBusy] = useState(false);
+  const [diagramDraft, setDiagramDraft] = useState<{ id?: string; source?: string } | null>(null);
+  const [marquee, setMarquee] = useState<{ start: WbPoint; current: WbPoint } | null>(null);
 
   const elementsRef = useRef<WbElement[]>([]);
   const viewRef = useRef<WbView>({ x: 0, y: 0, zoom: 1 });
   const boardIdRef = useRef('');
   const boardNameRef = useRef('未命名白板');
   const selectedIdRef = useRef<string | null>(null);
+  const selectedIdsRef = useRef<string[]>([]);
   const editingIdRef = useRef<string | null>(null);
   const draftTextRef = useRef('');
   const editBeforeRef = useRef<WbElement[] | null>(null);
@@ -197,13 +233,17 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const statusTimerRef = useRef<number | null>(null);
   const handledWhiteboardRequestRef = useRef(0);
+  const clipboardRef = useRef<WbElement[]>([]);
 
   elementsRef.current = elements;
   viewRef.current = view;
   readyRef.current = ready;
   boardIdRef.current = boardId;
   boardNameRef.current = boardName;
+  const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
+  const setSelectedId = useCallback((id: string | null) => setSelectedIds(id ? [id] : []), []);
   selectedIdRef.current = selectedId;
+  selectedIdsRef.current = selectedIds;
   editingIdRef.current = editingId;
   draftTextRef.current = draftText;
 
@@ -377,23 +417,131 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   }, [recordHistory]);
 
   const deleteSelected = useCallback(() => {
+    const ids = new Set(selectedIdsRef.current);
+    if (!ids.size) return;
+    const locked = elementsRef.current.filter((item) => ids.has(item.id) && isElementLocked(item));
+    const removable = new Set(
+      elementsRef.current.filter((item) => ids.has(item.id) && !isElementLocked(item)).map((item) => item.id)
+    );
+    if (!removable.size) {
+      if (locked.length) flash('已锁定，先解锁再删除');
+      return;
+    }
+    if (locked.length) flash('已删除未锁定对象，锁定的对象保持不变');
+    const next = elementsRef.current.filter((item) => !removable.has(item.id));
+    commitElements(next, true);
+    setSelectedIds((current) => current.filter((id) => !removable.has(id)));
+  }, [commitElements, flash]);
+
+  const toggleLockSelected = useCallback(() => {
+    const ids = new Set(selectedIdsRef.current);
+    if (!ids.size) return;
+    const targets = elementsRef.current.filter((item) => ids.has(item.id));
+    if (!targets.length) return;
+    const lock = !targets.every((item) => isElementLocked(item));
+    const next = elementsRef.current.map((item) =>
+      ids.has(item.id) ? ({ ...item, locked: lock } as WbElement) : item
+    );
+    commitElements(next, true);
+    flash(lock ? '已锁定' : '已解锁');
+  }, [commitElements, flash]);
+
+  const rotateSelectedBy = useCallback((delta: number) => {
     const id = selectedIdRef.current;
     if (!id) return;
-    const next = elementsRef.current.filter((item) => item.id !== id);
-    if (next.length === elementsRef.current.length) return;
+    const target = elementsRef.current.find((item) => item.id === id);
+    if (!target || !isBoxElement(target)) return;
+    if (isElementLocked(target)) {
+      flash('已锁定，先解锁再旋转');
+      return;
+    }
+    const next = elementsRef.current.map((item) =>
+      item.id === id && isBoxElement(item)
+        ? ({ ...item, rotation: normalizeAngle((item.rotation || 0) + delta) } as WbElement)
+        : item
+    );
     commitElements(next, true);
-    setSelectedId(null);
-  }, [commitElements]);
+  }, [commitElements, flash]);
 
   const duplicateSelected = useCallback(() => {
-    const id = selectedIdRef.current;
-    if (!id) return;
-    const original = elementsRef.current.find((item) => item.id === id);
-    if (!original) return;
-    const copy = moveElement(cloneWithNewId(original), 26, 26);
-    commitElements([...elementsRef.current, copy], true);
-    setSelectedId(copy.id);
+    const ids = new Set(selectedIdsRef.current);
+    const originals = elementsRef.current.filter((item) => ids.has(item.id));
+    if (!originals.length) return;
+    const copies = originals.map((original) => {
+      const copy = moveElement(cloneWithNewId(original), 26, 26);
+      (copy as { locked?: boolean }).locked = false;
+      return copy;
+    });
+    commitElements([...elementsRef.current, ...copies], true);
+    setSelectedIds(copies.map((copy) => copy.id));
   }, [commitElements]);
+
+  const copySelected = useCallback(() => {
+    const ids = new Set(selectedIdsRef.current);
+    const items = elementsRef.current
+      .filter((item) => ids.has(item.id))
+      .map((item) => JSON.parse(JSON.stringify(item)) as WbElement);
+    if (!items.length) return;
+    clipboardRef.current = items;
+    flash('已复制 ' + items.length + ' 个对象');
+  }, [flash]);
+
+  const pasteClipboard = useCallback(() => {
+    const items = clipboardRef.current;
+    if (!items.length) return;
+    const copies = items.map((item) => {
+      const copy = moveElement(cloneWithNewId(item), 26, 26);
+      (copy as { locked?: boolean }).locked = false;
+      return copy;
+    });
+    commitElements([...elementsRef.current, ...copies], true);
+    setSelectedIds(copies.map((copy) => copy.id));
+    clipboardRef.current = copies.map((item) => JSON.parse(JSON.stringify(item)) as WbElement);
+    flash('已粘贴 ' + copies.length + ' 个对象');
+  }, [commitElements, flash]);
+
+  const selectAllElements = useCallback(() => {
+    if (!elementsRef.current.length) return;
+    setSelectedIds(elementsRef.current.map((item) => item.id));
+  }, []);
+
+  const moveSelectedLayer = useCallback((mode: 'front' | 'back' | 'up' | 'down') => {
+    const ids = new Set(selectedIdsRef.current);
+    if (!ids.size) return;
+    const list = elementsRef.current;
+    let next = list.slice();
+    if (ids.size > 1 && (mode === 'front' || mode === 'back')) {
+      const selected = list.filter((item) => ids.has(item.id));
+      const rest = list.filter((item) => !ids.has(item.id));
+      next = mode === 'front' ? [...rest, ...selected] : [...selected, ...rest];
+    } else {
+      const id = selectedIdRef.current || selectedIdsRef.current[0];
+      const index = list.findIndex((item) => item.id === id);
+      if (index < 0) return;
+      const [item] = next.splice(index, 1);
+      if (mode === 'front') next.push(item);
+      else if (mode === 'back') next.unshift(item);
+      else if (mode === 'up') next.splice(Math.min(next.length, index + 1), 0, item);
+      else next.splice(Math.max(0, index - 1), 0, item);
+    }
+    if (next.every((element, i) => element === list[i])) return;
+    commitElements(next, true);
+  }, [commitElements]);
+
+  const toggleDashed = useCallback(() => {
+    const value = !dashed;
+    setDashed(value);
+    const ids = new Set(selectedIdsRef.current);
+    if (!ids.size) return;
+    let changed = false;
+    const next = elementsRef.current.map((item) => {
+      if (!ids.has(item.id) || isElementLocked(item)) return item;
+      if (!['rect', 'ellipse', 'diamond', 'line', 'arrow'].includes(item.type)) return item;
+      changed = true;
+      return { ...item, dashed: value } as WbElement;
+    });
+    if (changed) commitElements(next, true);
+  }, [commitElements, dashed]);
 
   const zoomBy = useCallback((factor: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -452,11 +600,88 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       };
       commitElements([...elementsRef.current, image], true);
       setSelectedId(image.id);
-      flash('已添加图片，可拖动或拉伸右下角调整');
+      flash('已添加图片：可拖动、右下角缩放、上方圆点旋转');
     } catch (error) {
       flash('图片添加失败：' + ((error as Error)?.message || '未知错误'));
     }
   }, [commitElements, flash, screenToWorld]);
+
+  const captureScreenshot = useCallback(async () => {
+    if (shotBusy) return;
+    setShotBusy(true);
+    try {
+      const result = await window.bsub.captureRegion?.('whiteboard');
+      if (!result) {
+        flash('已取消截图');
+        return;
+      }
+      if (result.action !== 'whiteboard' || !result.dataUrl) return;
+      const blob = await (await fetch(result.dataUrl)).blob();
+      const file = new File([blob], 'screenshot.png', { type: 'image/png' });
+      await addImageFile(file);
+    } catch (error) {
+      flash('截图导入失败：' + ((error as Error)?.message || '未知错误'));
+    } finally {
+      setShotBusy(false);
+    }
+  }, [addImageFile, flash, shotBusy]);
+
+  const saveDiagram = useCallback((source: string) => {
+    const draft = diagramDraft;
+    setDiagramDraft(null);
+    if (!draft) return;
+    if (draft.id) {
+      const existing = elementsRef.current.find((item) => item.id === draft.id);
+      if (!existing || existing.type !== 'diagram') return;
+      const next = elementsRef.current.map((item) =>
+        item.id === draft.id ? ({ ...existing, source } as WbElement) : item
+      );
+      commitElements(next, true);
+      setSelectedId(draft.id);
+      flash('图表已更新');
+      return;
+    }
+    const built = diagramToSvg(source);
+    if (!built) {
+      flash('图表解析失败，请检查内容');
+      return;
+    }
+    const rect = containerRef.current?.getBoundingClientRect();
+    const center = screenToWorld(
+      (rect?.left || 0) + (rect?.width || 800) / 2,
+      (rect?.top || 0) + (rect?.height || 600) / 2
+    );
+    const maxWidth = Math.min(520, Math.max(240, (rect?.width || 800) - 80));
+    const scale = Math.min(1, maxWidth / Math.max(1, built.width));
+    const width = Math.max(160, built.width * scale);
+    const height = Math.max(80, built.height * scale);
+    const diagram: WbDiagram = {
+      id: wbId('diagram'),
+      type: 'diagram',
+      x: center.x - width / 2,
+      y: center.y - height / 2,
+      width,
+      height,
+      source
+    };
+    commitElements([...elementsRef.current, diagram], true);
+    setSelectedId(diagram.id);
+    flash('已添加图表：可移动、缩放、锁定，双击可再次编辑');
+  }, [commitElements, diagramDraft, flash, screenToWorld]);
+
+  // 记录画布尺寸，供缩略导航（小地图）换算视口位置。
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      setCanvasSize({ width: Math.round(rect.width), height: Math.round(rect.height) });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const onFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith('image/'));
@@ -529,32 +754,71 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     const before = elementsRef.current;
     if (tool === 'select') {
       const selected = selectedIdRef.current ? before.find((item) => item.id === selectedIdRef.current) : null;
-      if (selected && selected.type !== 'stroke' && selected.type !== 'line' && selected.type !== 'arrow' && selected.type !== 'text') {
-        const box = boundsOf(selected);
-        const handle = { x: box.x + box.width, y: box.y + box.height };
-        if (Math.hypot(world.x - handle.x, world.y - handle.y) <= 12 / viewRef.current.zoom) {
-          interactionRef.current = { kind: 'resize', id: selected.id, startWorld: world, original: selected, before };
-          return;
+      if (selected && isBoxElement(selected)) {
+        const locked = isElementLocked(selected);
+        if (!locked) {
+          const handle = imageCorners(selected)[2];
+          const hitTolerance = 13 / viewRef.current.zoom;
+          // 旋转手柄优先判断，避免与缩放/移动冲突。
+          const center = elementCenter(selected);
+          const rotation = elementRotation(selected);
+          const rotateHandle = rotatePoint(
+            { x: center.x, y: selected.y - 30 / viewRef.current.zoom },
+            center,
+            rotation
+          );
+          if (Math.hypot(world.x - rotateHandle.x, world.y - rotateHandle.y) <= 15 / viewRef.current.zoom) {
+            interactionRef.current = {
+              kind: 'rotate',
+              id: selected.id,
+              center,
+              startAngle: (Math.atan2(world.y - center.y, world.x - center.x) * 180) / Math.PI,
+              original: selected,
+              before
+            };
+            return;
+          }
+          if (Math.hypot(world.x - handle.x, world.y - handle.y) <= hitTolerance) {
+            interactionRef.current = { kind: 'resize', id: selected.id, startWorld: world, original: selected, before };
+            return;
+          }
         }
       }
       const hit = hitTopElement(before, world, 8 / viewRef.current.zoom);
       if (hit) {
-        setSelectedId(hit.id);
-        interactionRef.current = { kind: 'move', id: hit.id, startWorld: world, original: hit, before };
+        if (event.shiftKey) {
+          setSelectedIds((current) =>
+            current.includes(hit.id) ? current.filter((id) => id !== hit.id) : [...current, hit.id]
+          );
+          return;
+        }
+        const currentIds = selectedIdsRef.current;
+        const ids = currentIds.includes(hit.id) ? currentIds : [hit.id];
+        if (!currentIds.includes(hit.id)) setSelectedIds(ids);
+        if (isElementLocked(hit)) return;
+        const originals = before.filter((item) => ids.includes(item.id));
+        interactionRef.current = { kind: 'move', ids, startWorld: world, originals, before };
         return;
       }
-      setSelectedId(null);
-      interactionRef.current = { kind: 'pan', startClient: { x: event.clientX, y: event.clientY }, startView: viewRef.current };
-      setPanning(true);
+      // 选择工具在空白处拖动 = 框选；平移由空格 / 抓手 / 中键负责。
+      interactionRef.current = {
+        kind: 'marquee',
+        start: world,
+        current: world,
+        additive: event.shiftKey,
+        base: event.shiftKey ? selectedIdsRef.current : []
+      };
+      if (!event.shiftKey) setSelectedIds([]);
+      setMarquee({ start: world, current: world });
       return;
     }
     if (tool === 'eraser') {
       const hit = hitTopElement(before, world, 6 / viewRef.current.zoom);
       interactionRef.current = { kind: 'erase', before, changed: false };
-      if (hit) {
+      if (hit && !isElementLocked(hit)) {
         commitElements(before.filter((item) => item.id !== hit.id), false);
         (interactionRef.current as { changed: boolean }).changed = true;
-        if (selectedIdRef.current === hit.id) setSelectedId(null);
+        setSelectedIds((current) => current.filter((id) => id !== hit.id));
       }
       return;
     }
@@ -569,13 +833,13 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     if (SHAPE_TOOLS.includes(tool)) {
       const id = wbId('shape');
       let element: WbElement;
-      if (tool === 'rect' || tool === 'ellipse') {
-        element = { id, type: tool, x: world.x, y: world.y, width: 0, height: 0, color, fill: color + '1f', strokeWidth };
+      if (tool === 'rect' || tool === 'ellipse' || tool === 'diamond') {
+        element = { id, type: tool, x: world.x, y: world.y, width: 0, height: 0, color, fill: color + '1f', strokeWidth, dashed };
       } else {
-        element = { id, type: tool === 'line' ? 'line' : 'arrow', x1: world.x, y1: world.y, x2: world.x, y2: world.y, color, strokeWidth };
+        element = { id, type: tool === 'line' ? 'line' : 'arrow', x1: world.x, y1: world.y, x2: world.x, y2: world.y, color, strokeWidth, dashed };
       }
       commitElements([...before, element], false);
-      interactionRef.current = { kind: 'shape', id, tool: tool as 'rect' | 'ellipse' | 'line' | 'arrow', start: world, before };
+      interactionRef.current = { kind: 'shape', id, tool: tool as 'rect' | 'ellipse' | 'diamond' | 'line' | 'arrow', start: world, before };
       return;
     }
     if (tool === 'text') {
@@ -602,6 +866,11 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   const onCanvasPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
     const interaction = interactionRef.current;
     if (!interaction) return;
+    if (interaction.kind === 'marquee') {
+      interaction.current = screenToWorld(event.clientX, event.clientY);
+      setMarquee({ start: interaction.start, current: interaction.current });
+      return;
+    }
     if (interaction.kind === 'pan') {
       setViewBoth({
         ...interaction.startView,
@@ -614,8 +883,11 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     if (interaction.kind === 'move') {
       const dx = world.x - interaction.startWorld.x;
       const dy = world.y - interaction.startWorld.y;
-      const original = interaction.original;
-      const next = elementsRef.current.map((item) => (item.id === interaction.id ? moveElement(original, dx, dy) : item));
+      const originals = new Map(interaction.originals.map((item) => [item.id, item]));
+      const next = elementsRef.current.map((item) => {
+        const original = originals.get(item.id);
+        return original ? moveElement(original, dx, dy) : item;
+      });
       elementsRef.current = next;
       setElements(next);
       return;
@@ -623,14 +895,46 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     if (interaction.kind === 'resize') {
       const original = interaction.original;
       if (!('x' in original) || !('width' in original) || !('height' in original)) return;
-      let width = Math.max(16, world.x - original.x);
-      let height = Math.max(16, world.y - original.y);
-      if (original.type === 'image' && original.height > 0) {
-        const ratio = original.width / original.height;
-        if (width / height > ratio) height = width / ratio;
-        else width = height * ratio;
+      if (isBoxElement(original) && (original.type === 'image' || elementRotation(original))) {
+        // 旋转后的盒元素按中心缩放：把指针换算到局部坐标；图片保持等比，其他元素可自由缩放。
+        const center = elementCenter(original);
+        const local = rotatePoint(world, center, -elementRotation(original));
+        const dx = Math.abs(local.x - center.x) * 2;
+        const dy = Math.abs(local.y - center.y) * 2;
+        let width: number;
+        let height: number;
+        if (original.type === 'image') {
+          const scale = Math.max(dx / Math.max(1, original.width), dy / Math.max(1, original.height));
+          const ratio = original.width / Math.max(1, original.height);
+          width = Math.max(16, original.width * scale);
+          height = Math.max(16, width / ratio);
+        } else {
+          width = Math.max(16, dx);
+          height = Math.max(16, dy);
+        }
+        const next = elementsRef.current.map((item) =>
+          item.id === interaction.id
+            ? ({ ...original, width, height, x: center.x - width / 2, y: center.y - height / 2 } as WbElement)
+            : item
+        );
+        elementsRef.current = next;
+        setElements(next);
+        return;
       }
+      const width = Math.max(16, world.x - original.x);
+      const height = Math.max(16, world.y - original.y);
       const next = elementsRef.current.map((item) => (item.id === interaction.id ? ({ ...original, width, height } as WbElement) : item));
+      elementsRef.current = next;
+      setElements(next);
+      return;
+    }
+    if (interaction.kind === 'rotate') {
+      const currentAngle = (Math.atan2(world.y - interaction.center.y, world.x - interaction.center.x) * 180) / Math.PI;
+      let rotation = normalizeAngle((interaction.original.rotation || 0) + (currentAngle - interaction.startAngle));
+      if (event.shiftKey) rotation = normalizeAngle(Math.round(rotation / 15) * 15);
+      const next = elementsRef.current.map((item) =>
+        item.id === interaction.id ? ({ ...interaction.original, rotation } as WbElement) : item
+      );
       elementsRef.current = next;
       setElements(next);
       return;
@@ -650,19 +954,19 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     }
     if (interaction.kind === 'erase') {
       const target = hitTopElement(elementsRef.current, world, 6 / viewRef.current.zoom);
-      if (target) {
+      if (target && !isElementLocked(target)) {
         const next = elementsRef.current.filter((item) => item.id !== target.id);
         elementsRef.current = next;
         setElements(next);
         interaction.changed = true;
-        if (selectedIdRef.current === target.id) setSelectedId(null);
+        setSelectedIds((current) => current.filter((id) => id !== target.id));
       }
       return;
     }
     if (interaction.kind === 'shape') {
       const next = elementsRef.current.map((item) => {
         if (item.id !== interaction.id) return item;
-        if (item.type === 'rect' || item.type === 'ellipse') {
+        if (item.type === 'rect' || item.type === 'ellipse' || item.type === 'diamond') {
           const rect = normalizeRect(interaction.start.x, interaction.start.y, world.x - interaction.start.x, world.y - interaction.start.y);
           return { ...item, ...rect } as WbShape;
         }
@@ -686,6 +990,32 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       // 指针已释放
     }
     if (!interaction) return;
+    if (interaction.kind === 'marquee') {
+      setMarquee(null);
+      const rect = normalizeRect(
+        interaction.start.x,
+        interaction.start.y,
+        interaction.current.x - interaction.start.x,
+        interaction.current.y - interaction.start.y
+      );
+      if (rect.width < 3 && rect.height < 3) {
+        if (!interaction.additive) setSelectedIds([]);
+        return;
+      }
+      const hits = elementsRef.current
+        .filter((item) => {
+          const box = boundsOf(item);
+          return !(
+            box.x > rect.x + rect.width ||
+            box.x + box.width < rect.x ||
+            box.y > rect.y + rect.height ||
+            box.y + box.height < rect.y
+          );
+        })
+        .map((item) => item.id);
+      setSelectedIds(Array.from(new Set([...interaction.base, ...hits])));
+      return;
+    }
     if (interaction.kind === 'pen' || interaction.kind === 'erase') {
       if (interaction.changed && JSON.stringify(interaction.before) !== JSON.stringify(elementsRef.current)) {
         recordHistory(interaction.before);
@@ -695,7 +1025,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     if (interaction.kind === 'shape') {
       const created = elementsRef.current.find((item) => item.id === interaction.id);
       let keep = true;
-      if (created && (created.type === 'rect' || created.type === 'ellipse')) {
+      if (created && (created.type === 'rect' || created.type === 'ellipse' || created.type === 'diamond')) {
         keep = created.width >= 4 && created.height >= 4;
       } else if (created && (created.type === 'line' || created.type === 'arrow')) {
         keep = Math.hypot(created.x2 - created.x1, created.y2 - created.y1) >= 6;
@@ -710,7 +1040,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       }
       return;
     }
-    if (interaction.kind === 'move' || interaction.kind === 'resize') {
+    if (interaction.kind === 'move' || interaction.kind === 'resize' || interaction.kind === 'rotate') {
       if (JSON.stringify(interaction.before) !== JSON.stringify(elementsRef.current)) {
         recordHistory(interaction.before);
       }
@@ -769,19 +1099,48 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         duplicateSelected();
         return;
       }
+      if (mod && event.key.toLowerCase() === 'c') {
+        if (selectedIdsRef.current.length) {
+          event.preventDefault();
+          copySelected();
+        }
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'x') {
+        if (selectedIdsRef.current.length) {
+          event.preventDefault();
+          copySelected();
+          deleteSelected();
+        }
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'v') {
+        if (clipboardRef.current.length) {
+          event.preventDefault();
+          pasteClipboard();
+        }
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        selectAllElements();
+        return;
+      }
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         deleteSelected();
         return;
       }
       if (event.key === 'Escape') {
+        setPreviewOpen(false);
+        setMarquee(null);
         setSelectedId(null);
         setExportOpen(false);
         return;
       }
       if (mod || event.altKey) return;
       const map: Record<string, Tool> = {
-        v: 'select', h: 'hand', p: 'pen', e: 'eraser', r: 'rect', o: 'ellipse',
+        v: 'select', h: 'hand', p: 'pen', e: 'eraser', r: 'rect', o: 'ellipse', d: 'diamond',
         l: 'line', a: 'arrow', t: 'text', n: 'sticky'
       };
       const nextTool = map[event.key.toLowerCase()];
@@ -796,7 +1155,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [deleteSelected, duplicateSelected, redo, undo]);
+  }, [copySelected, deleteSelected, duplicateSelected, pasteClipboard, redo, selectAllElements, undo]);
 
   const createBoard = useCallback(async () => {
     setReady(false);
@@ -932,9 +1291,108 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   };
 
   const selected = useMemo(() => elements.find((item) => item.id === selectedId) || null, [elements, selectedId]);
+  const selectedElements = useMemo(() => {
+    const ids = new Set(selectedIds);
+    return elements.filter((item) => ids.has(item.id));
+  }, [elements, selectedIds]);
+  const hasSelection = selectedElements.length > 0;
+  const selectionSummary = selectedElements.length > 1 ? unionBounds(selectedElements) : null;
   const editing = useMemo(() => elements.find((item) => item.id === editingId) || null, [elements, editingId]);
   const selectedBounds = selected ? boundsOf(selected) : null;
   const canResize = Boolean(selected && selected.type !== 'stroke' && selected.type !== 'line' && selected.type !== 'arrow' && selected.type !== 'text');
+  const selectedBox = selected && isBoxElement(selected) ? selected : null;
+  const selectedLocked = Boolean(selected && isElementLocked(selected));
+  const selectedImageCorners = selectedBox ? imageCorners(selectedBox) : null;
+  const rotateHandle = selectedBox && !selectedBox.locked
+    ? (() => {
+        const center = elementCenter(selectedBox);
+        return rotatePoint(
+          { x: center.x, y: selectedBox.y - 30 / view.zoom },
+          center,
+          elementRotation(selectedBox)
+        );
+      })()
+    : null;
+  const resizeHandle = selectedBox
+    ? selectedImageCorners?.[2] || null
+    : selectedBounds
+      ? { x: selectedBounds.x + selectedBounds.width, y: selectedBounds.y + selectedBounds.height }
+      : null;
+
+  const minimap = useMemo(() => {
+    const content = unionBounds(elements);
+    const viewWorld =
+      canvasSize.width > 0 && canvasSize.height > 0
+        ? {
+            x: -view.x / view.zoom,
+            y: -view.y / view.zoom,
+            width: canvasSize.width / view.zoom,
+            height: canvasSize.height / view.zoom
+          }
+        : null;
+    if (!content && !viewWorld) return null;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const rect of [content, viewWorld]) {
+      if (!rect) continue;
+      minX = Math.min(minX, rect.x);
+      minY = Math.min(minY, rect.y);
+      maxX = Math.max(maxX, rect.x + rect.width);
+      maxY = Math.max(maxY, rect.y + rect.height);
+    }
+    const padWorld = 60;
+    minX -= padWorld;
+    minY -= padWorld;
+    const width = Math.max(1, maxX - minX + padWorld);
+    const height = Math.max(1, maxY - minY + padWorld);
+    const mapWidth = 176;
+    const mapHeight = 116;
+    const pad = 8;
+    const scale = Math.min((mapWidth - pad * 2) / width, (mapHeight - pad * 2) / height);
+    const offsetX = (mapWidth - width * scale) / 2 - minX * scale;
+    const offsetY = (mapHeight - height * scale) / 2 - minY * scale;
+    return {
+      mapWidth,
+      mapHeight,
+      scale,
+      offsetX,
+      offsetY,
+      viewport: viewWorld
+        ? {
+            x: viewWorld.x * scale + offsetX,
+            y: viewWorld.y * scale + offsetY,
+            width: viewWorld.width * scale,
+            height: viewWorld.height * scale
+          }
+        : null
+    };
+  }, [elements, view, canvasSize]);
+
+  const jumpToMinimap = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!minimap || canvasSize.width <= 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    const worldX = (x - minimap.offsetX) / minimap.scale;
+    const worldY = (y - minimap.offsetY) / minimap.scale;
+    const zoom = viewRef.current.zoom;
+    setViewBoth({
+      ...viewRef.current,
+      x: canvasSize.width / 2 - worldX * zoom,
+      y: canvasSize.height / 2 - worldY * zoom
+    });
+  };
+
+  const rotationTransform = (element: WbElement) => {
+    const rotation = elementRotation(element);
+    if (!rotation) return undefined;
+    const center = elementCenter(element);
+    return `rotate(${rotation} ${center.x} ${center.y})`;
+  };
 
   const renderElement = (element: WbElement) => {
     switch (element.type) {
@@ -952,19 +1410,37 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         );
       case 'rect':
         return (
-          <rect key={element.id} x={element.x} y={element.y} width={element.width} height={element.height} rx={8}
-            fill={element.fill} stroke={element.color} strokeWidth={element.strokeWidth} />
+          <g key={element.id} transform={rotationTransform(element)}>
+            <rect x={element.x} y={element.y} width={element.width} height={element.height} rx={8}
+              fill={element.fill} stroke={element.color} strokeWidth={element.strokeWidth}
+              strokeDasharray={element.dashed ? '8 6' : undefined} />
+          </g>
         );
       case 'ellipse':
         return (
-          <ellipse key={element.id} cx={element.x + element.width / 2} cy={element.y + element.height / 2}
-            rx={element.width / 2} ry={element.height / 2} fill={element.fill} stroke={element.color} strokeWidth={element.strokeWidth} />
+          <g key={element.id} transform={rotationTransform(element)}>
+            <ellipse cx={element.x + element.width / 2} cy={element.y + element.height / 2}
+              rx={element.width / 2} ry={element.height / 2} fill={element.fill} stroke={element.color} strokeWidth={element.strokeWidth}
+              strokeDasharray={element.dashed ? '8 6' : undefined} />
+          </g>
         );
+      case 'diamond': {
+        const cx = element.x + element.width / 2;
+        const cy = element.y + element.height / 2;
+        return (
+          <g key={element.id} transform={rotationTransform(element)}>
+            <polygon
+              points={`${cx},${element.y} ${element.x + element.width},${cy} ${cx},${element.y + element.height} ${element.x},${cy}`}
+              fill={element.fill} stroke={element.color} strokeWidth={element.strokeWidth}
+              strokeDasharray={element.dashed ? '8 6' : undefined} strokeLinejoin="round" />
+          </g>
+        );
+      }
       case 'line':
       case 'arrow':
         return (
           <g key={element.id}>
-            <line x1={element.x1} y1={element.y1} x2={element.x2} y2={element.y2} stroke={element.color} strokeWidth={element.strokeWidth} strokeLinecap="round" />
+            <line x1={element.x1} y1={element.y1} x2={element.x2} y2={element.y2} stroke={element.color} strokeWidth={element.strokeWidth} strokeLinecap="round" strokeDasharray={element.dashed ? '8 6' : undefined} />
             {element.type === 'arrow' ? <polygon points={arrowPoints(element)} fill={element.color} /> : null}
           </g>
         );
@@ -982,7 +1458,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       }
       case 'sticky':
         return (
-          <g key={element.id}>
+          <g key={element.id} transform={rotationTransform(element)}>
             <rect x={element.x} y={element.y} width={element.width} height={element.height} rx={6}
               fill={element.color} stroke="rgba(15,23,42,0.12)" strokeWidth={1} />
             {editingId !== element.id ? (
@@ -996,8 +1472,20 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         );
       case 'image':
         return (
-          <image key={element.id} x={element.x} y={element.y} width={element.width} height={element.height}
-            href={element.url} preserveAspectRatio="xMidYMid meet" style={{ userSelect: 'none' }} />
+          <g
+            key={element.id}
+            transform={elementRotation(element) ? `rotate(${elementRotation(element)} ${element.x + element.width / 2} ${element.y + element.height / 2})` : undefined}
+            opacity={element.locked ? 0.82 : 1}
+          >
+            <image x={element.x} y={element.y} width={element.width} height={element.height}
+              href={element.url} preserveAspectRatio="xMidYMid meet" style={{ userSelect: 'none' }} />
+          </g>
+        );
+      case 'diagram':
+        return (
+          <g key={element.id} transform={rotationTransform(element)}>
+            <WhiteboardDiagram element={element} />
+          </g>
         );
     }
   };
@@ -1079,6 +1567,12 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
           <button type="button" className="wb-tool-btn" title="插入图片（也可以直接拖入/粘贴）" aria-label="插入图片" onClick={() => fileInputRef.current?.click()}>
             <ImagePlus size={15} />
           </button>
+          <button type="button" className="wb-tool-btn" title="截图导入：框选屏幕区域后作为图片放入白板" aria-label="截图导入" disabled={shotBusy} onClick={() => void captureScreenshot()}>
+            <Camera size={15} />
+          </button>
+          <button type="button" className="wb-tool-btn" title="插入图表：流程图 / 思维导图（支持 AI 生成与修改）" aria-label="插入图表" onClick={() => setDiagramDraft({})}>
+            <GitBranch size={15} />
+          </button>
         </div>
         <div className="wb-tool-group wb-colors" aria-label="颜色">
           {(tool === 'sticky' ? STICKY_COLORS : PEN_COLORS).map((swatch) => {
@@ -1104,17 +1598,61 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
           <input type="range" min={1} max={16} value={strokeWidth} onChange={(event) => setStrokeWidth(Number(event.target.value))} />
           <span>{strokeWidth}px</span>
         </label>
+        <button
+          type="button"
+          className={'wb-tool-btn' + (dashed ? ' is-active' : '')}
+          title={dashed ? '虚线（点击切回实线）' : '实线（点击切换为虚线）'}
+          aria-label="切换线条虚实"
+          aria-pressed={dashed}
+          onClick={toggleDashed}
+        >
+          <Minus size={15} strokeDasharray={dashed ? '3 3' : undefined} />
+        </button>
         <div className="wb-tool-group">
           <button type="button" className="wb-tool-btn" title="撤销（Ctrl+Z）" aria-label="撤销" onClick={undo}><Undo2 size={15} /></button>
           <button type="button" className="wb-tool-btn" title="重做（Ctrl+Shift+Z）" aria-label="重做" onClick={redo}><Redo2 size={15} /></button>
-          <button type="button" className="wb-tool-btn" title="复制选中（Ctrl+D）" aria-label="复制选中" disabled={!selected} onClick={duplicateSelected}><Check size={14} /></button>
-          <button type="button" className="wb-tool-btn danger" title="删除选中（Delete）" aria-label="删除选中" disabled={!selected} onClick={deleteSelected}><Trash2 size={15} /></button>
+          <button type="button" className="wb-tool-btn" title="复制选中（Ctrl+D）" aria-label="复制选中" disabled={!hasSelection} onClick={duplicateSelected}><Check size={14} /></button>
+          <button type="button" className="wb-tool-btn danger" title="删除选中（Delete）" aria-label="删除选中" disabled={!hasSelection} onClick={deleteSelected}><Trash2 size={15} /></button>
         </div>
+        {hasSelection ? (
+          <div className="wb-tool-group" aria-label="选中对象操作">
+            <button
+              type="button"
+              className={'wb-tool-btn' + (selectedLocked ? ' is-active' : '')}
+              title={selectedLocked ? '解锁对象' : '锁定对象（锁定后不可移动/缩放/旋转/编辑/删除）'}
+              aria-label={selectedLocked ? '解锁对象' : '锁定对象'}
+              aria-pressed={selectedLocked}
+              onClick={toggleLockSelected}
+            >
+              {selectedLocked ? <Lock size={15} /> : <LockOpen size={15} />}
+            </button>
+            {selectedBox ? (
+              <>
+                <button type="button" className="wb-tool-btn" title="逆时针旋转 90°" aria-label="逆时针旋转 90°" disabled={selectedLocked} onClick={() => rotateSelectedBy(-90)}>
+                  <RotateCw size={15} style={{ transform: 'scaleX(-1)' }} />
+                </button>
+                <button type="button" className="wb-tool-btn" title="顺时针旋转 90°" aria-label="顺时针旋转 90°" disabled={selectedLocked} onClick={() => rotateSelectedBy(90)}>
+                  <RotateCw size={15} />
+                </button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+        {hasSelection ? (
+          <div className="wb-tool-group" aria-label="层级">
+            <button type="button" className="wb-tool-btn" title="置于底层" aria-label="置于底层" onClick={() => moveSelectedLayer('back')}><ChevronsDown size={15} /></button>
+            <button type="button" className="wb-tool-btn" title="下移一层" aria-label="下移一层" onClick={() => moveSelectedLayer('down')}><ArrowDown size={15} /></button>
+            <button type="button" className="wb-tool-btn" title="上移一层" aria-label="上移一层" onClick={() => moveSelectedLayer('up')}><ArrowUp size={15} /></button>
+            <button type="button" className="wb-tool-btn" title="置于顶层" aria-label="置于顶层" onClick={() => moveSelectedLayer('front')}><ChevronsUp size={15} /></button>
+          </div>
+        ) : null}
         <div className="wb-tool-group">
           <button type="button" className="wb-tool-btn" title="缩小" aria-label="缩小" onClick={() => zoomBy(0.85)}><ZoomOut size={15} /></button>
           <button type="button" className="wb-zoom-label" title="点击恢复 100%" onClick={() => setViewBoth({ ...view, zoom: 1 })}>{Math.round(view.zoom * 100)}%</button>
           <button type="button" className="wb-tool-btn" title="放大" aria-label="放大" onClick={() => zoomBy(1.18)}><ZoomIn size={15} /></button>
           <button type="button" className="wb-tool-btn" title="适应全部内容" aria-label="适应全部内容" onClick={fitView}><Maximize size={14} /></button>
+          <button type="button" className="wb-tool-btn" title="全屏预览白板内容" aria-label="全屏预览白板内容" onClick={() => setPreviewOpen(true)}><Eye size={15} /></button>
+          <button type="button" className={'wb-tool-btn' + (showMinimap ? ' is-active' : '')} title={showMinimap ? '隐藏缩略导航' : '显示缩略导航'} aria-label="切换缩略导航" aria-pressed={showMinimap} onClick={() => setShowMinimap((value) => !value)}><MapIcon size={15} /></button>
         </div>
         <div className="wb-export-wrap">
           <button type="button" className="wb-export-btn" aria-expanded={exportOpen} onClick={() => setExportOpen((value) => !value)}><Download size={14} /> 导出</button>
@@ -1150,36 +1688,173 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
           onPointerMove={onCanvasPointerMove}
           onPointerUp={onCanvasPointerUp}
           onPointerCancel={onCanvasPointerUp}
+          onDoubleClick={(event) => {
+            const hit = hitTopElement(elementsRef.current, screenToWorld(event.clientX, event.clientY), 8 / viewRef.current.zoom);
+            if (hit?.type === 'diagram') {
+              setSelectedId(hit.id);
+              setDiagramDraft({ id: hit.id, source: hit.source });
+            }
+          }}
         >
           <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
             {elements.map((element) => renderElement(element))}
             {selectedBounds && !editingId ? (
               <g pointerEvents="none">
-                <rect
-                  x={selectedBounds.x - 4 / view.zoom}
-                  y={selectedBounds.y - 4 / view.zoom}
-                  width={selectedBounds.width + 8 / view.zoom}
-                  height={selectedBounds.height + 8 / view.zoom}
-                  fill="none"
-                  stroke="#2563eb"
-                  strokeWidth={1.5 / view.zoom}
-                  strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`}
-                  rx={4 / view.zoom}
-                />
-                {canResize ? (
-                  <circle
-                    cx={selectedBounds.x + selectedBounds.width}
-                    cy={selectedBounds.y + selectedBounds.height}
-                    r={6 / view.zoom}
-                    fill="#ffffff"
+                {selectedBox && selectedImageCorners ? (
+                  <>
+                    <polygon
+                      points={selectedImageCorners.map((point) => `${point.x},${point.y}`).join(' ')}
+                      fill="none"
+                      stroke={selectedLocked ? '#d97706' : '#2563eb'}
+                      strokeWidth={1.5 / view.zoom}
+                      strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`}
+                      strokeLinejoin="round"
+                    />
+                    {!selectedLocked && resizeHandle ? (
+                      <circle cx={resizeHandle.x} cy={resizeHandle.y} r={6 / view.zoom} fill="#ffffff" stroke="#2563eb" strokeWidth={2 / view.zoom} />
+                    ) : null}
+                    {!selectedLocked && rotateHandle ? (
+                      <>
+                        <line
+                          x1={elementCenter(selectedBox).x}
+                          y1={selectedBox.y}
+                          x2={rotateHandle.x}
+                          y2={rotateHandle.y}
+                          stroke="#2563eb"
+                          strokeWidth={1.2 / view.zoom}
+                        />
+                        <circle cx={rotateHandle.x} cy={rotateHandle.y} r={6 / view.zoom} fill="#2563eb" stroke="#ffffff" strokeWidth={2 / view.zoom} />
+                      </>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <rect
+                      x={selectedBounds.x - 4 / view.zoom}
+                      y={selectedBounds.y - 4 / view.zoom}
+                      width={selectedBounds.width + 8 / view.zoom}
+                      height={selectedBounds.height + 8 / view.zoom}
+                      fill="none"
+                      stroke={selectedLocked ? '#d97706' : '#2563eb'}
+                      strokeWidth={1.5 / view.zoom}
+                      strokeDasharray={`${6 / view.zoom} ${4 / view.zoom}`}
+                      rx={4 / view.zoom}
+                    />
+                    {!selectedLocked && canResize && resizeHandle ? (
+                      <circle
+                        cx={resizeHandle.x}
+                        cy={resizeHandle.y}
+                        r={6 / view.zoom}
+                        fill="#ffffff"
+                        stroke="#2563eb"
+                        strokeWidth={2 / view.zoom}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </g>
+            ) : null}
+            {selectedElements.length > 1 ? (
+              <g pointerEvents="none">
+                {selectedElements.map((item) => {
+                  if (item.type === 'image') {
+                    return (
+                      <polygon
+                        key={item.id}
+                        points={imageCorners(item).map((point) => `${point.x},${point.y}`).join(' ')}
+                        fill="none"
+                        stroke={isElementLocked(item) ? '#d97706' : '#2563eb'}
+                        strokeWidth={1.4 / view.zoom}
+                        strokeDasharray={`${5 / view.zoom} ${4 / view.zoom}`}
+                      />
+                    );
+                  }
+                  const box = boundsOf(item);
+                  return (
+                    <rect
+                      key={item.id}
+                      x={box.x - 3 / view.zoom}
+                      y={box.y - 3 / view.zoom}
+                      width={box.width + 6 / view.zoom}
+                      height={box.height + 6 / view.zoom}
+                      fill="none"
+                      stroke={isElementLocked(item) ? '#d97706' : '#2563eb'}
+                      strokeWidth={1.4 / view.zoom}
+                      strokeDasharray={`${5 / view.zoom} ${4 / view.zoom}`}
+                      rx={4 / view.zoom}
+                    />
+                  );
+                })}
+                {selectionSummary ? (
+                  <rect
+                    x={selectionSummary.x - 9 / view.zoom}
+                    y={selectionSummary.y - 9 / view.zoom}
+                    width={selectionSummary.width + 18 / view.zoom}
+                    height={selectionSummary.height + 18 / view.zoom}
+                    fill="none"
                     stroke="#2563eb"
-                    strokeWidth={2 / view.zoom}
+                    strokeWidth={1 / view.zoom}
+                    strokeDasharray={`${2 / view.zoom} ${4 / view.zoom}`}
+                    rx={4 / view.zoom}
                   />
                 ) : null}
               </g>
             ) : null}
+            {marquee ? (
+              <rect
+                pointerEvents="none"
+                x={Math.min(marquee.start.x, marquee.current.x)}
+                y={Math.min(marquee.start.y, marquee.current.y)}
+                width={Math.abs(marquee.current.x - marquee.start.x)}
+                height={Math.abs(marquee.current.y - marquee.start.y)}
+                fill="rgba(37, 99, 235, 0.08)"
+                stroke="#2563eb"
+                strokeWidth={1 / view.zoom}
+                strokeDasharray={`${5 / view.zoom} ${3 / view.zoom}`}
+                rx={2 / view.zoom}
+              />
+            ) : null}
           </g>
         </svg>
+
+        {showMinimap && minimap ? (
+          <svg
+            className="wb-minimap"
+            width={minimap.mapWidth}
+            height={minimap.mapHeight}
+            aria-label="白板缩略导航：点击或拖动定位视口"
+            onPointerDown={jumpToMinimap}
+            onPointerMove={(event) => {
+              if (event.buttons === 1) jumpToMinimap(event);
+            }}
+            onWheel={(event) => event.stopPropagation()}
+          >
+            <rect className="wb-minimap-bg" width={minimap.mapWidth} height={minimap.mapHeight} rx={10} />
+            <g transform={`translate(${minimap.offsetX} ${minimap.offsetY}) scale(${minimap.scale})`}>
+              {elements.map((element) => {
+                if (element.type === 'stroke') {
+                  return <path key={element.id} d={pointsToPath(element.points)} fill="none" stroke={element.color} strokeWidth={element.width} strokeLinecap="round" />;
+                }
+                if (element.type === 'line' || element.type === 'arrow') {
+                  return <line key={element.id} x1={element.x1} y1={element.y1} x2={element.x2} y2={element.y2} stroke={element.color} strokeWidth={element.strokeWidth} strokeLinecap="round" />;
+                }
+                const box = boundsOf(element);
+                const fill = element.type === 'sticky' ? element.color : element.type === 'image' ? '#64748b' : element.type === 'text' ? '#94a3b8' : (element.type === 'rect' || element.type === 'ellipse' || element.type === 'diamond' ? element.fill || '#e2e8f0' : '#cbd5e1');
+                return <rect key={element.id} x={box.x} y={box.y} width={box.width} height={box.height} fill={fill} opacity={element.type === 'text' ? 0.5 : 0.85} />;
+              })}
+            </g>
+            {minimap.viewport ? (
+              <rect
+                className="wb-minimap-view"
+                x={Math.max(0, Math.min(minimap.mapWidth, minimap.viewport.x))}
+                y={Math.max(0, Math.min(minimap.mapHeight, minimap.viewport.y))}
+                width={Math.max(8, Math.min(minimap.mapWidth, minimap.viewport.width))}
+                height={Math.max(8, Math.min(minimap.mapHeight, minimap.viewport.height))}
+                rx={4}
+              />
+            ) : null}
+          </svg>
+        ) : null}
 
         {editing && editorStyle ? (
           <textarea
@@ -1211,11 +1886,45 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         <input ref={fileInputRef} className="wb-file" type="file" accept="image/*" multiple onChange={onFileChange} />
 
         <div className="wb-hud">
-          <span>滚轮缩放 · 空格/抓手拖动画布 · V 选择 · P 画笔 · T 文字 · N 便签 · 拖入图片可批注</span>
+          <span>滚轮缩放 · 空格/抓手拖动画布 · V 选择 · P 画笔 · T 文字 · N 便签 · 截图/拖入图片可移动缩放旋转</span>
           <span className="wb-hud-spacer" />
           <span>{elements.length} 个元素</span>
         </div>
       </div>
+
+      {diagramDraft ? (
+        <MemoDiagramStudio
+          source={diagramDraft.source}
+          isNew={!diagramDraft.id}
+          onSave={saveDiagram}
+          saveLabel={diagramDraft.id ? '保存图表' : '插入白板'}
+          onClose={() => setDiagramDraft(null)}
+        />
+      ) : null}
+
+      {previewOpen ? (
+        <div className="wb-preview-overlay" role="dialog" aria-modal="true" aria-label="白板预览" onPointerDown={() => setPreviewOpen(false)}>
+          <header className="wb-preview-bar" onPointerDown={(event) => event.stopPropagation()}>
+            <strong>{boardName || '白板'} · 预览</strong>
+            <span className="wb-preview-meta">{elements.length} 个元素</span>
+            <button type="button" className="wb-export-btn" onClick={() => setPreviewOpen(false)}>
+              <X size={14} /> 关闭预览
+            </button>
+          </header>
+          <div className="wb-preview-stage">
+            {elements.length ? (() => {
+              const bounds = unionBounds(elements) || { x: 0, y: 0, width: 800, height: 500 };
+              const pad = 48;
+              const viewBox = `${bounds.x - pad} ${bounds.y - pad} ${bounds.width + pad * 2} ${bounds.height + pad * 2}`;
+              return (
+                <svg className="wb-preview-svg" viewBox={viewBox} preserveAspectRatio="xMidYMid meet" onPointerDown={(event) => event.stopPropagation()}>
+                  {elements.map((element) => renderElement(element))}
+                </svg>
+              );
+            })() : <p className="wb-preview-empty">白板还是空的，先添加一些内容吧。</p>}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

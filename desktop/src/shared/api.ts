@@ -213,6 +213,10 @@ export interface BsubApi extends TransferApi {
     }) => void
   ): () => void;
   openSettings(): Promise<void>;
+  /** 独立设置窗口：关闭窗口；打开主窗口字幕面板。 */
+  closeSettingsWindow?(): Promise<void>;
+  openSubtitlesFromSettings?(): Promise<void>;
+  onOpenSubtitles?(cb: () => void): () => void;
   onOpenSettings(cb: () => void): () => void;
   /** 焦点在网页里时，主进程转发的可自定义快捷键动作 id */
   onShortcut?(cb: (action: string) => void): () => void;
@@ -402,8 +406,8 @@ export interface BsubApi extends TransferApi {
   /** 截当前标签页，返回 data URL（桌宠「看屏幕」/识图）。 */
   capturePage(): Promise<Result<{ dataUrl: string }>>;
   /** 框选截图：全屏覆盖窗选中区域后，按「识别图片 / 对话 / 提取文字」返回裁剪图。 */
-  captureRegion(mode?: 'chat' | 'transfer'): Promise<{
-    action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'color';
+  captureRegion(mode?: 'chat' | 'transfer' | 'whiteboard'): Promise<{
+    action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'color' | 'whiteboard';
     dataUrl: string;
     width: number;
     height: number;
@@ -422,13 +426,13 @@ export interface BsubApi extends TransferApi {
     dataUrl: string;
     width: number;
     height: number;
-    mode: 'chat' | 'transfer' | 'color';
+    mode: 'chat' | 'transfer' | 'color' | 'whiteboard';
   } | null>;
   /** 覆盖窗：回传选中区域（null = 取消）与动作。 */
   shotDone(
     payload: {
       selection: { x: number; y: number; width: number; height: number } | null;
-        action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
+        action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'whiteboard';
       annotatedDataUrl?: string;
     } | null
   ): Promise<void>;
@@ -795,6 +799,8 @@ export interface BsubApi extends TransferApi {
   agendaClearCompleted(kind: import('./types').AgendaKind): Promise<import('./types').Result<number>>;
   agendaStats(): Promise<import('./types').Result<AgendaStats>>;
   agendaAiParse(text: string): Promise<import('./types').Result<AgendaInput>>;
+  /** 流程图 / 思维导图 AI：根据描述生成或修改 Mermaid 源码。 */
+  diagramAi(input: { kind: 'flowchart' | 'mindmap'; prompt: string; action?: 'generate' | 'modify'; source?: string }): Promise<import('./types').Result<{ source: string; kind: 'flowchart' | 'mindmap' }>>;
   agendaSubtaskAdd(taskId: number, title: string, parentId?: number | null): Promise<import('./types').Result<AgendaSubtask>>;
   agendaSubtaskUpdate(id: number, patch: { title?: string; done?: boolean }): Promise<import('./types').Result<AgendaSubtask>>;
   agendaSubtaskRemove(id: number): Promise<import('./types').Result<boolean>>;

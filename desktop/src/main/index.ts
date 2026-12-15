@@ -301,6 +301,29 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
     }
   });
 
+  // 内存优化：主窗口隐藏到托盘/后台 20 秒后释放后台网页渲染进程；重新显示时按需唤醒当前标签。
+  let hiddenReclaimTimer: ReturnType<typeof setTimeout> | null = null;
+  mainWindow.on('hide', () => {
+    if (hiddenReclaimTimer) clearTimeout(hiddenReclaimTimer);
+    hiddenReclaimTimer = setTimeout(() => {
+      hiddenReclaimTimer = null;
+      if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isVisible()) return;
+      try {
+        tabManager?.suspendHiddenTabs();
+      } catch (error) {
+        console.warn('[memory] 隐藏窗口回收失败', (error as Error).message);
+      }
+    }, 20_000);
+    hiddenReclaimTimer.unref?.();
+  });
+  mainWindow.on('show', () => {
+    if (hiddenReclaimTimer) {
+      clearTimeout(hiddenReclaimTimer);
+      hiddenReclaimTimer = null;
+    }
+    tabManager?.wakeActiveTab();
+  });
+
   if (mainWindow) {
     try {
       const okC = globalShortcut.register('Control+Alt+C', () => {

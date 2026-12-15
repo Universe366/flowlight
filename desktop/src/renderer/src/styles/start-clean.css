@@ -1503,3 +1503,326 @@ body.sc-dragging {
 .sc-sidebar-page .start-tile-icon { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; box-shadow: none; }
 .sc-sidebar-page .start-tile-icon img { inset: 3px; width: 22px; height: 22px; border-radius: 6px; }
 .sc-sidebar-page .sc-link-label { max-width: 160px; overflow: hidden; color: var(--sc-text); text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- 2026-12 起始页体验升级：快捷入口 / 更柔和的背景与动效 ---------- */
+.sc-background {
+  overflow: hidden;
+}
+
+.sc-background::before,
+.sc-background::after {
+  content: '';
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(60px);
+  opacity: 0.5;
+  animation: sc-float 22s ease-in-out infinite alternate;
+}
+
+.sc-background::before {
+  top: -18vmax;
+  left: -10vmax;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 32%, transparent), transparent 68%);
+}
+
+.sc-background::after {
+  right: -14vmax;
+  bottom: -22vmax;
+  background: radial-gradient(circle, #7c5cff38, transparent 68%);
+  animation-delay: -8s;
+  animation-duration: 26s;
+}
+
+.start-clean-dark .sc-background::before,
+.start-clean-dark .sc-background::after {
+  opacity: 0.38;
+}
+
+@keyframes sc-float {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(4vmax, 3vmax, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-background::before,
+  .sc-background::after { animation: none; }
+}
+
+.sc-clock {
+  background: linear-gradient(135deg, var(--sc-text) 20%, color-mix(in srgb, var(--accent) 62%, var(--sc-text)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sc-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+}
+
+.sc-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--sc-border);
+  border-radius: 999px;
+  background: var(--sc-glass);
+  color: var(--sc-muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  backdrop-filter: blur(16px) saturate(1.15);
+  transition: transform 0.14s ease, background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.sc-quick-btn svg { color: var(--sc-text); opacity: 0.75; }
+
+.sc-quick-btn:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--sc-border));
+  background: var(--sc-glass-solid);
+  color: var(--sc-text);
+  box-shadow: 0 6px 18px rgba(16, 24, 40, 0.1);
+}
+
+.sc-quick-btn:active { transform: translateY(0); }
+
+.sc-link:focus-visible,
+.sc-quick-btn:focus-visible,
+.sc-groups button:focus-visible,
+.sc-sidebar-page:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 2px;
+}
+
+.sc-card {
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sc-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--sc-border));
+  box-shadow: 0 20px 54px rgba(16, 24, 40, 0.16);
+}
+
+.sc-add-link {
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease, transform 0.14s ease;
+}
+
+.sc-add-link:hover { transform: translateY(-1px); }
+
+/* ---------- 随身小窗口紧凑布局：不再沿用桌面的大时钟与大图标 ---------- */
+.start-clean.sc-compact {
+  font-size: 12px;
+}
+
+.start-clean.sc-compact .sc-main {
+  gap: 12px;
+  padding: 14px 12px 16px;
+}
+
+.start-clean.sc-compact .sc-hero {
+  width: 100%;
+}
+
+.start-clean.sc-compact .sc-clock {
+  font-size: clamp(32px, 11vw, 44px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+}
+
+.start-clean.sc-compact .sc-sub {
+  margin-top: 5px;
+  font-size: 10.5px;
+}
+
+.start-clean.sc-compact .sc-search-wrap {
+  width: 100%;
+  height: 44px;
+  margin-top: 14px;
+  padding: 4px 5px 4px 6px;
+  border-radius: 14px;
+}
+
+.start-clean.sc-compact .sc-search-input {
+  height: 34px;
+  font-size: 13px;
+}
+
+.start-clean.sc-compact .sc-engine {
+  height: 34px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+
+.start-clean.sc-compact .sc-go {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.start-clean.sc-compact .sc-kbd {
+  display: none;
+}
+
+.start-clean.sc-compact .sc-quick {
+  gap: 5px;
+  margin-top: 12px;
+}
+
+.start-clean.sc-compact .sc-quick-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.start-clean.sc-compact .sc-quick-btn span {
+  display: none;
+}
+
+.start-clean.sc-compact .sc-groups {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  max-width: 100%;
+  margin-top: 12px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.start-clean.sc-compact .sc-groups::-webkit-scrollbar { display: none; }
+
+.start-clean.sc-compact .sc-groups button {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 10.5px;
+}
+
+.start-clean.sc-compact .sc-links {
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 10px 4px;
+  margin-top: 14px;
+}
+
+.start-clean.sc-compact .sc-link {
+  gap: 5px;
+  padding: 5px 2px;
+  border-radius: 10px;
+}
+
+.start-clean.sc-compact .sc-link-label {
+  max-width: 100%;
+  font-size: 10px;
+}
+
+.start-clean.sc-compact .start-tile-icon,
+.start-clean.sc-compact.sc-size-large .start-tile-icon,
+.start-clean.sc-compact.sc-size-small .start-tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.1);
+}
+
+.start-clean.sc-compact .start-tile-icon img,
+.start-clean.sc-compact.sc-size-large .start-tile-icon img,
+.start-clean.sc-compact.sc-size-small .start-tile-icon img {
+  inset: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.start-clean.sc-compact .sc-add-link {
+  height: 54px;
+  gap: 3px;
+  border-radius: 12px;
+  font-size: 10px;
+}
+
+.start-clean.sc-compact .sc-sidebar-pages {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.start-clean.sc-compact .sc-sidebar-pages-title {
+  padding-bottom: 5px;
+  font-size: 10px;
+}
+
+.start-clean.sc-compact .sc-sidebar-pages-list {
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.start-clean.sc-compact .sc-sidebar-pages-list::-webkit-scrollbar { display: none; }
+
+.start-clean.sc-compact .sc-sidebar-page {
+  flex: none;
+  max-width: 160px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 10px;
+}
+
+.start-clean.sc-compact .sc-sidebar-page .start-tile-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.start-clean.sc-compact .sc-sidebar-page .start-tile-icon img {
+  inset: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.start-clean.sc-compact .sc-sidebar-page .sc-link-label { font-size: 10px; }
+
+.start-clean.sc-compact .sc-widgets {
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.start-clean.sc-compact .sc-card {
+  min-height: 0;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.start-clean.sc-compact .sc-card > header { font-size: 10.5px; }
+
+.start-clean.sc-compact .sc-notes textarea { min-height: 74px; font-size: 11px; }
+
+.start-clean.sc-compact .sc-suggest {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.start-clean.sc-compact .sc-suggest button {
+  height: 32px;
+  font-size: 11px;
+}
+
+.start-clean.sc-compact .sc-engine-menu {
+  min-width: 120px;
+}
+
+.start-clean.sc-compact .sc-engine-menu button {
+  height: 28px;
+  font-size: 11px;
+}

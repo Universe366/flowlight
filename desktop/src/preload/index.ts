@@ -277,6 +277,9 @@ const api: BsubApi = {
   onPetShot: (cb) => on<{ action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer'; dataUrl: string; width: number; height: number }>('pet:shot', cb),
   openSettings: () => ipcRenderer.invoke('app:open-settings') as Promise<void>,
   onOpenSettings: (cb: () => void) => on<null>('ui:open-settings', () => cb()),
+  closeSettingsWindow: () => ipcRenderer.invoke('settings:window-close') as Promise<void>,
+  openSubtitlesFromSettings: () => ipcRenderer.invoke('settings:open-subtitles') as Promise<void>,
+  onOpenSubtitles: (cb: () => void) => on<null>('ui:open-subtitles', () => cb()),
   onShortcut: (cb: (action: string) => void) => on<string>('app:shortcut', cb),
   isMediaPlaying: () =>
     ipcRenderer.invoke('media:playing') as Promise<{ ok: true; data: boolean }>,
@@ -557,9 +560,9 @@ const api: BsubApi = {
     >,
   capturePage: () =>
     ipcRenderer.invoke('page:capture') as Promise<Result<{ dataUrl: string }>>,
-  captureRegion: (mode?: 'chat' | 'transfer') =>
+  captureRegion: (mode?: 'chat' | 'transfer' | 'whiteboard') =>
     ipcRenderer.invoke('shot:capture-region', mode) as Promise<{
-      action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer';
+      action: 'image' | 'chat' | 'ocr' | 'copy' | 'transfer' | 'whiteboard';
       dataUrl: string;
       width: number;
       height: number;
@@ -579,7 +582,7 @@ const api: BsubApi = {
       dataUrl: string;
       width: number;
       height: number;
-      mode: 'chat' | 'transfer' | 'color';
+      mode: 'chat' | 'transfer' | 'color' | 'whiteboard';
     } | null>,
   shotDone: (payload) => ipcRenderer.invoke('shot:done', payload) as Promise<void>,
   triggerSubtitleMenu: () =>
@@ -1071,6 +1074,8 @@ const api: BsubApi = {
   agendaStats: () => ipcRenderer.invoke('agenda:stats') as Promise<Result<AgendaStats>>,
   agendaAiParse: (text: string) =>
     ipcRenderer.invoke('agenda:ai-parse', text) as Promise<Result<AgendaInput>>,
+  diagramAi: (input: { kind: 'flowchart' | 'mindmap'; prompt: string; action?: 'generate' | 'modify'; source?: string }) =>
+    ipcRenderer.invoke('diagram:ai', input) as Promise<Result<{ source: string; kind: 'flowchart' | 'mindmap' }>>,
   agendaSubtaskAdd: (taskId: number, title: string, parentId?: number | null) =>
     ipcRenderer.invoke('agenda:subtask-add', taskId, title, parentId) as Promise<Result<AgendaSubtask>>,
   agendaSubtaskUpdate: (id: number, patch: { title?: string; done?: boolean }) =>

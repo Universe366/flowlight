@@ -164,6 +164,7 @@ export function CompanionWindow() {
   const [dragOverView, setDragOverView] = useState<{ id: CompanionViewId; after: boolean } | null>(null);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLDivElement>(null);
+  const viewTabsRef = useRef<HTMLDivElement>(null);
   const [dockState, setDockState] = useState<{
     docked: boolean;
     hidden: boolean;
@@ -366,6 +367,26 @@ export function CompanionWindow() {
   useEffect(() => {
     if (!topViews.includes(tab)) setTab(topViews[0] || 'chat');
   }, [tab, topViews.join(',')]);
+
+  // 窄窗口下视图标签可横向滚动：鼠标滚轮在标签栏上时转为横向滚动，触控板的横向滚动保持原生。
+  useEffect(() => {
+    const el = viewTabsRef.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      event.preventDefault();
+      el.scrollLeft += event.deltaY;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  // 切换视图（含 Alt 快捷键/命令面板/对象链接）后把当前标签滚进可见区域。
+  useEffect(() => {
+    const el = viewTabsRef.current?.querySelector<HTMLElement>('[data-view-id="' + tab + '"]');
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
 
   // Alt+1…7 快速切换随身视图（正在输入时不拦截）。
   useEffect(() => {
@@ -1144,7 +1165,7 @@ export function CompanionWindow() {
         <span className="companion-grip" title="按住这里拖动窗口" aria-hidden />
         <span className="companion-title">流光 · 随身</span>
         <div className="companion-views" ref={viewMenuRef}>
-          <div className="companion-tabs">
+          <div className="companion-tabs" ref={viewTabsRef}>
             {topViews.map((id, index) => {
               const meta = VIEW_META[id];
               const Icon = meta.icon;
@@ -1158,6 +1179,7 @@ export function CompanionWindow() {
                 <button
                   key={id}
                   type="button"
+                  data-view-id={id}
                   draggable
                   title={`${meta.label}（Alt+${index + 1}，拖动排序，右键隐藏）`}
                   className={`${tab === id ? 'is-active' : ''}${draggingView === id ? ' is-dragging' : ''}${dropClass}`}

@@ -11,6 +11,8 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Gamepad2,
+  GitBranch,
   GripVertical,
   Hash,
   KeyRound,
@@ -27,6 +29,8 @@ import {
 } from "lucide-react";
 import "./toolbox.css";
 import { ColorCardTool } from "./components/tools/ColorCardTool";
+import { DiagramTool } from "./components/DiagramTool";
+import { GamesTool } from "./components/tools/GamesTool";
 import { moveToolInOrder, normalizeToolOrder } from "./lib/toolboxLayout";
 import {
   CODE_TOOL_STARTER,
@@ -42,8 +46,8 @@ const HIDDEN_KEY = "toolbox-hidden";
 const TAU = Math.PI * 2;
 const MAX_RANDOM_RANGE = 0x100000000;
 
-type ToolKind = "calculator" | "color" | "wheel" | "random" | "dice" | "coin" | "password" | "text" | "qr" | "time";
-type CustomKind = Exclude<ToolKind, "calculator" | "color" | "text" | "qr" | "time">;
+type ToolKind = "calculator" | "color" | "wheel" | "random" | "dice" | "coin" | "password" | "text" | "qr" | "time" | "diagram" | "games";
+type CustomKind = Exclude<ToolKind, "calculator" | "color" | "text" | "qr" | "time" | "diagram" | "games">;
 type CoinSide = "正" | "反";
 
 interface CustomTool {
@@ -64,7 +68,7 @@ interface CustomTool {
   excludeAmbiguous?: boolean;
 }
 
-const BUILTIN_KINDS: ToolKind[] = ["calculator", "color", "wheel", "random", "dice", "coin", "password", "text", "qr", "time"];
+const BUILTIN_KINDS: ToolKind[] = ["calculator", "color", "diagram", "games", "wheel", "random", "dice", "coin", "password", "text", "qr", "time"];
 const CUSTOM_KINDS: CustomKind[] = ["wheel", "random", "dice", "coin", "password"];
 
 function loadStringList(key: string): string[] {
@@ -84,6 +88,14 @@ const TOOL_META: Record<ToolKind, { name: string; hint: string }> = {
   color: {
     name: "取色卡",
     hint: "取色、配色方案、渐变、对比度与图片主色提取，支持格式复制与色板收藏。"
+  },
+  diagram: {
+    name: "流程图 / 思维导图",
+    hint: "独立图表工作台：可视化编辑节点与连线、AI 生成与修改、导出 PNG/SVG/Markdown/OPML。"
+  },
+  games: {
+    name: "小游戏",
+    hint: "休息一下：俄罗斯方块、贪吃蛇、2048、吃豆人，支持键盘与触屏操作，最高分保存在本机。"
   },
   wheel: {
     name: "转盘",
@@ -603,6 +615,10 @@ function ToolIcon({ kind, size = 15 }: { kind: ToolKind; size?: number }) {
       return <QrCode size={size} aria-hidden />;
     case "time":
       return <Clock size={size} aria-hidden />;
+    case "diagram":
+      return <GitBranch size={size} aria-hidden />;
+    case "games":
+      return <Gamepad2 size={size} aria-hidden />;
     default:
       return <Wrench size={size} aria-hidden />;
   }
@@ -2701,6 +2717,10 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
         return <QrTool key={activeId} />;
       case "time":
         return <TimeTool key={activeId} />;
+      case "diagram":
+        return <DiagramTool key={activeId} />;
+      case "games":
+        return <GamesTool key={activeId} />;
       default:
         return null;
     }

@@ -461,8 +461,10 @@ export default function App() {
     return () => window.removeEventListener(OBJECT_LINK_EVENT, onOpenObject);
   }, []);
   useEffect(() => window.bsub.onReaderRequest(() => setReaderOpen(true)), []);
-  // 桌宠里的「打开设置」：主进程把窗口叫到前台后，这里负责真的切到设置页。
-  useEffect(() => window.bsub.onOpenSettings(() => setSettingsOpen(true)), []);
+  // 兼容旧的主窗口事件：统一改为打开独立设置窗口。
+  useEffect(() => window.bsub.onOpenSettings(() => { void window.bsub.openSettings(); }), []);
+  // 独立设置窗口点「字幕」时，回到主窗口并切到字幕面板。
+  useEffect(() => window.bsub.onOpenSubtitles?.(() => setSection('subtitles')), []);
   useEffect(
     () =>
       window.bsub.onWebContextAction(({ action, text, url, title }) => {
@@ -512,7 +514,7 @@ export default function App() {
         } else if (action === 'settings') {
           setStartOpen(false);
           setLibraryOpen(false);
-          setSettingsOpen(true);
+          void window.bsub.openSettings();
         }
       }),
     []
@@ -734,7 +736,7 @@ export default function App() {
   const finishWizard = (openSettings: boolean, profile?: UsageProfile) => {
     const snapshot = wizard;
     setWizard(null);
-    if (openSettings) setSettingsOpen(true);
+    if (openSettings) void window.bsub.openSettings();
     void (async () => {
       if (profile && snapshot) {
         await window.bsub.saveSettings({
@@ -835,7 +837,7 @@ export default function App() {
     { id: 'section-summary', label: '打开面板：总结', run: () => setSection('summary') },
     { id: 'section-chat', label: '打开面板：对话', run: () => setSection('chat') },
     { id: 'section-library', label: '打开工作台', run: () => handleSectionSelect('library') },
-    { id: 'section-settings', label: '打开设置', hint: 'Ctrl+,', run: () => setSettingsOpen(true) },
+    { id: 'section-settings', label: '打开设置', hint: 'Ctrl+,', run: () => void window.bsub.openSettings() },
     { id: 'hub-tabs', label: '打开面板：标签页', hint: 'Ctrl+Shift+A', run: () => openHub('tabs') },
     { id: 'hub-history', label: '浏览历史', hint: 'Ctrl+H', run: () => openHub('history') },
     { id: 'hub-bookmarks', label: '书签管理', hint: 'Ctrl+Shift+O', run: () => openHub('bookmarks') },
@@ -991,7 +993,7 @@ export default function App() {
         setPaletteOpen((value) => !value);
         break;
       case 'settings':
-        setSettingsOpen(true);
+        void window.bsub.openSettings();
         break;
       case 'reader':
         setReaderOpen(true);
@@ -1122,7 +1124,7 @@ export default function App() {
         onOpenLibrary={() => handleSectionSelect('library')}
         onOpenSettings={() => {
           setLibraryOpen(false);
-          setSettingsOpen(true);
+          void window.bsub.openSettings();
         }}
         hasUpdate={hasUpdate}
         appDark={appDark}
@@ -1137,7 +1139,7 @@ export default function App() {
         <Sidebar
           section={section}
           onSelect={handleSectionSelect}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => void window.bsub.openSettings()}
           activeTab={active}
           tabCount={tabs.length}
           fontScale={fontScale}
@@ -1220,7 +1222,7 @@ export default function App() {
               }}
               onOpenSettings={() => {
                 setStartOpen(false);
-                setSettingsOpen(true);
+                void window.bsub.openSettings();
               }}
               onOpenGlobalSearch={() => {
                 setStartOpen(false);

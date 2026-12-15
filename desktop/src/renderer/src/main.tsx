@@ -29,6 +29,9 @@ const IslandWindow = lazy(() =>
 const WhiteboardWindow = lazy(() =>
   import('./WhiteboardWindow').then((module) => ({ default: module.WhiteboardWindow }))
 );
+const SettingsWindow = lazy(() =>
+  import('./SettingsWindow').then((module) => ({ default: module.SettingsWindow }))
+);
 const root = document.getElementById('root');
 if (!root) throw new Error('找不到 #root');
 
@@ -44,6 +47,7 @@ if (windowKind === 'transfer') document.documentElement.classList.add('is-transf
 if (windowKind === 'toolbox') document.documentElement.classList.add('is-toolbox-window');
 if (windowKind === 'island') document.documentElement.classList.add('is-island-window');
 if (windowKind === 'whiteboard') document.documentElement.classList.add('is-whiteboard-window');
+if (windowKind === 'settings') document.documentElement.classList.add('is-settings-window');
 
 createRoot(root).render(
   <React.StrictMode>
@@ -87,6 +91,12 @@ createRoot(root).render(
       <ErrorBoundary label="白板">
         <Suspense fallback={null}>
           <WhiteboardWindow />
+        </Suspense>
+      </ErrorBoundary>
+    ) : windowKind === 'settings' ? (
+      <ErrorBoundary label="设置">
+        <Suspense fallback={null}>
+          <SettingsWindow />
         </Suspense>
       </ErrorBoundary>
     ) : (

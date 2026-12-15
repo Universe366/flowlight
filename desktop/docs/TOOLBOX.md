@@ -5,7 +5,7 @@
 
 ## 1. 角色
 
-摸鱼 / 日常小工具窗口，内置计算器、取色卡、转盘、随机数、骰子、硬币、密码生成器、文本工具、二维码、时间工具；
+摸鱼 / 日常小工具窗口，内置计算器、取色卡、流程图/思维导图、小游戏、转盘、随机数、骰子、硬币、密码生成器、文本工具、二维码、时间工具；
 用户可以基于内置类型保存自己的工具（例如「今天吃什么」转盘），保存在 localStorage。
 它也可以作为随身窗口的顶层视图嵌入使用（无顶栏，和对话 / 网页 / 任务并列）。
 
@@ -18,6 +18,9 @@
 | `renderer/src/ToolboxWindow.tsx` + `toolbox.css` | 左侧工具列表 + 右侧工作区、自定义工具 |
 | `renderer/src/components/tools/ColorCardTool.tsx` + `color-card.css` | 取色卡主界面 |
 | `renderer/src/components/tools/color-card/*` | 精确调整、工作色板、颜色史、色板编辑与本地存储模型 |
+| `renderer/src/components/DiagramTool.tsx` + `components/MemoDiagramStudio.tsx` | 独立图表工作台（流程图/思维导图），支持 AI 生成与修改 |
+| `main/diagramAi.ts` + `main/ipc/diagram.ts` | 图表 AI 生成/修改（`diagram:ai`，只输出 Mermaid 源码） |
+| `renderer/src/components/tools/GamesTool.tsx` | 小游戏：俄罗斯方块、贪吃蛇、2048、吃豆人 |
 | `shared/color.ts` | 颜色转换 / OKLCH / 色盲模拟 / 对比度 / 配色 / 渐变纯函数（有单测） |
 
 ## 3. 工具
@@ -31,6 +34,8 @@
 - **文本工具**：字数统计（字符/不含空白/中文/英文单词/行/段落）、大小写转换、JSON 格式化/压缩、Base64 编解码（UTF-8）、URL 编解码；全部本地离线处理，支持结果复制与「结果 ↔ 输入」互换。
 - **二维码**：文字/网址生成二维码，可调尺寸（200–480px）与容错等级（L/M/Q/H），支持复制图片到剪贴板与保存 PNG（`file:save-text` base64）；使用 `qrcode` 本地生成，不上传内容。
 - **时间工具**：实时显示当前本地/UTC 时间与秒级/毫秒级时间戳；Unix 时间戳（秒或毫秒自动识别）↔ 本地/UTC/ISO 日期互转，支持一键填入当前时间与复制结果。
+- **流程图 / 思维导图**：独立图表工作台；画布可直接单击选中节点、双击原地改名、拖动节点右侧圆点连线（流程图），选中节点后 Enter/Tab 添加、Delete 删除、F2 定位到文字输入框、↑↓ 切换节点；支持撤销/重做（Ctrl+Z / Ctrl+Shift+Z）、可视化与 Mermaid 源码两种编辑视图（源码可粘贴后一键应用）、流程图节点/连线/形状与方向、思维导图树形编辑、实时预览、导出 PNG/SVG/Mermaid/Markdown/OPML/JSON；支持 AI 按描述生成，或对当前图表提出修改要求后由 AI 返回完整源码并应用；内容保存在 `localStorage['toolbox-diagram-source']`。同一图表工作室也复用于笔记与白板。
+- **小游戏**：俄罗斯方块、贪吃蛇、2048、吃豆人；支持键盘与触屏方向键，最高分保存在 `localStorage['toolbox-game-best-*']`，当前游戏保存在 `toolbox-game`；全部本地运行，不联网。
 - **取色卡**（参考 Gitee Color_Card 的功能清单独立实现，未复制其 GPL 代码）：
   - 颜色值：HEX / RGB / HSL / HSB / CMYK / LAB / OKLCH，逐行复制；原生取色器、屏幕吸管与 HEX 输入；
   - 精确调整：RGB / HSL 滑杆 + 数字输入双向同步；

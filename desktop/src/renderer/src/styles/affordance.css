@@ -220,6 +220,76 @@ button:not(:disabled):active {
   color: var(--danger);
 }
 
+/* 液态玻璃的基础按钮底色会盖掉主按钮的强调色（选择器优先级更高），
+   导致浅色模式下主按钮变成「白底白字」。这里把主按钮与激活态显式恢复。 */
+:root[data-ui-glass='on'] :is(.transfer-btn.primary, .transfer-actionbtn.primary) {
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+:root[data-ui-glass='on'] :is(.transfer-btn.primary, .transfer-actionbtn.primary):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 88%, transparent);
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  color: var(--accent-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+:root[data-ui-glass='on'] :is(.transfer-btn.primary, .transfer-actionbtn.primary):active:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 84%, black);
+  color: var(--accent-ink);
+}
+
+:root[data-ui-glass='on'] .transfer-actionbtn.is-active {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+:root[data-ui-glass='on'] .transfer-actionbtn.is-active:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+/* ---------- 独立设置窗口 ---------- */
+html.is-settings-window,
+html.is-settings-window body,
+html.is-settings-window #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+html.is-settings-window .settings-page.is-standalone {
+  position: relative;
+  inset: auto;
+  height: 100%;
+  min-height: 0;
+}
+
+html.is-settings-window .settings-page.is-standalone .settings-page-head {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+html.is-settings-window .settings-page.is-standalone .settings-page-head button,
+html.is-settings-window .settings-page.is-standalone .settings-page-head a,
+html.is-settings-window .settings-page.is-standalone .settings-page-head input,
+html.is-settings-window .settings-page.is-standalone .settings-page-head select {
+  -webkit-app-region: no-drag;
+}
+
+html.is-settings-window .settings-page.is-standalone .settings-page-head {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
 
 /* 2026-12: 地址栏右侧工具栏支持拖动排序 / 右键隐藏。 */
 .address-bar .nav-btn { position: relative; }

@@ -47,6 +47,7 @@ import {
 } from '../settings';
 import { companionUndock } from '../companion';
 import { recordUsage, usageStatsSnapshot } from '../usageStats';
+import { openSettingsWindow } from '../settingsWindow';
 import { setTrackerBlockingEnabled } from '../trackerBlock';
 import { bridgeStatus, restartBridge } from '../bridge';
 import {
@@ -143,7 +144,7 @@ export function registerSettingsIpc(ctx: IpcContext): void {
   });
 
   ipcMain.handle('app:open-settings', () => {
-    showMainWindow(() => ctx.send('ui:open-settings', null));
+    openSettingsWindow();
   });
 
   ipcMain.handle(

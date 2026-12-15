@@ -994,6 +994,46 @@ export class TabManager {
     return true;
   }
 
+  /** 主窗口隐藏到后台/托盘一段时间后调用：释放所有可回收的网页渲染进程（正在出声的保留）。 */
+  suspendHiddenTabs(): number {
+    let count = 0;
+    const now = Date.now();
+    for (const record of this.tabs.values()) {
+      if (record.suspended || !record.view) continue;
+      const wc = record.view.webContents;
+      try {
+        if (!wc.isDestroyed() && wc.isCurrentlyAudible()) {
+          record.lastActiveAt = now;
+          continue;
+        }
+      } catch {
+        // ignore
+      }
+      this.suspend(record);
+      count += 1;
+    }
+    this.previewShots.clear();
+    if (count > 0) console.log('[tabs] 窗口隐藏后释放后台页面', count);
+    return count;
+  }
+
+  /** 主窗口重新显示时唤醒当前标签页（隐藏期间可能已被释放）。 */
+  wakeActiveTab(): void {
+    const record = this.activeRecord();
+    if (!record) return;
+    if (record.view && !record.suspended) return;
+    void this.ensureView(record).then(() => {
+      if (this.activeId !== record.id || !record.view || record.view.webContents.isDestroyed()) return;
+      try {
+        record.view.setBounds(this.bounds);
+        record.view.setVisible(this.activeViewVisible);
+      } catch {
+        // ignore
+      }
+      this.emit();
+    });
+  }
+
   async wakeTab(id: string): Promise<boolean> {
     const record = this.tabs.get(id);
     if (!record) return false;

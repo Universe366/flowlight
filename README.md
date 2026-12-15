@@ -29,7 +29,7 @@
 
 > 非官方项目，与哔哩哔哩无关联。自有代码 MIT；内置 FFmpeg core 按 GPL 分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前版本：**桌面 0.241.0 / 插件 2.20.18**。
+当前版本：**桌面 0.242.0 / 插件 2.20.18**。
 
 ## 为什么做这个
 
@@ -45,9 +45,9 @@
 ### 桌面端（推荐）
 
 1. 从 [Releases](https://github.com/Universe366/flowlight/releases) 下载：
-   - 界面安装版 `flowlight-installer-0.241.0.exe`（浅色玻璃安装器，自动识别旧安装位置）
-   - 标准安装版 `liuguang-setup-0.241.0.exe`
-   - 绿色版 `liuguang-0.241.0-win-x64-green.zip`
+   - 界面安装版 `flowlight-installer-0.242.0.exe`（浅色玻璃安装器，自动识别旧安装位置）
+   - 标准安装版 `liuguang-setup-0.242.0.exe`
+   - 绿色版 `liuguang-0.242.0-win-x64-green.zip`
 2. 安装后默认进入随身窗口；需要完整设置时，点随身窗口顶部的齿轮打开主窗口设置页。
 3. 打开设置 → AI 与模型：选择平台、填写 Base URL、模型和 API Key，点「测试连接」。
 4. 在浏览器里打开视频/网页，用侧栏抓字幕、总结、对话；没有字幕就点「转写」。
@@ -255,11 +255,10 @@ shizi-extension/     Chrome/Edge MV3 插件（目录名为历史兼容）
 
 ## 版本
 
-- 桌面端：**0.241.0**（2026-12-16）
+- 桌面端：**0.242.0**（2026-12-16）
 - 插件：**2.20.18**
 - 变更记录：[desktop/CHANGELOG.md](desktop/CHANGELOG.md)、[shizi-extension/CHANGELOG.md](shizi-extension/CHANGELOG.md)
 
 ## License
 
 自有代码 MIT，见 [LICENSE](LICENSE)。FFmpeg.wasm、KaTeX 等第三方组件按各自许可证分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-

@@ -716,29 +716,36 @@ try {
 
   // 14. 设置页全宽 / 起始页结构
   await step('设置页与起始页', async () => {
+    await evaluate(
+      ws,
+      `(async () => {
+        document.querySelector('.settings-entry')?.click();
+        return 'ok';
+      })()`
+    );
+    const settingsTarget = await waitForWindowTarget('settings');
+    const settingsWs = await connectTarget(settingsTarget);
     const settingsInfo = JSON.parse(
       await evaluate(
-        ws,
+        settingsWs,
         `(async () => {
-          document.querySelector('.settings-entry')?.click();
           // 机器忙时设置页正文会晚于 450ms 挂载，轮询到搜索框出现。
           for (let index = 0; index < 25; index += 1) {
             await new Promise((r) => setTimeout(r, 100));
             if (document.querySelector('.settings-search-input')) break;
           }
-          const host = document.querySelector('.page-host');
-          const strip = document.querySelector('.tab-strip');
+          const page = document.querySelector('.settings-page');
           return JSON.stringify({
-            settings: Boolean(document.querySelector('.settings-page')),
-            tabStrip: Boolean(strip),
-            width: host ? Math.round(host.getBoundingClientRect().width) : 0,
+            settings: Boolean(page),
+            standalone: Boolean(document.querySelector('.settings-page.is-standalone')),
+            width: page ? Math.round(page.getBoundingClientRect().width) : 0,
             win: innerWidth
           });
         })()`
       )
     );
     if (!settingsInfo.settings) throw new Error('设置页没有打开');
-    if (settingsInfo.tabStrip) throw new Error('设置页打开时垂直标签栏仍在');
+    if (!settingsInfo.standalone) throw new Error('设置页没有在独立窗口中打开');
     if (settingsInfo.width < settingsInfo.win - 4) {
       throw new Error(`设置页没有占满宽度：${settingsInfo.width}/${settingsInfo.win}`);
     }
@@ -746,7 +753,7 @@ try {
     // 搜索过滤：输入「导出」应只剩少量分组
     const search = JSON.parse(
       await evaluate(
-        ws,
+        settingsWs,
         `(async () => {
           const input = document.querySelector('.settings-search-input');
           if (!(input instanceof HTMLInputElement)) {
@@ -786,7 +793,7 @@ try {
     // 改一个字段 → 自动保存（不再需要 Ctrl+S）
     const saved = JSON.parse(
       await evaluate(
-        ws,
+        settingsWs,
         `(async () => {
           // 切到「启动与窗口」，改主页地址；起始页城市设置已经不存在了。
           [...document.querySelectorAll('.settings-nav-item')]
@@ -818,10 +825,21 @@ try {
     if (!saved.hint.includes('已自动保存')) throw new Error(`保存后状态没更新：${saved.hint}`);
 
     await evaluate(
+      settingsWs,
+      `(() => {
+        document.querySelector('.settings-page-head .mini-btn')?.click();
+        return 'ok';
+      })()`
+    );
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    try {
+      settingsWs.close();
+    } catch {
+      // 设置窗口已关闭时忽略
+    }
+    await evaluate(
       ws,
       `(async () => {
-        document.querySelector('.settings-page-head .mini-btn')?.click();
-        await new Promise((r) => setTimeout(r, 250));
         const snapshot = (await window.bsub.getSettings()).data.settings;
         snapshot.general.homeUrl = '';
         await window.bsub.saveSettings(snapshot);
@@ -999,12 +1017,34 @@ try {
   });
 
   await step('设置页的起始页按钮', async () => {
+    await evaluate(
+      ws,
+      `(async () => {
+        document.querySelector('.settings-entry')?.click();
+        return 'ok';
+      })()`
+    );
+    const settingsTarget = await waitForWindowTarget('settings');
+    const settingsWs = await connectTarget(settingsTarget);
+    const opened = JSON.parse(
+      await evaluate(
+        settingsWs,
+        `(async () => {
+          for (let index = 0; index < 25; index += 1) {
+            await new Promise((r) => setTimeout(r, 100));
+            if (document.querySelector('.settings-page')) break;
+          }
+          return JSON.stringify({
+            standalone: Boolean(document.querySelector('.settings-page.is-standalone'))
+          });
+        })()`
+      )
+    );
+    if (!opened.standalone) throw new Error('设置页没有在独立窗口中打开');
     const result = JSON.parse(
       await evaluate(
         ws,
         `(async () => {
-          document.querySelector('.settings-entry')?.click();
-          await new Promise((r) => setTimeout(r, 500));
           document.querySelector('button[title="主页"]')?.click();
           await new Promise((r) => setTimeout(r, 450));
           const info = {
@@ -1018,9 +1058,16 @@ try {
       )
     );
     if (!result.start || result.settings) {
-      throw new Error(`起始页按钮没有切走设置：${JSON.stringify(result)}`);
+      throw new Error(`主页按钮没有切到起始页：${JSON.stringify(result)}`);
     }
-    return 'start page replaces settings';
+    await evaluate(settingsWs, `(() => { window.bsub.closeSettingsWindow?.(); return 'ok'; })()`);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    try {
+      settingsWs.close();
+    } catch {
+      // 忽略
+    }
+    return 'standalone settings window + start page in main';
   });
 
   await step('关闭确认弹窗', async () => {

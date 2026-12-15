@@ -7,10 +7,13 @@ import { askConfirm } from './components/ui/confirm';
 /** 设置页：左侧分类导航 + 右侧分组内容。 */
 export function SettingsPage({
   onClose,
-  onOpenSubtitles
+  onOpenSubtitles,
+  standalone = false
 }: {
   onClose: () => void;
   onOpenSubtitles: () => void;
+  /** 独立设置窗口：脱离主窗口的绝对定位，并允许拖动标题区移动窗口。 */
+  standalone?: boolean;
 }) {
   // 默认打开「外观」：这是历史默认页，避免升级后第一眼变成代理设置。
   const [group, setGroup] = useState(
@@ -153,7 +156,7 @@ export function SettingsPage({
   }, [dirty, onClose]);
 
   return (
-    <div className="settings-page">
+    <div className={'settings-page' + (standalone ? ' is-standalone' : '')}>
       <header className="settings-page-head">
         <div className="settings-page-title">
           <Icon size={16} />

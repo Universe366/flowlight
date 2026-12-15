@@ -33,7 +33,7 @@
 | `renderer/src/components/CompanionMemos.tsx` + `MemoWysiwygEditor.tsx` + `MemoAssistantPanel.tsx` + `memo.css` | 笔记列表 / 搜索 / 所见即所得块编辑器 / 侧栏（AI、资料、大纲）/ 颜色 / 置顶 / 自动保存 |
 | `main/island.ts` + `main/islandLayout.ts` + `main/ipc/island.ts` + `renderer/src/IslandWindow.tsx` + `island.css` | 随身「灵动岛」：透明液态玻璃独立小窗，显示时间/日期/倒计时/专注/任务；`islandLayout.ts` 负责在屏幕工作区里选择不遮挡随身窗口的位置（上方→右/左/下）；`window=island` 入口 |
 | `renderer/src/components/MemoDiagramStudio.tsx` + `lib/memoDiagramModel.ts` + `lib/diagramExport.ts` | 流程图/思维导图键盘快捷编辑器、思维导图解析与水平树布局、SVG/PNG/Markdown/OPML/JSON/Mermaid 导出 |
-| `main/whiteboardStore.ts` + `main/whiteboardWindow.ts` + `main/ipc/whiteboard.ts` + `renderer/src/WhiteboardWindow.tsx` + `whiteboard.css` + `lib/whiteboardModel.ts` | 白板：默认作为随身窗口顶层视图嵌入（`<WhiteboardWindow embedded />`），无限画布（平移/缩放、手绘、图形、箭头、文字、便签、图片拖入/粘贴、选择/移动/缩放、撤销重做、导入/复制/导出）；数据保存在 `userData/whiteboards.json`；`window=whiteboard` 仅作为可选弹出窗口 |
+| `main/whiteboardStore.ts` + `main/whiteboardWindow.ts` + `main/ipc/whiteboard.ts` + `renderer/src/WhiteboardWindow.tsx` + `whiteboard.css` + `lib/whiteboardModel.ts` | 白板：默认作为随身窗口顶层视图嵌入（`<WhiteboardWindow embedded />`），无限画布（平移/缩放、手绘、图形、箭头、文字、便签、图片拖入/粘贴/截图导入、选择/移动/缩放/旋转/锁定、流程图与思维导图、缩略导航与全屏预览、撤销重做、导入/复制/导出）；数据保存在 `userData/whiteboards.json`；`window=whiteboard` 仅作为可选弹出窗口 |
 | `renderer/src/components/Markdown.tsx` + `MemoDiagram.tsx` + `lib/memoBlocks.ts` + `lib/memoInline.tsx` + `lib/memo*.ts` | Markdown 扩展、块模型与行内 Markdown↔HTML 转换、分栏/流程图/思维导图/附件卡片/公式 |
 | `main/library/memos.ts` + `main/ipc/memos.ts` + `main/memoAssets.ts` | 笔记 SQLite 读写（migration 15）、附件落盘与只读协议、附件打开 IPC |
 | `main/noteWeb.ts` + `main/ipc/noteWeb.ts` | 笔记侧栏内嵌网页（原生 `WebContentsView`，挂在随身窗口） |
@@ -49,7 +49,7 @@
 - 不要重新写死 `WEB_TOP`。任何改变头部高度的 CSS 都必须保证渲染层能测到（元素在 `.companion-web-head` 内）。
 - 原生视图会盖住渲染层；需要跨出头部边界的浮层用 Electron 原生 `Menu`，不要用应用内长浮层。
 - 标题栏最左侧的 `.companion-grip`（14px）**始终是拖动区**：窄窗口下七个视图按钮会占满顶栏，没有它就没法移动窗口。
-- 视口 ≤560px 时视图标签只留图标、隐藏「贴边」文字与字体按钮，七个视图仍全部可见；视图标签可横向滚动/拖动排序；`Alt+1…7` 可直接切换对应当前顺序的视图（输入框聚焦时不拦截）。
+- 视口 ≤560px 时视图标签只留图标、隐藏「贴边」文字与字体按钮；视图标签可横向滚动/拖动排序，鼠标滚轮在标签栏上会转为横向滚动，活动标签自动滚入可见区域，不被右侧视图管理按钮遮挡；`Alt+1…7` 可直接切换对应当前顺序的视图（输入框聚焦时不拦截）。
 - 顶栏放大镜按钮 / `Ctrl+K` 打开快捷命令面板：默认列出七个视图与快捷操作，输入关键词后同时搜索笔记标题/正文与任务标题/分组/标签；键盘 ↑/↓ 选择、Enter 执行、Esc 关闭。打开面板时会临时隐藏原生网页视图，避免盖住面板。
 - 网页标签保持**单行横向滚动**，不按标签数量堆高；鼠标滚轮可横向滚动，活动标签自动滚入可见区域。右侧「全部标签」按钮用原生菜单列出所有标签，也可以用 `Ctrl+Tab` 切换。
 - ≤560px 时倍速/缩放/问当前页/查找/新标签/全部标签收进标签栏右侧「⋯」菜单，标签栏和地址栏各一行。
@@ -146,10 +146,14 @@
 ### 6.2 白板（whiteboard）
 
 - **白板是随身窗口的顶层视图**（顶栏铅笔图标 / `Alt+5`，可在设置里排序或隐藏），和笔记、任务等一样在随身窗口内部占满内容区，不再默认弹出独立窗口；「更多」菜单也可直接切到白板视图。内嵌时标题栏不使用窗口拖动区、不显示最小化/最大化/关闭按钮，右侧提供「在新窗口打开白板」作为可选弹出方式（`?window=whiteboard`）。
-- 画布是无限画布：滚轮以鼠标为中心缩放（20%–400%），空格拖动 / 抓手工具 / 中键拖动画布，右下角显示操作提示与元素数。
-- 工具：选择/移动/拉伸（右下角手柄）、画笔（自由曲线平滑）、橡皮（点击删除元素）、矩形、椭圆、直线、箭头、文字、便签、图片；颜色与线宽可调。
+- 画布是无限画布：滚轮以鼠标为中心缩放（20%–400%），空格拖动 / 抓手工具 / 中键拖动画布；选择工具在空白处拖动为框选多选，Shift+点击追加/取消单选；支持 Ctrl+C/X/V/D/A 复制/剪切/粘贴/快速复制/全选；右下角显示操作提示与元素数，另有缩略导航与全屏预览。
+- 工具：选择/移动/拉伸（右下角手柄）、画笔（自由曲线平滑）、橡皮（点击删除元素）、矩形、椭圆、菱形、直线、箭头、文字、便签、图片、截图导入、插入图表；颜色、线宽与虚实线可调；
 - 文字/便签点击后直接输入，点击画布空白处结束编辑；空白文字会自动移除。
-- 图片支持工具栏选择、直接拖入画布或粘贴；大图会压缩到最长边 1800px，数据随白板保存。粘贴纯文本会生成文字元素。
+- 图片支持工具栏选择、直接拖入画布、粘贴或「截图导入」（框选屏幕区域）；大图会压缩到最长边 1800px，数据随白板保存。粘贴纯文本会生成文字元素。选中图片后可拖动/右下角等比缩放/上方圆点旋转（Shift 按 15° 吸附）/锁定（锁定后不可移动、缩放、旋转、删除），也可用工具栏按钮旋转 90° 与解锁。
+- 选中任意元素可锁定/解锁（锁定后不可移动、缩放、编辑、删除）；可用层级按钮置于底层/下移一层/上移一层/置于顶层；矩形/椭圆/菱形/直线/箭头可切换虚线与实线；矩形/椭圆/菱形/便签/图片/图表均可旋转（拖动手柄或 90° 按钮，Shift 按 15° 吸附），多选时可批量移动/复制/删除/锁定/改虚实线。
+- 图表：工具栏「插入图表」打开流程图/思维导图工作室（支持 AI 生成与修改），插入后是可移动、缩放的原生图表元素；双击图表可再次编辑。
+- 预览：右下角缩略导航（小地图）显示整块白板与当前视口，可点击/拖动定位；工具栏「预览」打开全屏只读总览，适合内容较多时查看。
+- 独立设置窗口：从随身窗口、桌宠、小工具、主窗口地址栏或起始页打开设置时，统一打开独立窗口 `?window=settings`（`main/settingsWindow.ts`），关闭设置不会强制显示主窗口；设置里的「字幕」入口会唤起主窗口并切到字幕面板。
 - 快捷键：`V` 选择、`H` 抓手、`P` 画笔、`E` 橡皮、`R` 矩形、`O` 椭圆、`L` 直线、`A` 箭头、`T` 文字、`N` 便签；`Delete/Backspace` 删除选中，`Ctrl+D` 复制，`Ctrl+Z` 撤销，`Ctrl+Shift+Z / Ctrl+Y` 重做，`Esc` 取消选中。
 - 多白板：标题栏可切换、新建、复制（生成当前白板副本）、导入 JSON、改名、删除；自动保存 550ms 防抖，**切换随身视图导致白板组件卸载时会立即补一次落盘**，数据在 `userData/whiteboards.json`（`whiteboardStore.ts`），不写入 `AppSettings`。
 - 导出：PNG、SVG、JSON；导出 SVG 使用 `lib/whiteboardModel.ts` 的 `boardToSvg`（内联样式、白色背景、包含全部元素）。
