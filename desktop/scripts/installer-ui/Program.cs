@@ -203,28 +203,6 @@ namespace FlowlightInstallerUi
             panel.Child = grid;
 
             var dots = new Canvas { IsHitTestVisible = false, ClipToBounds = true };
-            var glow1 = new System.Windows.Shapes.Ellipse
-            {
-                Width = 260,
-                Height = 260,
-                Fill = Brush("#9FA8FF"),
-                Opacity = 0.32,
-                Effect = new BlurEffect { Radius = 70 }
-            };
-            Canvas.SetLeft(glow1, -80);
-            Canvas.SetTop(glow1, -50);
-            dots.Children.Add(glow1);
-            var glow2 = new System.Windows.Shapes.Ellipse
-            {
-                Width = 200,
-                Height = 200,
-                Fill = Brush("#CDBDFF"),
-                Opacity = 0.36,
-                Effect = new BlurEffect { Radius = 60 }
-            };
-            Canvas.SetLeft(glow2, 170);
-            Canvas.SetTop(glow2, 370);
-            dots.Children.Add(glow2);
             double[,] specs = { { 40.0, 78.0, 5.0, 0.24 }, { 250.0, 120.0, 8.0, 0.18 }, { 205.0, 392.0, 6.0, 0.2 }, { 72.0, 450.0, 4.0, 0.28 }, { 264.0, 300.0, 3.0, 0.3 }, { 132.0, 58.0, 3.0, 0.35 } };
             for (int i = 0; i < specs.GetLength(0); i++)
             {
