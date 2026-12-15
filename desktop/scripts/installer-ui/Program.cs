@@ -90,6 +90,7 @@ namespace FlowlightInstallerUi
 
     internal sealed class InstallerWindow : Window
     {
+        private const double Corner = 40;
         private readonly Brush _bg = Gradient("#F8F9FF", "#E9EDFF");
         private readonly Brush _panel = Gradient("#F0EEFF", "#D9E0FF");
         private readonly Brush _card = Gradient("#FFFFFF", "#F5F7FF");
@@ -107,6 +108,8 @@ namespace FlowlightInstallerUi
         private readonly Button _installButton = new Button();
         private readonly TextBlock _status = new TextBlock();
         private readonly CheckBox _launch = new CheckBox();
+        private readonly CheckBox _desktopShortcut = new CheckBox();
+        private readonly CheckBox _startMenuShortcut = new CheckBox();
         private string _installDir = "";
 
         public InstallerWindow()
@@ -123,16 +126,15 @@ namespace FlowlightInstallerUi
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             UseLayoutRounding = true;
 
-            _installDir = DefaultInstallDir();
+            _installDir = NormalizeInstallDir(DefaultInstallDir());
 
             var root = new Border
             {
-                Margin = new Thickness(18),
-                CornerRadius = new CornerRadius(28),
+                Margin = new Thickness(22),
+                CornerRadius = new CornerRadius(Corner),
                 Background = _bg,
                 BorderBrush = Brush("#FFFFFF"),
-                BorderThickness = new Thickness(1),
-                Effect = new DropShadowEffect { BlurRadius = 34, ShadowDepth = 8, Opacity = 0.45, Color = Colors.Black },
+                BorderThickness = new Thickness(1.5),
                 ClipToBounds = true
             };
             var layout = new Grid();
@@ -144,7 +146,7 @@ namespace FlowlightInstallerUi
             Grid.SetColumn(brand, 0);
             layout.Children.Add(brand);
 
-            var content = new Border { Background = _card, Padding = new Thickness(42, 34, 38, 30) };
+            var content = new Border { Background = _card, CornerRadius = new CornerRadius(0, Corner, Corner, 0), Padding = new Thickness(42, 34, 38, 30) };
             Grid.SetColumn(content, 1);
             var contentGrid = new Grid();
             content.Child = contentGrid;
@@ -195,7 +197,7 @@ namespace FlowlightInstallerUi
 
         private Border BuildBrandPanel()
         {
-            var panel = new Border { Background = _panel, CornerRadius = new CornerRadius(28, 0, 0, 28), BorderBrush = Brush("#D9DEFF"), BorderThickness = new Thickness(0, 0, 1, 0) };
+            var panel = new Border { Background = _panel, CornerRadius = new CornerRadius(Corner, 0, 0, Corner), BorderBrush = Brush("#D9DEFF"), BorderThickness = new Thickness(0, 0, 1, 0) };
             panel.MouseLeftButtonDown += (s, e) => { if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } } };
             var grid = new Grid();
             panel.Child = grid;
@@ -302,7 +304,7 @@ namespace FlowlightInstallerUi
             _pathBorder.Background = _field;
             _pathBorder.BorderBrush = _line;
             _pathBorder.BorderThickness = new Thickness(1);
-            _pathBorder.CornerRadius = new CornerRadius(12);
+            _pathBorder.CornerRadius = new CornerRadius(14);
             _pathBorder.Padding = new Thickness(14, 0, 14, 0);
             _pathBorder.Height = 46;
 
@@ -403,38 +405,39 @@ namespace FlowlightInstallerUi
                 Child = new TextBlock { Text = "✓", Foreground = _accent, FontSize = 30, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
             stack.Children.Add(badge);
-            stack.Children.Add(new TextBlock { Text = "流光已安装", Foreground = _text, FontSize = 30, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 22, 0, 0) });
-            stack.Children.Add(new TextBlock { Text = "网页、字幕与笔记，现在都收进流光。", Foreground = _muted, FontSize = 14, Margin = new Thickness(0, 10, 0, 0) });
-            _launch.Content = "启动 流光";
-            _launch.IsChecked = true;
-            _launch.Foreground = _text;
-            _launch.FontSize = 13;
-            _launch.Margin = new Thickness(0, 28, 0, 0);
-            _launch.VerticalContentAlignment = VerticalAlignment.Center;
+            stack.Children.Add(new TextBlock { Text = "安装完成", Foreground = _text, FontSize = 30, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 22, 0, 0) });
+            stack.Children.Add(new TextBlock { Text = "按需选择附加选项，然后点击「完成」。", Foreground = _muted, FontSize = 14, Margin = new Thickness(0, 10, 0, 0) });
+            ConfigureCheckBox(_desktopShortcut, "创建桌面快捷方式", true, 24);
+            ConfigureCheckBox(_startMenuShortcut, "创建开始菜单快捷方式", true, 10);
+            ConfigureCheckBox(_launch, "启动 流光", true, 10);
+            stack.Children.Add(_desktopShortcut);
+            stack.Children.Add(_startMenuShortcut);
             stack.Children.Add(_launch);
+
+            var footer = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 30, 0, 0) };
             var done = new Button
             {
                 Content = "完成",
                 Style = ButtonStyle(true, false),
                 Height = 44,
-                Width = 150,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 34, 0, 0)
+                Width = 150
             };
-            done.Click += (s, e) =>
+            done.Click += (s, e) => ApplyPostInstallOptions();
+            footer.Children.Add(done);
+            var openFolder = new Button
             {
-                if (_launch.IsChecked == true)
-                {
-                    try
-                    {
-                        var exe = Path.Combine(_installDir, "流光.exe");
-                        if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
-                    }
-                    catch { }
-                }
-                Close();
+                Content = "打开安装目录",
+                Style = ButtonStyle(false, false),
+                Height = 44,
+                MinWidth = 128,
+                Margin = new Thickness(10, 0, 0, 0)
             };
-            stack.Children.Add(done);
+            openFolder.Click += (s, e) =>
+            {
+                try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + _installDir + "\"") { UseShellExecute = true }); } catch { }
+            };
+            footer.Children.Add(openFolder);
+            stack.Children.Add(footer);
             _donePage.Children.Add(stack);
         }
 
@@ -449,7 +452,7 @@ namespace FlowlightInstallerUi
             {
                 if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                 {
-                    _pathBox.Text = dialog.SelectedPath;
+                    _pathBox.Text = NormalizeInstallDir(dialog.SelectedPath);
                 }
             }
         }
@@ -464,7 +467,8 @@ namespace FlowlightInstallerUi
             }
             try
             {
-                dir = Path.GetFullPath(dir);
+                dir = NormalizeInstallDir(dir);
+                _pathBox.Text = dir;
             }
             catch
             {
@@ -501,6 +505,127 @@ namespace FlowlightInstallerUi
                     try { File.Delete(inner); } catch { }
                 }
             }
+        }
+
+        private static Style CheckBoxStyle()
+        {
+            var style = new Style(typeof(CheckBox));
+            var panel = new FrameworkElementFactory(typeof(StackPanel));
+            panel.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+            var box = new FrameworkElementFactory(typeof(Border));
+            box.Name = "box";
+            box.SetValue(FrameworkElement.WidthProperty, 18.0);
+            box.SetValue(FrameworkElement.HeightProperty, 18.0);
+            box.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+            box.SetValue(Border.BackgroundProperty, Brush("#FFFFFF"));
+            box.SetValue(Border.BorderBrushProperty, Brush("#CDD4EC"));
+            box.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            box.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 10, 0));
+            var tick = new FrameworkElementFactory(typeof(TextBlock));
+            tick.Name = "tick";
+            tick.SetValue(TextBlock.TextProperty, "✓");
+            tick.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+            tick.SetValue(TextBlock.FontSizeProperty, 12.0);
+            tick.SetValue(TextBlock.FontWeightProperty, FontWeights.Bold);
+            tick.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            tick.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            tick.SetValue(UIElement.VisibilityProperty, Visibility.Collapsed);
+            box.AppendChild(tick);
+            var content = new FrameworkElementFactory(typeof(ContentPresenter));
+            content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            panel.AppendChild(box);
+            panel.AppendChild(content);
+            var template = new ControlTemplate(typeof(CheckBox)) { VisualTree = panel };
+            var checkedTrigger = new Trigger { Property = CheckBox.IsCheckedProperty, Value = true };
+            checkedTrigger.Setters.Add(new Setter(Border.BackgroundProperty, Brush("#5B5BFF")) { TargetName = "box" });
+            checkedTrigger.Setters.Add(new Setter(Border.BorderBrushProperty, Brush("#5B5BFF")) { TargetName = "box" });
+            checkedTrigger.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible) { TargetName = "tick" });
+            template.Triggers.Add(checkedTrigger);
+            var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BorderBrushProperty, Brush("#7B78FF")) { TargetName = "box" });
+            template.Triggers.Add(hover);
+            style.Setters.Add(new Setter(Control.TemplateProperty, template));
+            style.Setters.Add(new Setter(Control.ForegroundProperty, Brush("#242847")));
+            style.Setters.Add(new Setter(Control.FontSizeProperty, 13.0));
+            style.Setters.Add(new Setter(Control.CursorProperty, Cursors.Hand));
+            return style;
+        }
+
+        private static string NormalizeInstallDir(string dir)
+        {
+            dir = (dir ?? "").Trim().Trim('"');
+            if (dir.Length == 0) return dir;
+            string full;
+            try { full = Path.GetFullPath(dir); } catch { return dir; }
+            var root = Path.GetPathRoot(full) ?? "";
+            if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+            {
+                return Path.Combine(root, "Flowlight");
+            }
+            full = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(Path.GetFileName(full), "Flowlight", StringComparison.OrdinalIgnoreCase))
+            {
+                return full;
+            }
+            return Path.Combine(full, "Flowlight");
+        }
+
+        private void ConfigureCheckBox(CheckBox box, string text, bool isChecked, double marginTop)
+        {
+            box.Style = CheckBoxStyle();
+            box.Content = text;
+            box.IsChecked = isChecked;
+            box.Foreground = _text;
+            box.FontSize = 13;
+            box.Margin = new Thickness(0, marginTop, 0, 0);
+            box.VerticalContentAlignment = VerticalAlignment.Center;
+            box.Cursor = Cursors.Hand;
+        }
+
+        private void ApplyPostInstallOptions()
+        {
+            try
+            {
+                var exe = Path.Combine(_installDir, "流光.exe");
+                var desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "流光.lnk");
+                var startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "流光.lnk");
+                if (_desktopShortcut.IsChecked == true) EnsureShortcut(desktop, exe); else TryDelete(desktop);
+                if (_startMenuShortcut.IsChecked == true) EnsureShortcut(startMenu, exe); else TryDelete(startMenu);
+                if (_launch.IsChecked == true && File.Exists(exe))
+                {
+                    Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
+                }
+            }
+            catch
+            {
+                // 快捷方式创建失败不阻塞退出；应用本体已安装完成。
+            }
+            Close();
+        }
+
+        private static void EnsureShortcut(string linkPath, string targetPath)
+        {
+            if (!File.Exists(targetPath)) return;
+            var parent = Path.GetDirectoryName(linkPath);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            var shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return;
+            var shell = Activator.CreateInstance(shellType);
+            if (shell == null) return;
+            var shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { linkPath });
+            if (shortcut == null) return;
+            var type = shortcut.GetType();
+            type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
+            type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(targetPath) });
+            type.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "流光 — 网页、字幕与笔记的随身工作台" });
+            type.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath + ",0" });
+            type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+        }
+
+        private static void TryDelete(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
         }
 
         private static Brush Brush(string hex)
@@ -577,7 +702,7 @@ namespace FlowlightInstallerUi
         {
             var border = new FrameworkElementFactory(typeof(Border));
             border.Name = "b";
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(14));
             border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });

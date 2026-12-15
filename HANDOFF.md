@@ -24,7 +24,9 @@
 
 - 官方英文名定为 Flowlight；自绘安装器与内层 NSIS 默认安装目录改为 `%LOCALAPPDATA%\Programs\Flowlight`；
 - 首次启动数据迁移支持旧 `流光` / `Liuguang` 目录，继续兼容 `拾字` / `shizi`；
-- 验证：npm run check（230 文件 / 1243 用例通过，1 跳过）；npm run pack 生成 0.240.2；Flowlight 自绘安装器构建成功；通过界面安装到临时 Flowlight 目录成功并卸载清理；旧流光目录 data 自动迁移到 Flowlight\data 探测通过；
+- 选择文件夹时自动追加 `Flowlight` 子目录；安装完成页提供桌面快捷方式、开始菜单快捷方式、启动流光、打开安装目录等附加选项，取消勾选会删除对应快捷方式；
+- 窗口圆角加大并移除矩形阴影；
+- 验证：npm run check（230 文件 / 1243 用例通过，1 跳过）；npm run pack 生成 0.240.2；Flowlight 自绘安装器构建成功；界面安装到父目录时自动落到 Flowlight 子目录；取消全部附加选项后完成，桌面/开始菜单快捷方式均被删除；随后卸载清理干净；旧流光目录 data 自动迁移到 Flowlight\data 探测通过；
 - 未验证：SmartScreen/签名、ARM64、旧版安装目录的自动卸载清理（仅迁移数据）；
 
 ## 0.240.1（2026-12-15，安装器修正，未打 tag）
