@@ -1,6 +1,6 @@
 # 随身窗口（Companion）
 
-> 适用版本：桌面 0.230.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
+> 适用版本：桌面 0.231.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
 > 改这一块之前先读本文和 [ARCHITECTURE.md](ARCHITECTURE.md) 第 13.21 / 13.22 节；
 > 任务 / 倒计时 / 专注的数据与提醒细节见 [AGENDA.md](AGENDA.md)。
 
@@ -30,7 +30,7 @@
 | `renderer/src/components/CompanionAgenda.tsx` | 任务 / 倒计时列表、快速添加、筛选、表单、子任务 |
 | `renderer/src/components/CompanionFocus.tsx` + `CompanionAgendaStats.tsx` | 专注视图与统计回顾 |
 | `renderer/src/components/CompanionMemos.tsx` + `MemoWysiwygEditor.tsx` + `MemoAssistantPanel.tsx` + `memo.css` | 笔记列表 / 搜索 / 所见即所得块编辑器 / 侧栏（AI、资料、大纲）/ 颜色 / 置顶 / 自动保存 |
-| `renderer/src/components/CompanionNowBar.tsx` | 随身窗口「现在」状态条：倒计时、运行中的专注、当前/下一项任务 |
+| `main/island.ts` + `main/ipc/island.ts` + `renderer/src/IslandWindow.tsx` + `island.css` | 随身「灵动岛」：置顶透明独立小窗，显示时间/日期/倒计时/专注/任务，跟随随身窗口定位；`window=island` 入口 |
 | `renderer/src/components/MemoDiagramStudio.tsx` + `lib/memoDiagramModel.ts` | 流程图/思维导图可视化编辑器、思维导图解析与水平树布局 |
 | `renderer/src/components/Markdown.tsx` + `MemoDiagram.tsx` + `lib/memoBlocks.ts` + `lib/memoInline.tsx` + `lib/memo*.ts` | Markdown 扩展、块模型与行内 Markdown↔HTML 转换、分栏/流程图/思维导图/附件卡片/公式 |
 | `main/library/memos.ts` + `main/ipc/memos.ts` + `main/memoAssets.ts` | 笔记 SQLite 读写（migration 15）、附件落盘与只读协议、附件打开 IPC |
@@ -41,8 +41,8 @@
 
 ## 3. 头部高度契约（重要）
 
-- 标题栏 `40px`；任务/倒计时/专注计时有活动项时，标题栏下方出现「现在」状态条（`companion-nowbar`，一行为 30px；≤380px 时最多折成两行）。状态条只在有活动项时渲染，出现/消失、芯片数量或类型变化时会派发一次 `resize`，让原生网页视图与笔记侧栏网页重新上报位置；`.companion-web-head` 的实测 bottom 仍包含它。
-- 网页头部 = 标签栏（单行 `28px`；≤560px 时工具收进一个「⋯」菜单，不再占第二行）+ 间距 `6px` + 地址栏 `34px`（错误条出现时再 +24px）。
+- 标题栏 `40px`；网页头部 = 标签栏（单行 `28px`；≤560px 时工具收进一个「⋯」菜单，不再占第二行）+ 间距 `6px` + 地址栏 `34px`（错误条出现时再 +24px）。
+- **灵动岛不占随身窗口布局**：`island.ts` 用独立的透明无边框置顶窗口浮在随身窗口上方，因此既不改变 `.companion-web-head` 高度，也不挤占任何视图；网页头部/`note-web` 的坐标上报逻辑无需为它改动。旧的内嵌「现在」状态条（`CompanionNowBar` / `.companion-nowbar`）已移除。
 - **原生网页视图的顶部由渲染层实测后上报**：`.companion-web-head` 的 `getBoundingClientRect().bottom` 经 `companion:web-top` 发给主进程，`companionTabs.setCompanionWebTop()` 更新并重排视图。
 - 不要重新写死 `WEB_TOP`。任何改变头部高度的 CSS 都必须保证渲染层能测到（元素在 `.companion-web-head` 内）。
 - 原生视图会盖住渲染层；需要跨出头部边界的浮层用 Electron 原生 `Menu`，不要用应用内长浮层。
@@ -120,7 +120,8 @@
 
 ### 6.1.1 笔记侧栏（AI 助手 / 资料 / 大纲）
 
-- **响应式（重要）**：窗口 ≥860px 时侧栏与正文并排、默认展开；≤859px 时侧栏不再做覆盖抽屉，而是整页替换正文（`.memo-workbench.has-side > .memo-editor { display:none }`，侧栏占满整宽，顶部 tabs 右侧显示「返回笔记」）。这样 320/420px 小窗口打开助手时不会出现正文被压成一条、面板内容被裁切或双滚动条的问题。
+- **大纲独立入口（0.231.0 起）**：编辑器顶栏有独立的「助手」和「大纲」两个按钮；点「大纲」直接打开侧栏的大纲 tab，不必先打开助手再切 tab。大纲 tab 仍保留在侧栏 tabs 里，两个入口共用同一个受控 tab 状态（`sideTab`）。
+- **响应式与可拖动分栏（重要）**：窗口 ≥860px 时侧栏与正文并排、默认展开；两者之间有 `.memo-resizer`（`role=separator`）可拖动调整宽度，宽度保存在 `localStorage['memo-side-width']`（默认 360px，范围 280–760px，且正文至少保留 300px；双击恢复默认，聚焦后 ←/→ 每次 16px，Home/End 到极限）。≤859px 时 resizer 隐藏，侧栏整页替换正文（`.memo-workbench.has-side > .memo-editor { display:none }`，侧栏占满整宽，顶部 tabs 右侧显示「返回笔记」）。这样 320/420px 小窗口打开助手时不会出现正文被压成一条、面板内容被裁切或双滚动条的问题。
 - **配色一致**：`.memo`、`.memo-editor`、`.memo-bar`、`.memo-side` 全部使用同一个 `--surface` 背景；助手不再是另一种底色，只有气泡/输入框/卡片用细边框和轻微底色区分层次。
 - **AI 助手**：每个笔记独立保存最近 24 条对话（`localStorage` 的 `memo-ai:<id>`）。请求沿用 `chat:send`，传入 `systemPrompt`（当前笔记、选区、引用的其他笔记、资料页当前网页）替代默认主窗口提示词。
   - 上下文芯片：`当前笔记` 始终带入；有选区时显示 `选区` 并出现「润色选区 / 解释选区 / 精简选区 / 译成英文」快捷动作；`引用笔记` 可从其他笔记里最多选 5 篇作为参考资料；资料页打开网页时显示 `资料页`。
@@ -135,7 +136,11 @@
 ## 7. 任务 / 倒计时 / 专注
 
 - 随身窗口的第三个顶层视图，不是独立 BrowserWindow；内含「任务 / 倒计时 / 专注」三个分段。标题栏「任务」、随身窗口「更多」菜单、托盘「任务与倒计时」和桌宠「任务与倒计时」都能进入。
-- **「现在」状态条（0.231.0 起）**：`CompanionNowBar` 挂在标题栏下方，只在有活动项时出现。显示最近的未完成倒计时（`formatRemaining`，带「另有 N 个」提示）、运行中的专注计时、当前进行中的任务或下一项即将开始的任务；倒计时优先排第一。点击芯片切到任务视图的对应分段（`agendaRequest.mode = task | countdown | focus`）；状态条每 5 秒轮询一次 `agendaList/focusState`，同时监听 `companion-agenda-changed`（任务、专注操作后会派发）和窗口 `focus`；芯片出现/消失或类型变化时派发 `resize`，保证原生网页视图位置对齐。
+- **随身「灵动岛」（0.231.0 起）**：`main/island.ts` 在随身窗口创建时挂载一个独立的 `BrowserWindow`（`?window=island`，透明/无边框/`focusable:false`/`skipTaskbar`/`alwaysOnTop('screen-saver')`），跟随随身窗口 `move/resize/show/hide/minimize/restore/closed` 更新位置与显隐；贴边收起/展开通过 `setCompanionIslandHidden` 同步隐藏/显示。位置在随身窗口上方居中（窗口贴屏幕顶部时退回贴窗口顶边），不抢输入焦点。
+  - 折叠（312×46）：显示当前时间、日期周几、最近一个未完成倒计时（标题 + 剩余秒数）或「暂无倒计时」；点击展开/收起。
+  - 展开（398×350）：显示大号时间/日期、最多 4 个未完成倒计时（标题、目标时间、剩余）、运行中的专注、进行中/下一项任务；点击任意条目会调用 `islandOpenView` 展开并聚焦随身窗口，切到任务视图对应分段（倒计时/任务/专注）后自动收起。
+  - 数据每 2 秒轮询 `agendaList` / `focusState`，时间每秒本地更新；没有事项时折叠态仍显示时间/日期。
+  - IPC：`island:set-expanded`、`island:open-view`；`companion:show-agenda` 事件可携带 `task | countdown` 模式。
 - 数据：`agenda_items`（migration 11–14）存任务与倒计时；`agenda_subtasks` 存可多层嵌套的勾选清单；`focus_state`（单行）存计时器/番茄钟状态与自定义时长；`focus_sessions` 存已完成的专注时段。全部随 `library.db` 备份。
 - 任务字段：`start_at` + `end_at`（可跨天）、`lead_minutes`、`repeat_kind` / `repeat_interval` / `repeat_unit` / `repeat_mode`、`group_name`、`tags`、`completed_at`。倒计时只有 `end_at`。
 - 重复：每天 / 工作日 / 每周 / 每月 / 每 N 天·周·月；`repeat_mode = complete` 完成时生成下一段，`= schedule` 到点自动生成下一段。下一段保留墙钟时间与跨天时长，并自动滚到未来；完成/取消/再完成有去重保护。每月按日历推进并夹到目标月最后一天。
@@ -176,7 +181,9 @@ npm run build
 笔记/状态条探针（本地脚本在 `tools/`，不进仓库）：
 
 - `tools/memo-redesign-probe.mjs`：文档库列表（无彩色便签卡片/色块）、宽窗口并排分栏与配色一致、图表工作室（流程图加步骤、思维导图加分支、插入与再次编辑）、320px 侧栏整页替换与「返回笔记」、工具栏横向滚动、无横向溢出。
-- `tools/nowbar-probe.mjs`：创建倒计时/任务并启动专注后标题栏下方出现状态条、倒计时每秒变化、点击芯片跳到倒计时分段、320px 芯片换行且无横向溢出。
+- `tools/island-probe.mjs`：灵动岛窗口存在且不占随身窗口布局（无 `.companion-nowbar`）、初始只显示时间/日期、创建倒计时后折叠显示标题与剩余、倒计时每秒变化、展开显示倒计时/专注/任务、点击条目跳转并收起、随身窗口隐藏后岛也隐藏。
+- `tools/memo-resizer-probe.mjs`：顶栏「助手 / 大纲」独立按钮、点头部大纲直接进入大纲、拖动分栏（鼠标 -80px / 键盘 -16px / 双击复位）、宽度持久化、≤859px resizer 隐藏且侧栏整页。
+- `tools/nowbar-probe.mjs` 与 `CompanionNowBar` 已随灵动岛方案移除。
 - `tools/memo-ai-probe.mjs`：mock 模型下选区上下文/选区快捷动作、引用其他笔记、回答、重新生成、插入笔记、320px 聊天面板。
 - `tools/agenda-picker-probe.mjs`：倒计时时长表单、任务日期面板、结束后时间自动顺延、320px 面板。
 - 旧的 `memo-wysiwyg-probe.mjs` / `memo-notes-probe.mjs` 已随文档界面改版移除；侧栏/附件/内嵌网页按新 DOM 重新回归。

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, ClipboardEvent, DragEvent } from 'react';
+import type { ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import katex from 'katex';
 import {
   ArrowLeft, Bold, Check, ChevronRight, Code, Columns2, GitBranch, Highlighter, ImagePlus, Italic,
-  Link as LinkIcon, NotebookPen, Paperclip, Pin, PinOff, Plus, Search, Sigma, Sparkles, Strikethrough,
+  Link as LinkIcon, ListTree, NotebookPen, Paperclip, Pin, PinOff, Plus, Search, Sigma, Sparkles, Strikethrough,
   Table, Trash2, X
 } from 'lucide-react';
 import type { MemoColor, MemoItem, MemoPatch } from '../../../shared/types';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MemoAssistantPanel } from './MemoAssistantPanel';
+import type { PanelTab } from './MemoAssistantPanel';
 import { MemoWysiwygEditor } from './MemoWysiwygEditor';
 import type { MemoWysiwygHandle } from './MemoWysiwygEditor';
 import { MemoDiagramStudio } from './MemoDiagramStudio';
@@ -18,6 +19,15 @@ import '../memo.css';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const SIDE_BREAKPOINT = 860;
+const SIDE_MIN_WIDTH = 280;
+const SIDE_MAX_WIDTH = 760;
+const SIDE_DEFAULT_WIDTH = 360;
+const SIDE_MIN_EDITOR_WIDTH = 300;
+
+function clampSideWidth(value: number, workbenchWidth = 1200): number {
+  const max = Math.max(SIDE_MIN_WIDTH, Math.min(SIDE_MAX_WIDTH, workbenchWidth - SIDE_MIN_EDITOR_WIDTH));
+  return Math.round(Math.min(max, Math.max(SIDE_MIN_WIDTH, value)));
+}
 
 const BLOCK_OPTIONS: Array<{ value: MemoTextBlockType; label: string }> = [
   { value: 'paragraph', label: '正文' },
@@ -100,6 +110,11 @@ export function CompanionMemos() {
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<MemoItem | null>(null);
   const [sideOpen, setSideOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= SIDE_BREAKPOINT);
+  const [sideTab, setSideTab] = useState<PanelTab>('ai');
+  const [sideWidth, setSideWidth] = useState(() => {
+    const saved = typeof window !== 'undefined' ? Number(localStorage.getItem('memo-side-width')) : NaN;
+    return Number.isFinite(saved) && saved > 0 ? clampSideWidth(saved) : SIDE_DEFAULT_WIDTH;
+  });
   const [selectedText, setSelectedText] = useState('');
   const [activeKind, setActiveKind] = useState<MemoTextBlockType | ''>('paragraph');
   const [outline, setOutline] = useState<MemoOutlineItem[]>([]);
@@ -118,6 +133,9 @@ export function CompanionMemos() {
   const editorRef = useRef<MemoWysiwygHandle | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const workbenchRef = useRef<HTMLDivElement | null>(null);
+  const lastAssistTabRef = useRef<'ai' | 'research'>('ai');
+  const sideDragRef = useRef<{ startX: number; startWidth: number; workbenchWidth: number } | null>(null);
 
   useEffect(() => {
     draftRef.current = draft;
@@ -126,6 +144,17 @@ export function CompanionMemos() {
   useEffect(() => {
     activeIdRef.current = activeId;
   }, [activeId]);
+
+  useEffect(() => {
+    const saved = clampSideWidth(sideWidth, workbenchRef.current?.getBoundingClientRect().width || 1200);
+    try {
+      localStorage.setItem('memo-side-width', String(saved));
+    } catch {
+      // 忽略本地存储限制
+    }
+  }, [sideWidth]);
+
+  useEffect(() => () => document.body.classList.remove('is-resizing-memo-side'), []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -210,6 +239,7 @@ export function CompanionMemos() {
     setActiveKind('paragraph');
     setOutline([]);
     setDiagramStudio(null);
+    setSideTab('ai');
   };
 
   const openMemo = useCallback(
@@ -441,6 +471,67 @@ export function CompanionMemos() {
   const otherMemos = useMemo(() => filtered.filter((memo) => !memo.pinned), [filtered]);
   const pinnedCount = useMemo(() => memos.filter((memo) => memo.pinned).length, [memos]);
 
+  const changeSideTab = useCallback((next: PanelTab) => {
+    if (next !== 'outline') lastAssistTabRef.current = next;
+    setSideTab(next);
+  }, []);
+
+  const toggleAssistant = useCallback(() => {
+    if (sideOpen && sideTab !== 'outline') {
+      setSideOpen(false);
+      return;
+    }
+    setSideTab(lastAssistTabRef.current);
+    setSideOpen(true);
+  }, [sideOpen, sideTab]);
+
+  const toggleOutline = useCallback(() => {
+    if (sideOpen && sideTab === 'outline') {
+      setSideOpen(false);
+      return;
+    }
+    if (sideTab !== 'outline') lastAssistTabRef.current = sideTab;
+    setSideTab('outline');
+    setSideOpen(true);
+  }, [sideOpen, sideTab]);
+
+  const beginSideResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const workbench = workbenchRef.current;
+    if (!workbench) return;
+    event.preventDefault();
+    sideDragRef.current = {
+      startX: event.clientX,
+      startWidth: sideWidth,
+      workbenchWidth: workbench.getBoundingClientRect().width
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    document.body.classList.add('is-resizing-memo-side');
+  }, [sideWidth]);
+
+  const moveSideResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = sideDragRef.current;
+    if (!drag) return;
+    const next = clampSideWidth(drag.startWidth + drag.startX - event.clientX, drag.workbenchWidth);
+    setSideWidth(next);
+  }, []);
+
+  const endSideResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!sideDragRef.current) return;
+    sideDragRef.current = null;
+    document.body.classList.remove('is-resizing-memo-side');
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // 指针已释放时忽略
+    }
+  }, []);
+
+  const nudgeSideWidth = useCallback((delta: number) => {
+    const workbench = workbenchRef.current;
+    setSideWidth((current) => clampSideWidth(current + delta, workbench?.getBoundingClientRect().width || 1200));
+  }, []);
+
   if (activeId && active) {
     const hasSide = sideOpen;
     return (
@@ -460,14 +551,25 @@ export function CompanionMemos() {
           <span className="memo-bar-spacer" />
           <button
             type="button"
-            className={'memo-side-toggle' + (sideOpen ? ' is-active' : '')}
-            title={sideOpen ? '收起助手与资料' : '打开助手与资料'}
-            aria-label="切换笔记侧栏"
-            aria-pressed={sideOpen}
-            onClick={() => setSideOpen((value) => !value)}
+            className={'memo-side-toggle' + (sideOpen && sideTab !== 'outline' ? ' is-active' : '')}
+            title={sideOpen && sideTab !== 'outline' ? '收起 AI 助手与资料' : '打开 AI 助手与资料'}
+            aria-label="打开或收起 AI 助手与资料"
+            aria-pressed={sideOpen && sideTab !== 'outline'}
+            onClick={toggleAssistant}
           >
             <Sparkles size={14} />
             <span className="memo-side-toggle-label">助手</span>
+          </button>
+          <button
+            type="button"
+            className={'memo-side-toggle' + (sideOpen && sideTab === 'outline' ? ' is-active' : '')}
+            title={sideOpen && sideTab === 'outline' ? '收起大纲' : '查看笔记大纲'}
+            aria-label="查看笔记大纲"
+            aria-pressed={sideOpen && sideTab === 'outline'}
+            onClick={toggleOutline}
+          >
+            <ListTree size={14} />
+            <span className="memo-side-toggle-label">大纲</span>
           </button>
           <button type="button" className={'memo-icon' + (draft.pinned ? ' is-active' : '')} title={draft.pinned ? '取消置顶' : '置顶'} aria-label={draft.pinned ? '取消置顶' : '置顶'} onClick={() => void togglePin()}>
             {draft.pinned ? <PinOff size={15} /> : <Pin size={15} />}
@@ -477,7 +579,11 @@ export function CompanionMemos() {
           </button>
         </header>
 
-        <div className={'memo-workbench' + (hasSide ? ' has-side' : '')}>
+        <div
+          className={'memo-workbench' + (hasSide ? ' has-side' : '')}
+          ref={workbenchRef}
+          style={{ '--memo-side-width': `${sideWidth}px` } as CSSProperties}
+        >
           <div
             className={'memo-editor' + (dragging ? ' is-dragging' : '')}
             onDragOver={(event) => {
@@ -629,6 +735,31 @@ export function CompanionMemos() {
           </div>
 
           {sideOpen ? (
+            <div
+              className="memo-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="拖动调整笔记与侧栏宽度"
+              aria-valuemin={SIDE_MIN_WIDTH}
+              aria-valuemax={SIDE_MAX_WIDTH}
+              aria-valuenow={sideWidth}
+              tabIndex={0}
+              title="拖动调整宽度；双击恢复默认"
+              onPointerDown={beginSideResize}
+              onPointerMove={moveSideResize}
+              onPointerUp={endSideResize}
+              onPointerCancel={endSideResize}
+              onLostPointerCapture={endSideResize}
+              onDoubleClick={() => setSideWidth(SIDE_DEFAULT_WIDTH)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft') { event.preventDefault(); nudgeSideWidth(16); }
+                else if (event.key === 'ArrowRight') { event.preventDefault(); nudgeSideWidth(-16); }
+                else if (event.key === 'Home') { event.preventDefault(); setSideWidth(SIDE_MIN_WIDTH); }
+                else if (event.key === 'End') { event.preventDefault(); setSideWidth(SIDE_MAX_WIDTH); }
+              }}
+            />
+          ) : null}
+          {sideOpen ? (
             <MemoAssistantPanel
               key={active.id}
               memoId={active.id}
@@ -639,6 +770,8 @@ export function CompanionMemos() {
               notes={memos
                 .filter((memo) => memo.id !== active.id)
                 .map((memo) => ({ id: memo.id, title: memo.title, content: memo.content }))}
+              tab={sideTab}
+              onTabChange={changeSideTab}
               onInsert={insertAiText}
               onReplaceSelection={replaceAiSelection}
               onJumpHeading={jumpToHeading}

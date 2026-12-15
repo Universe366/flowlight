@@ -45,6 +45,7 @@ import {
 } from './companionDock';
 import type { DockEdge } from './companionDockMath';
 import { recordUsage } from './usageStats';
+import { attachCompanionIsland, setCompanionIslandHidden } from './island';
 import path from 'node:path';
 
 let companion: BrowserWindow | null = null;
@@ -52,7 +53,7 @@ let restoreMain: (() => void) | null = null;
 let presenceHandler: ((open: boolean) => void) | null = null;
 let pendingConversation: number | null = null;
 let pendingPage: string | null = null;
-let pendingAgenda = false;
+let pendingAgenda: 'task' | 'countdown' | null = null;
 let pendingFocus = false;
 let pendingView: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox' | null = null;
 /** 渲染进程是否已加载完：首次打开时排队的事件必须等它，否则 send 会丢。 */
@@ -271,8 +272,8 @@ export function openCompanionConversation(id: number): boolean {
 }
 
 /** 从任务提醒通知回到随身窗口的「任务」页。 */
-export function showCompanionAgenda(): void {
-  pendingAgenda = true;
+export function showCompanionAgenda(mode: 'task' | 'countdown' = 'task'): void {
+  pendingAgenda = mode;
   openCompanionWindow();
   const win = getCompanionWindow();
   if (!win) return;
@@ -335,8 +336,9 @@ function deliverPending(win: BrowserWindow): void {
     openCompanionTab(page);
   }
   if (pendingAgenda) {
-    pendingAgenda = false;
-    win.webContents.send('companion:show-agenda');
+    const mode = pendingAgenda;
+    pendingAgenda = null;
+    win.webContents.send('companion:show-agenda', mode);
   }
     if (pendingFocus) {
       pendingFocus = false;
@@ -445,10 +447,12 @@ export function openCompanionWindow(): void {
         recordUsage(hidden ? 'companion.hide' : 'companion.reveal');
       }
       setCompanionTabsHidden(hidden);
+      setCompanionIslandHidden(hidden);
       if (hidden) pauseActiveCompanionTab();
     }
   });
   presenceHandler?.(true);
+  attachCompanionIsland(companion);
   companion.webContents.on('did-finish-load', () => {
     // 等渲染层挂载完再发：did-finish-load 早于 React effect，直接 send 会丢。
     if (companion) deliverPending(companion);

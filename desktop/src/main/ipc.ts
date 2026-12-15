@@ -41,6 +41,7 @@ import { registerTransferIpc } from './ipc/transfer';
 import { registerToolboxIpc } from './ipc/toolbox';
 import { registerMemoIpc } from './ipc/memos';
 import { registerNoteWebIpc } from './ipc/noteWeb';
+import { registerIslandHandlers } from './ipc/island';
 import { abortControllers } from './ipc/shared';
 import type { IpcContext } from './ipc/shared';
 
@@ -77,6 +78,7 @@ export function registerIpc(win: BrowserWindow, tabs: TabManager): void {
   registerToolboxIpc();
   registerMemoIpc();
   registerNoteWebIpc();
+  registerIslandHandlers();
   registerLocalVideoIpc(ctx);
   registerJobsIpc(ctx);
 

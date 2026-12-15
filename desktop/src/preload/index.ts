@@ -1086,6 +1086,10 @@ const api: BsubApi = {
   noteWebState: () => ipcRenderer.invoke('note-web:state') as Promise<Result<NoteWebState>>,
   onNoteWebState: (cb: (state: NoteWebState) => void) =>
     on<NoteWebState>('note-web:state', (state) => cb(state)),
+  islandSetExpanded: (expanded: boolean) =>
+    ipcRenderer.invoke('island:set-expanded', expanded) as Promise<Result<boolean>>,
+  islandOpenView: (kind: 'task' | 'countdown' | 'focus') =>
+    ipcRenderer.invoke('island:open-view', kind) as Promise<Result<boolean>>,
   focusState: () => ipcRenderer.invoke('focus:state') as Promise<Result<FocusState>>,
   focusStart: () => ipcRenderer.invoke('focus:start') as Promise<Result<FocusState>>,
   focusPause: () => ipcRenderer.invoke('focus:pause') as Promise<Result<FocusState>>,
@@ -1097,7 +1101,8 @@ const api: BsubApi = {
     ipcRenderer.invoke('focus:set-timer', minutes) as Promise<Result<FocusState>>,
   focusSetPhases: (work: number, short: number, long: number) =>
     ipcRenderer.invoke('focus:set-phases', work, short, long) as Promise<Result<FocusState>>,
-  onCompanionShowAgenda: (cb: () => void) => on<null>('companion:show-agenda', () => cb()),
+  onCompanionShowAgenda: (cb: (mode?: 'task' | 'countdown') => void) =>
+    on<'task' | 'countdown' | null>('companion:show-agenda', (mode) => cb(mode === 'countdown' ? 'countdown' : 'task')),
   onCompanionShowFocus: (cb: () => void) => on<null>('companion:show-focus', () => cb()),
   onCompanionShowView: (
     cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void

@@ -198,6 +198,8 @@
   "history:list",
   "history:transcriptions",
   "image:generate",
+  "island:open-view",
+  "island:set-expanded",
   "jobs:cancel",
   "jobs:clear-finished",
   "jobs:get",

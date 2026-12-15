@@ -46,7 +46,6 @@ import { ChatModelPicker, type ModelRef } from './components/ChatModelPicker';
 import { ChatMessageList } from './components/ChatMessageList';
 import { CompanionAgenda } from './components/CompanionAgenda';
 import { CompanionMemos } from './components/CompanionMemos';
-import { CompanionNowBar } from './components/CompanionNowBar';
 import { TransferWindow } from './TransferWindow';
 import { ToolboxWindow } from './ToolboxWindow';
 import { applyAppearance } from './lib/appearance';
@@ -541,9 +540,9 @@ export function CompanionWindow() {
 
   useEffect(
     () =>
-      window.bsub.onCompanionShowAgenda?.(() => {
+      window.bsub.onCompanionShowAgenda?.((mode) => {
         setTab('tasks');
-        setAgendaRequest({ mode: 'task', at: Date.now() });
+        setAgendaRequest({ mode: mode === 'countdown' ? 'countdown' : 'task', at: Date.now() });
       }),
     []
   );
@@ -957,20 +956,6 @@ export function CompanionWindow() {
           <X size={14} />
         </button>
       </header>
-      <CompanionNowBar
-        onOpenCountdown={() => {
-          setTab('tasks');
-          setAgendaRequest({ mode: 'countdown', at: Date.now() });
-        }}
-        onOpenTask={() => {
-          setTab('tasks');
-          setAgendaRequest({ mode: 'task', at: Date.now() });
-        }}
-        onOpenFocus={() => {
-          setTab('tasks');
-          setAgendaRequest({ mode: 'focus', at: Date.now() });
-        }}
-      />
       {tab === 'chat' ? (
         <div className="companion-chat">
           {historyOpen ? (

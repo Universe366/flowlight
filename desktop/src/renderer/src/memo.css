@@ -315,7 +315,39 @@
 
 /* ---------- 文档编辑器 ---------- */
 
-.memo-workbench { display: flex; position: relative; flex: 1; min-width: 0; min-height: 0; }
+.memo-workbench { --memo-side-width: 360px; display: flex; position: relative; flex: 1; min-width: 0; min-height: 0; }
+.memo-resizer {
+  position: relative;
+  z-index: 8;
+  flex: none;
+  width: 9px;
+  margin: 0 -4px 0 -5px;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.memo-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--memo-line);
+  transition: background 0.12s ease, width 0.12s ease;
+}
+.memo-resizer:hover::before,
+.memo-resizer:focus-visible::before,
+.memo-resizer:active::before,
+body.is-resizing-memo-side .memo-resizer::before {
+  left: 3px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.memo-resizer:focus-visible { outline: none; }
+body.is-resizing-memo-side { cursor: col-resize; user-select: none; }
+body.is-resizing-memo-side * { cursor: col-resize !important; }
 .memo-editor {
   position: relative;
   display: flex;
@@ -580,7 +612,7 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 344px;
+  width: clamp(280px, var(--memo-side-width, 360px), calc(100% - 300px));
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--memo-line);
@@ -818,6 +850,7 @@
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 859px) {
+  .memo-resizer { display: none; }
   .memo-workbench.has-side > .memo-editor { display: none; }
   .memo-workbench.has-side > .memo-side { flex: 1; width: 100%; border-left: 0; }
   .memo-side { width: 100%; border-left: 0; }

@@ -1,0 +1,277 @@
+/* 随身灵动岛：透明无边框小窗，深色胶囊样式（与随身窗口主题无关，保持“悬浮岛”观感）。 */
+
+html.is-island-window,
+html.is-island-window body,
+html.is-island-window #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+html.is-island-window body {
+  color: #f5f7fb;
+  user-select: none;
+}
+
+.island-root {
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+.island-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  background: rgba(16, 18, 25, 0.96);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.island-pill {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f5f7fb;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.island-pill:hover .island-chevron {
+  color: #f5f7fb;
+}
+
+.island-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5eead4;
+  box-shadow: 0 0 9px rgba(94, 234, 212, 0.75);
+}
+
+.island-time {
+  flex: none;
+  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.island-date {
+  flex: none;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.island-divider {
+  flex: none;
+  width: 1px;
+  height: 15px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.island-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.island-countdown svg {
+  flex: none;
+  color: #7dd3fc;
+}
+
+.island-countdown-title {
+  max-width: 74px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.island-countdown strong {
+  flex: none;
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-idle {
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.island-chevron {
+  flex: none;
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.island-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 12px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+.island-hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 2px 0;
+}
+
+.island-hero-time {
+  color: #f8fafc;
+  font-size: 27px;
+  font-weight: 740;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.island-hero-date {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.island-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.island-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+
+.island-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #f5f7fb;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.island-item:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.island-item-icon {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: rgba(125, 211, 252, 0.15);
+  color: #7dd3fc;
+  place-items: center;
+}
+
+.island-item.is-focus .island-item-icon {
+  background: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+}
+
+.island-item.is-task .island-item-icon {
+  background: rgba(94, 234, 212, 0.14);
+  color: #5eead4;
+}
+
+.island-item-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.island-item-title {
+  overflow: hidden;
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.island-item-sub {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 9.5px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.island-item-value {
+  flex: none;
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.island-item.is-focus .island-item-value {
+  color: #fbbf24;
+}
+
+.island-item.is-task .island-item-value {
+  color: #5eead4;
+}
+
+.island-empty {
+  padding: 9px 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 10.5px;
+}

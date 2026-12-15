@@ -7,7 +7,7 @@ import type { ChatMessage, NoteWebState, PageInfo, WebReference } from '../../..
 import { Markdown } from './Markdown';
 import type { MemoOutlineItem } from '../lib/memoBlocks';
 
-type PanelTab = 'ai' | 'research' | 'outline';
+export type PanelTab = 'ai' | 'research' | 'outline';
 
 interface AiLine {
   role: 'user' | 'assistant';
@@ -82,6 +82,8 @@ interface Props {
   selectedText: string;
   outline: MemoOutlineItem[];
   notes: NoteRef[];
+  tab: PanelTab;
+  onTabChange: (tab: PanelTab) => void;
   onInsert: (text: string) => void;
   onReplaceSelection: (text: string) => void;
   onJumpHeading: (id: string) => void;
@@ -93,9 +95,9 @@ interface Props {
  * 对话沿用随身窗口的 chat IPC，网页沿用原生 WebContentsView，只是挂在笔记面板内。
  */
 export function MemoAssistantPanel({
-  memoId, title, content, selectedText, outline, notes, onInsert, onReplaceSelection, onJumpHeading, onClose
+  memoId, title, content, selectedText, outline, notes, tab, onTabChange, onInsert, onReplaceSelection, onJumpHeading, onClose
 }: Props) {
-  const [tab, setTab] = useState<PanelTab>('ai');
+  const setTab = onTabChange;
   const [lines, setLines] = useState<AiLine[]>(() => loadLines(memoId));
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);

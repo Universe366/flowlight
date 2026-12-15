@@ -814,6 +814,9 @@ export interface BsubApi extends TransferApi {
   noteWebExternal(): Promise<Result<boolean>>;
   noteWebState(): Promise<Result<NoteWebState>>;
   onNoteWebState(cb: (state: NoteWebState) => void): () => void;
+  /** 随身「灵动岛」：折叠/展开并让主进程调整窗口尺寸；点击条目回到随身窗口的任务分段。 */
+  islandSetExpanded(expanded: boolean): Promise<Result<boolean>>;
+  islandOpenView(kind: 'task' | 'countdown' | 'focus'): Promise<Result<boolean>>;
   focusState(): Promise<import('./types').Result<FocusState>>;
   focusStart(): Promise<import('./types').Result<FocusState>>;
   focusPause(): Promise<import('./types').Result<FocusState>>;
@@ -822,7 +825,7 @@ export interface BsubApi extends TransferApi {
   focusSetMode(mode: FocusMode): Promise<import('./types').Result<FocusState>>;
   focusSetTimer(minutes: number): Promise<import('./types').Result<FocusState>>;
   focusSetPhases(work: number, short: number, long: number): Promise<import('./types').Result<FocusState>>;
-  onCompanionShowAgenda(cb: () => void): () => void;
+  onCompanionShowAgenda(cb: (mode?: 'task' | 'countdown') => void): () => void;
   onCompanionShowFocus(cb: () => void): () => void;
   onCompanionShowView(
     cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void

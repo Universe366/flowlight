@@ -1,6 +1,6 @@
 # 仓库地图（给人看的）
 
-> 当前产品名：**拾字 / Shizi**。桌面端 0.230.0，插件 2.20.16。
+> 当前产品名：**拾字 / Shizi**。桌面端 0.231.0，插件 2.20.16。
 > 先看这一页，再决定去读哪份文档，不要从 5 万行历史记录开始。
 
 ## 顶层目录
@@ -53,7 +53,7 @@ desktop/
 |---|---|
 | `src/main/memoAssets.ts` + `src/main/noteWeb.ts` | 笔记图片/附件校验、落盘与只读 `shizi-memo://` 协议；笔记侧栏内嵌网页 |
 | `src/renderer/src/lib/memoMarkdown.ts` + `memoBlocks.ts` + `memoInline.tsx` + `memoDiagram.ts` + `memoCode.ts` | 笔记 Markdown 摘要/字数、块模型、行内 Markdown↔可编辑 HTML、Mermaid 流程图解析布局、代码块轻量高亮 |
-| `src/renderer/src/components/MemoWysiwygEditor.tsx` + `MemoDiagramStudio.tsx` + `AgendaDateTimePicker.tsx` + `CompanionNowBar.tsx` | 所见即所得块编辑器、流程图/思维导图工作室、任务日期面板、随身「现在」状态条 |
+| `src/renderer/src/components/MemoWysiwygEditor.tsx` + `MemoDiagramStudio.tsx` + `AgendaDateTimePicker.tsx` + `IslandWindow.tsx` + `main/island.ts` | 所见即所得块编辑器、流程图/思维导图工作室、任务日期面板、随身「灵动岛」独立窗口 |
 | `src/renderer/src/lib/memoDiagramModel.ts` + `lib/agendaPicker.ts` | 思维导图解析/水平树布局与流程图草稿序列化；月历/时长换算 |
 | `src/renderer/src/components/tools/color-card/` | 取色卡精确调整、工作色板、颜色史、收藏色板 |
 | `src/renderer/src/lib/toolboxLayout.ts` | 小工具顺序/隐藏纯函数 |
