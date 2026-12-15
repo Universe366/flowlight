@@ -14,14 +14,14 @@ export interface UsageProfileMeta {
 
 export const USAGE_PROFILES: UsageProfileMeta[] = [
   {
+    id: 'companion',
+    label: '随身优先',
+    description: '推荐：启动直接进随身窗口；浏览器、对话、任务、笔记、白板都在这里，主窗口只用于资料库与设置。'
+  },
+  {
     id: 'full',
     label: '主窗口优先',
     description: '启动进主窗口；标签、资料库和设置都在这里，随身窗口按需打开。'
-  },
-  {
-    id: 'companion',
-    label: '随身优先',
-    description: '启动直接进随身窗口；浏览器与对话都在这里，主窗口只用于资料库与设置。'
   },
   {
     id: 'custom',

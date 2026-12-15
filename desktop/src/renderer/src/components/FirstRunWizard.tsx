@@ -12,7 +12,7 @@ export function FirstRunWizard({
   onFinish: (openSettings: boolean, profile?: UsageProfile) => void;
 }) {
   const [step, setStep] = useState(0);
-  const [profile, setProfile] = useState<UsageProfile>('full');
+  const [profile, setProfile] = useState<UsageProfile>('companion');
   const settings = snapshot.settings;
   const platform =
     settings.ai.platforms.find((item) => item.id === settings.ai.activeId) ||
@@ -86,9 +86,9 @@ export function FirstRunWizard({
       title: '开始使用',
       body: (
         <ol className="wizard-steps">
-          <li>在地址栏输入 BV 号或打开任意 B 站视频；</li>
-          <li>左侧「字幕」页点「抓取」；没有字幕就点「转写」；</li>
-          <li>「总结」页生成笔记，或到「设置」调整提示词与平台。</li>
+          <li>随身窗口是日常入口：网页、对话、任务、笔记、白板都在顶栏，Ctrl+K 可搜索一切；</li>
+          <li>在网页打开 B 站视频或任意网页，工具区可抓字幕、总结、转写、问 AI、保存到笔记；</li>
+          <li>需要资料库、批量任务或完整设置时，点齿轮或「更多」进入主窗口。</li>
         </ol>
       )
     }

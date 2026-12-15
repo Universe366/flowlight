@@ -19,6 +19,12 @@ const desktop = path.resolve(here, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(desktop, 'package.json'), 'utf8'));
 
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'bsub-smoke-'));
+// 冒烟脚本验证主窗口壳、资料库与设置，固定从主窗口启动，避免默认随身优先改变断言目标。
+fs.writeFileSync(
+  path.join(userData, 'settings.json'),
+  JSON.stringify({ general: { startSurface: 'main' } }),
+  'utf8'
+);
 const port = 9300 + Math.floor(Math.random() * 200);
 
 function electronBin() {

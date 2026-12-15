@@ -37,7 +37,7 @@ describe('FirstRunWizard', () => {
     expect(screen.getByText(/欢迎使用/)).toBeTruthy();
   });
 
-  it('第二步选择使用方式，默认主窗口优先', () => {
+  it('第二步选择使用方式，默认随身优先', () => {
     render(<FirstRunWizard snapshot={snapshot()} onFinish={() => {}} />);
     fireEvent.click(screen.getByText('下一步'));
     expect(screen.getByText('主窗口优先')).toBeTruthy();
@@ -79,6 +79,6 @@ describe('FirstRunWizard', () => {
     const onFinish = vi.fn();
     render(<FirstRunWizard snapshot={snapshot()} onFinish={onFinish} />);
     fireEvent.click(screen.getByText('跳过引导'));
-    expect(onFinish).toHaveBeenCalledWith(false, 'full');
+    expect(onFinish).toHaveBeenCalledWith(false, 'companion');
   });
 });

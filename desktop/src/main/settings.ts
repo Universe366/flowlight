@@ -182,7 +182,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     edgeDockIconOpacity: 0.55,
     edgeDockIconPeek: true,
     edgeDockDoubleClick: true,
-    startSurface: 'main',
+    startSurface: 'companion',
     companionEdgeDock: true,
     companionDockEdge: 'right',
     companionRestoreTabs: true,
@@ -994,7 +994,7 @@ function normalize(input: unknown): AppSettings {
       : 0.55;
     base.general.edgeDockIconPeek = raw.general.edgeDockIconPeek !== false;
     base.general.edgeDockDoubleClick = raw.general.edgeDockDoubleClick !== false;
-    base.general.startSurface = raw.general.startSurface === 'companion' ? 'companion' : 'main';
+    base.general.startSurface = raw.general.startSurface === 'main' ? 'main' : 'companion';
     base.general.companionEdgeDock = raw.general.companionEdgeDock !== false;
     const dockEdge = raw.general.companionDockEdge;
     base.general.companionDockEdge =
