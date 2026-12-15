@@ -1,12 +1,12 @@
 # HANDOFF —— 当前状态与交接说明
 
 > 更新日期：2026-12-15
-> 最新发布：0.236.0（随身设置入口 / 浏览器互联 / 全对象搜索 / 品牌刷新）
-> 适用版本：桌面 **0.236.0** / 插件 **2.20.17**
-> 当前发布基线：tag `v0.236.0`
-> 最新 Release：`v0.236.0`
+> 最新发布：0.237.0（浏览器内核收口 / 统一开始页 / 对象引用 / 大文件治理）
+> 适用版本：桌面 **0.237.0** / 插件 **2.20.17**
+> 当前发布基线：tag `v0.237.0`
+> 最新 Release：`v0.237.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.236.0 发布提交（随身设置入口 / 浏览器互联 / 全对象搜索 / 品牌刷新）
+> 工作区：0.237.0 发布提交（浏览器内核收口 / 统一开始页 / 对象引用 / 大文件治理）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -19,6 +19,21 @@
 3. 哪些事不要碰。
 
 ---
+
+### 0.237.0（2026-12-15，浏览器内核收口 / 统一开始页 / 对象引用 / 大文件治理）
+
+- 浏览器视图生命周期统一：新增 `main/browserView.ts`，主窗口标签、随身标签、侧栏网页、笔记内嵌网页统一走同一套安全配置/挂载/摘除/边界/可见性/关闭助手；
+- 统一开始页：`StartPageClean` 增加 compact 模式，随身窗口起始页改为复用同一组件；随身启动时白板/中转站/小工具/笔记/任务/开始页全部按需懒加载（CompanionWindow 主包从约 815KB 降到约 92KB）；
+- 收藏/固定网页共享：侧栏网页保存/添加时同步进入统一书签，主窗口书签管理新增「固定到侧栏网页」；
+- B 站适配层：新增 `shared/bilibili.ts` 统一视频号/默认首页/B 站域名识别，地址栏与 URL 归一化不再直接写 B 站规则；
+- 对象链接可用：Markdown 与笔记 WYSIWYG 中的 `shizi://memo|agenda|whiteboard|transfer|video|web/...` 链接可点击并在随身/主窗口路由；新增 `companion:open-object-link`；
+- 白板大文件：图片改为保存到 memo-assets 文件（shizi-memo://），旧 data URL 在白板打开时自动迁移；JSON/SVG/PNG 导出时按需嵌入图片；
+- 设计 Token：品牌色 `--brand` 从旧粉色改为海盐青并同步深色主题；
+- 设置项注册表与搜索：新增 `SETTINGS_SEARCH_ITEMS`（按分组/关键词登记设置项），设置页顶部支持搜索并跳转分组；
+- 功能联动：网页菜单新增「为当前页创建任务」；笔记工具栏可复制笔记内部链接（shizi://memo/<id>）；
+- 卸载器：静默卸载/未经过自定义页时按默认彻底清理处理，只有显式取消勾选才保留数据；
+- 验证：npm run check（230 文件 / 1248 用例，1 跳过）、npm run build、npm run smoke（E2E 20/20）、npm run pack；实机静默安装到正常 ACL 临时目录后启动成功，数据目录为 `<安装目录>\data`、版本 0.237.0；静默卸载后安装目录与 data 完全删除，默认浏览器/协议/开机启动项与快捷方式检查均为空；
+- 未验证：Program Files 只读降级实机、跨盘大文件迁移、真实桌面亚克力观感、二维码外部扫码、PNG 保存对话框落盘、触屏/手写笔设备；
 
 ### 0.236.0（2026-12-15，随身设置入口 / 浏览器互联 / 全对象搜索 / 品牌刷新）
 
@@ -33,17 +48,6 @@
 - 五类注册机制继续落地：新增 `shared/companionActions.ts` 动作注册表（命令面板使用）、`shared/objectLinks.ts` 对象链接（`shizi://kind/id` 生成/解析 + 单测）；视图/存储/设置分组注册表均已存在；
 - 网页「更多」菜单新增「在侧栏网页中打开当前页」：自动把当前页加入侧栏网页并打开主窗口对应侧栏页（`app:open-sidebar-page`、`companion:open-sidebar-page`）；
 - 首次启动默认推荐「随身优先」：DEFAULT_SETTINGS.startSurface 改为 companion、缺失时归一化为 companion（显式 main 保留），首次向导默认选中随身优先并更新引导文案；冒烟脚本固定以 main 启动以保持主窗口断言稳定；
-- 浏览器视图生命周期统一：新增 `main/browserView.ts`，主窗口标签、随身标签、侧栏网页、笔记内嵌网页统一走同一套安全配置/挂载/摘除/边界/可见性/关闭助手；
-- 统一开始页：`StartPageClean` 增加 compact 模式，随身窗口起始页改为复用同一组件；随身启动时白板/中转站/小工具/笔记/任务/开始页全部按需懒加载（CompanionWindow 主包从约 815KB 降到约 92KB）；
-- 收藏/固定网页共享：侧栏网页保存/添加时同步进入统一书签，主窗口书签管理新增「固定到侧栏网页」；
-- B 站适配层：新增 `shared/bilibili.ts` 统一视频号/默认首页/B 站域名识别，地址栏与 URL 归一化不再直接写 B 站规则；
-- 对象链接可用：Markdown 与笔记 WYSIWYG 中的 `shizi://memo|agenda|whiteboard|transfer|video|web/...` 链接可点击并在随身/主窗口路由；新增 `companion:open-object-link`；
-- 白板大文件：图片改为保存到 memo-assets 文件（shizi-memo://），旧 data URL 在白板打开时自动迁移；JSON/SVG/PNG 导出时按需嵌入图片；
-- 设计 Token：品牌色 `--brand` 从旧粉色改为海盐青并同步深色主题；
-- 设置项注册表与搜索：新增 `SETTINGS_SEARCH_ITEMS`（按分组/关键词登记设置项），设置页顶部支持搜索并跳转分组；
-- 功能联动：网页菜单新增「为当前页创建任务」；笔记工具栏可复制笔记内部链接（shizi://memo/<id>）；
-- 卸载器：静默卸载/未经过自定义页时按默认彻底清理处理，只有显式取消勾选才保留数据；
-- 验证：npm run check（230 文件 / 1247 用例，1 跳过）、npm run build、npm run smoke、npm run pack；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 
 - 新增 `storageLocations.ts` 统一管理 media（memo-assets）、transfer（transfer）、runtime（runtime）、downloads（downloads）、cache（app-cache）五类目录；配置存 `locations.txt`，自定义路径同步写入 `%APPDATA%\shizi-uninstall-paths.txt` 供卸载清理；
@@ -95,14 +99,14 @@
 |---|---|
 | 桌面 `typecheck` | 通过 |
 | 桌面 `lint` | **0 error / 0 warning** |
-| 桌面单测 | 229 个文件 / 1243 个用例（1 跳过）；新增中转站回收站/复制/ZIP/移动、便签 CRUD、Markdown/图片/附件资源、分栏/流程图/思维导图/代码块、块模型与行内互转、日期选择器、取色卡色盲/OKLCH、工具排序与代码工具测试 |
+| 桌面单测 | 230 个文件 / 1248 个用例（1 跳过）；新增中转站回收站/复制/ZIP/移动、便签 CRUD、Markdown/图片/附件资源、分栏/流程图/思维导图/代码块、块模型与行内互转、日期选择器、取色卡色盲/OKLCH、工具排序与代码工具测试 |
 | 桌面冒烟 | `SMOKE OK ...` + `E2E OK 20/20`（含诊断/权限/更新/桥状态只读通道、标签增强、垂直栏交互、设置页/起始页、桌宠窗口与布局、框选截图、隐藏落设置、关闭确认弹窗） |
 | 插件 `panel-test` | 478 项，0 失败 |
 | 桌面 CI | `master`/PR 通过 |
 | 插件 CI | `master`/PR 通过 |
-| 发布 CI | `v0.236.0`（tag 触发） |
+| 发布 CI | `v0.237.0`（tag 触发） |
 | 安装包 | 109 MB（`win-unpacked` 354 MB）；未签名，SmartScreen 会提示；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载 |
-| 自动更新 | `latest.yml` 指向 0.236.0 |
+| 自动更新 | `latest.yml` 指向 0.237.0 |
 
 ### 0.163 平台化维护提示
 
