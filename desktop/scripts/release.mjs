@@ -53,8 +53,7 @@ fs.writeFileSync(
     '## 安装',
     '',
     '### 桌面端',
-    `- 安装版（推荐）：下载 \`flowlight-installer-${desktopVersion}.exe\`，浅色液态玻璃安装器；应用内自动更新也使用它。`,
-    `- 内层安装包：\`liuguang-setup-${desktopVersion}.exe\`（标准 NSIS 向导，供界面安装器内部使用，一般不需要手动下载）。`,
+    `- 安装版（唯一安装包）：下载 \`flowlight-installer-${desktopVersion}.exe\`，浅色液态玻璃安装器；应用内自动更新也使用它。`,
     `- 绿色版：下载 \`liuguang-${desktopVersion}-win-x64-green.zip\`，解压后双击 \`流光.exe\`。`,
     '- 数据默认在 `<安装目录>\\data`（安装目录不可写时回退用户目录；旧版 `bsub-desktop` 首次启动自动迁移）；卸载页默认彻底清理，取消勾选才保留个人数据。',
     '- 未签名，首次运行可能被 SmartScreen 拦截，选择「更多信息 → 仍要运行」。',
@@ -73,7 +72,7 @@ console.log(`tag=${tag}`);
 console.log(`desktop=${desktopVersion} extension=${extVersion}`);
 console.log(`notes=${path.relative(desktop, notesFile)}`);
 console.log(
-  `assets=release/flowlight-installer-${desktopVersion}.exe release/liuguang-setup-${desktopVersion}.exe release/latest.yml ` +
+  `assets=release/flowlight-installer-${desktopVersion}.exe release/latest.yml ` +
     `release/liuguang-${desktopVersion}-win-x64-green.zip ` +
     `release/liuguang-extension-v${extVersion}.zip`
 );

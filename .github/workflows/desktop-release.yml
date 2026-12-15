@@ -123,12 +123,10 @@ jobs:
           name: 桌面端 + 插件 ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
           body_path: desktop/release/release-notes.md
           files: |
-            desktop/release/liuguang-setup-*.exe
             desktop/release/flowlight-installer-*.exe
             desktop/release/liuguang-*.zip
             desktop/release/liuguang-extension-*.zip
             desktop/release/latest.yml
-            desktop/release/*.blockmap
           draft: false
           prerelease: false
         env:

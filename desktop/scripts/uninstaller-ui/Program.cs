@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -14,38 +15,27 @@ namespace FlowlightUninstallerUi
 {
     internal static class Program
     {
+        internal const string InstallRegistryKey = @"Software\f389ffb1-8dd6-5680-bb62-d966fd8aaa4e";
+        internal const string UninstallRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\f389ffb1-8dd6-5680-bb62-d966fd8aaa4e";
+
         [STAThread]
         public static int Main(string[] args)
         {
             var installDir = InstallDirFromArgs(args) ?? AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            var inner = FindInner(installDir);
-
             if (args.Any(a => string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)))
             {
-                return RunSilent(inner, args);
+                try
+                {
+                    Uninstall(installDir, IsKeepData(args));
+                    return 0;
+                }
+                catch { return 1; }
             }
 
             var app = new System.Windows.Application();
             app.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            app.Run(new UninstallerWindow(installDir, inner));
+            app.Run(new UninstallerWindow(installDir));
             return 0;
-        }
-
-        internal static string FindInner(string installDir)
-        {
-            var baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            var candidates = new[]
-            {
-                Path.Combine(installDir, "resources", "uninstall-helper.bin"),
-                Path.Combine(installDir, "Uninstall 流光.inner.exe"),
-                Path.Combine(baseDir, "resources", "uninstall-helper.bin"),
-                Path.Combine(baseDir, "Uninstall 流光.inner.exe")
-            };
-            foreach (var candidate in candidates)
-            {
-                if (File.Exists(candidate)) return candidate;
-            }
-            return candidates[0];
         }
 
         internal static string InstallDirFromArgs(string[] args)
@@ -60,39 +50,260 @@ namespace FlowlightUninstallerUi
             return null;
         }
 
-        private static int RunSilent(string inner, string[] args)
+        private static bool IsKeepData(string[] args)
         {
-            string copy = null;
+            foreach (var arg in args)
+            {
+                if (string.Equals(arg, "--keep-data", StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.Equals(arg, "/KEEP_APP_DATA", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        internal static void Uninstall(string installDir, bool keepData)
+        {
+            if (string.IsNullOrWhiteSpace(installDir)) throw new InvalidOperationException("安装目录为空");
+            installDir = Path.GetFullPath(installDir).TrimEnd('\\');
+            var root = Path.GetPathRoot(installDir);
+            if (string.IsNullOrEmpty(root) || string.Equals(installDir.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("拒绝删除磁盘根目录");
+
+            if (keepData) PreserveData(installDir);
+            DeleteShortcuts();
+            DeleteRegistry();
+            if (!keepData) DeleteUserData(installDir);
+            DeleteDirectoryContents(installDir);
+            ScheduleRemoveDirectory(installDir);
+        }
+
+        private static void PreserveData(string installDir)
+        {
+            var source = Path.Combine(installDir, "data");
+            if (!Directory.Exists(source)) return;
+            var target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowlight", "data");
             try
             {
-                if (!File.Exists(inner)) return 1;
-                copy = Path.Combine(Path.GetTempPath(), "flowlight-old-uninstaller-" + Guid.NewGuid().ToString("N") + ".exe");
-                File.Copy(inner, copy, true);
-                var psi = new ProcessStartInfo
-                {
-                    FileName = copy,
-                    Arguments = string.Join(" ", args),
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    WindowStyle = ProcessWindowStyle.Hidden
-                };
-                using (var process = Process.Start(psi))
-                {
-                    if (process == null) return 1;
-                    process.WaitForExit();
-                    return process.ExitCode;
-                }
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                if (Directory.Exists(target)) Directory.Delete(target, true);
+                Directory.Move(source, target);
             }
             catch
             {
-                return 1;
-            }
-            finally
-            {
-                if (copy != null)
+                try
                 {
-                    try { File.Delete(copy); } catch { }
+                    CopyDirectory(source, target);
+                    Directory.Delete(source, true);
                 }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException("无法保留个人数据，已取消卸载：" + ex.Message);
+                }
+            }
+        }
+
+        private static void DeleteShortcuts()
+        {
+            var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            foreach (var name in new[] { "流光.lnk", "拾字.lnk", "Flowlight.lnk" })
+            {
+                try { if (File.Exists(Path.Combine(desktop, name))) File.Delete(Path.Combine(desktop, name)); } catch { }
+                try { if (File.Exists(Path.Combine(programs, name))) File.Delete(Path.Combine(programs, name)); } catch { }
+            }
+        }
+
+        private static void DeleteRegistry()
+        {
+            var keys = new[]
+            {
+                InstallRegistryKey,
+                UninstallRegistryKey,
+                @"Software\Classes\ShiziHTML",
+                @"Software\Clients\StartMenuInternet\Shizi",
+                @"Software\Classes\Shizi"
+            };
+            foreach (var path in keys)
+            {
+                try
+                {
+                    using (var hive = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64))
+                    {
+                        hive.DeleteSubKeyTree(path, false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // 某些旧版本/系统策略下注册表项可能无权删除，继续清理其他项。
+                    System.Diagnostics.Debug.WriteLine("uninstall registry: " + path + " :: " + ex.Message);
+                }
+                try
+                {
+                    // .NET 删除失败或被安全软件拦截时，再用系统 reg.exe 兜底（无条件执行一次）。
+                    var regExe = Path.Combine(Environment.SystemDirectory, "reg.exe");
+                    using (var process = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = regExe,
+                        Arguments = "delete \"HKCU\\" + path + "\" /f /reg:64",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    }))
+                    {
+                        if (process != null)
+                        {
+                            process.WaitForExit(5000);
+                        }
+                    }
+                }
+                catch { }
+            }
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\RegisteredApplications", true))
+                {
+                    if (key != null) key.DeleteValue("Shizi", false);
+                }
+            }
+            catch { }
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (key != null)
+                    {
+                        foreach (var name in new[] { "流光", "拾字", "shizi", "Shizi" }) key.DeleteValue(name, false);
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", true))
+                {
+                    if (key != null)
+                    {
+                        foreach (var name in new[] { "流光", "拾字", "shizi" }) key.DeleteValue(name, false);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static void DeleteUserData(string installDir)
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            // 中转站自定义副本目录指针。
+            TryDeletePathFromFile(Path.Combine(installDir, "data", "transfer", "storage.txt"));
+            // 分类存储自定义路径列表。
+            TryDeletePathsFromListFile(Path.Combine(appData, "shizi-uninstall-paths.txt"));
+            // 用户自定义数据目录指针。
+            TryDeletePathsFromListFile(Path.Combine(appData, "shizi-location.txt"));
+            TryDeletePathsFromListFile(Path.Combine(appData, "bsub-desktop-location.txt"));
+            TryDeletePathsFromListFile(Path.Combine(appData, "shizi-cleanup.txt"));
+            TryDeletePathsFromListFile(Path.Combine(appData, "bsub-desktop-cleanup.txt"));
+            foreach (var path in new[]
+            {
+                Path.Combine(installDir, "data"),
+                Path.Combine(local, "Flowlight", "data"),
+                Path.Combine(appData, "shizi"),
+                Path.Combine(appData, "bsub-desktop"),
+                Path.Combine(local, "shizi"),
+                Path.Combine(local, "bsub-desktop"),
+                Path.Combine(local, "shizi-updater"),
+                Path.Combine(local, "bsub-desktop-updater"),
+                Path.Combine(local, "Flowlight", "installer-temp")
+            })
+            {
+                TryDeleteDirectory(path);
+            }
+            foreach (var name in new[] { "shizi-location.txt", "bsub-desktop-location.txt", "shizi-cleanup.txt", "bsub-desktop-cleanup.txt", "shizi-uninstall-paths.txt" })
+            {
+                try { File.Delete(Path.Combine(appData, name)); } catch { }
+            }
+        }
+
+        private static void TryDeletePathFromFile(string file)
+        {
+            try
+            {
+                if (!File.Exists(file)) return;
+                var value = File.ReadAllText(file).Trim();
+                if (value.Length > 3) TryDeleteDirectory(value);
+                File.Delete(file);
+            }
+            catch { }
+        }
+
+        private static void TryDeletePathsFromListFile(string file)
+        {
+            try
+            {
+                if (!File.Exists(file)) return;
+                foreach (var raw in File.ReadAllLines(file))
+                {
+                    var value = raw.Trim();
+                    if (value.Length > 3) TryDeleteDirectory(value);
+                }
+            }
+            catch { }
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(path)) return;
+                if (Directory.Exists(path)) Directory.Delete(path, true);
+                else if (File.Exists(path)) File.Delete(path);
+            }
+            catch { }
+        }
+
+        private static void DeleteDirectoryContents(string dir)
+        {
+            try
+            {
+                if (!Directory.Exists(dir)) return;
+                foreach (var entry in Directory.GetFileSystemEntries(dir))
+                {
+                    try
+                    {
+                        if (Directory.Exists(entry)) Directory.Delete(entry, true);
+                        else File.Delete(entry);
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        }
+
+        private static void ScheduleRemoveDirectory(string dir)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = "/c ping 127.0.0.1 -n 3 >nul & rmdir /s /q \"" + dir + "\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                });
+            }
+            catch { }
+        }
+
+        private static void CopyDirectory(string source, string target)
+        {
+            Directory.CreateDirectory(target);
+            foreach (var file in Directory.GetFiles(source))
+            {
+                File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
+            }
+            foreach (var dir in Directory.GetDirectories(source))
+            {
+                CopyDirectory(dir, Path.Combine(target, Path.GetFileName(dir)));
             }
         }
     }
@@ -107,16 +318,14 @@ namespace FlowlightUninstallerUi
         private readonly Brush _muted = Brush("#626A8A");
         private readonly Brush _accent = Brush("#5B5BFF");
         private readonly string _installDir;
-        private readonly string _inner;
         private readonly CheckBox _deleteData = new CheckBox();
         private readonly TextBlock _status = new TextBlock();
         private readonly Button _uninstallButton = new Button();
         private readonly Button _cancelButton = new Button();
 
-        public UninstallerWindow(string installDir, string inner)
+        public UninstallerWindow(string installDir)
         {
             _installDir = installDir;
-            _inner = inner;
             Title = "卸载 流光";
             Width = 860;
             Height = 540;
@@ -260,63 +469,8 @@ namespace FlowlightUninstallerUi
             _status.Text = "正在卸载流光，请稍候…";
             try
             {
-                if (!File.Exists(_inner))
-                {
-                    throw new InvalidOperationException("找不到卸载程序组件。");
-                }
                 var keepData = _deleteData.IsChecked != true;
-                var args = "/S" + (keepData ? " --keep-data" : "") + " _?=" + _installDir;
-                var exit = 0;
-                await Task.Run(() =>
-                {
-                    string copy = Path.Combine(Path.GetTempPath(), "flowlight-uninstall-" + Guid.NewGuid().ToString("N") + ".exe");
-                    try
-                    {
-                        File.Copy(_inner, copy, true);
-                        var psi = new ProcessStartInfo
-                        {
-                            FileName = copy,
-                            Arguments = args,
-                            UseShellExecute = false,
-                            CreateNoWindow = true,
-                            WindowStyle = ProcessWindowStyle.Hidden
-                        };
-                        using (var process = Process.Start(psi))
-                        {
-                            if (process == null) { exit = 1; return; }
-                            process.WaitForExit();
-                            exit = process.ExitCode;
-                        }
-                    }
-                    catch
-                    {
-                        exit = 1;
-                    }
-                    finally
-                    {
-                        try { File.Delete(copy); } catch { }
-                    }
-                });
-                if (exit != 0)
-                {
-                    throw new InvalidOperationException("卸载程序返回错误码 " + exit + "。");
-                }
-                var baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-                if (string.Equals(baseDir, _installDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        Process.Start(new ProcessStartInfo
-                        {
-                            FileName = "cmd.exe",
-                            Arguments = "/c ping 127.0.0.1 -n 4 >nul & rmdir /s /q \"" + _installDir + "\"",
-                            UseShellExecute = false,
-                            CreateNoWindow = true,
-                            WindowStyle = ProcessWindowStyle.Hidden
-                        });
-                    }
-                    catch { }
-                }
+                await Task.Run(() => Program.Uninstall(_installDir, keepData));
                 Close();
             }
             catch (Exception ex)

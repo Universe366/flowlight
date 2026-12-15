@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -16,19 +17,17 @@ namespace FlowlightInstallerUi
 {
     internal static class Program
     {
-        private static bool _updatedMode;
+        internal const string InstallRegistryKey = @"Software\f389ffb1-8dd6-5680-bb62-d966fd8aaa4e";
+        internal const string UninstallRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\f389ffb1-8dd6-5680-bb62-d966fd8aaa4e";
         private static bool _forceRun;
 
         [STAThread]
         public static int Main(string[] args)
         {
-            // 自动更新会以 --updated / --force-run 调用安装器；
-            // 界面安装完成后需要把这两个参数继续传给内层 NSIS 安装包。
-            _updatedMode = args.Any(a => string.Equals(a, "--updated", StringComparison.OrdinalIgnoreCase));
             _forceRun = args.Any(a => string.Equals(a, "--force-run", StringComparison.OrdinalIgnoreCase));
             if (args.Any(a => string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)))
             {
-                return SilentInstall(args);
+                return InstallSilent(args);
             }
 
             var app = new System.Windows.Application();
@@ -38,118 +37,268 @@ namespace FlowlightInstallerUi
             return 0;
         }
 
-        internal static string ExtractInnerInstaller()
+        internal static bool ForceRun { get { return _forceRun; } }
+
+        internal static string GetVersion()
+        {
+            try
+            {
+                var v = Assembly.GetExecutingAssembly().GetName().Version;
+                if (v != null) return v.Major + "." + v.Minor + "." + v.Build;
+            }
+            catch { }
+            return "0.0.0";
+        }
+
+        internal static bool IsAppRunning()
+        {
+            var names = new[] { "流光", "Flowlight", "Shizi", "拾字", "liuguang" };
+            foreach (var name in names)
+            {
+                try
+                {
+                    var processes = Process.GetProcessesByName(name);
+                    foreach (var process in processes)
+                    {
+                        try
+                        {
+                            if (!process.HasExited) return true;
+                        }
+                        finally
+                        {
+                            process.Dispose();
+                        }
+                    }
+                }
+                catch { }
+            }
+            return false;
+        }
+
+        internal static bool CloseRunningApp()
+        {
+            var names = new[] { "流光", "Flowlight", "Shizi", "拾字", "liuguang" };
+            foreach (var name in names)
+            {
+                try
+                {
+                    foreach (var process in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            if (process.HasExited) continue;
+                            process.CloseMainWindow();
+                            if (!process.WaitForExit(1200))
+                            {
+                                process.Kill();
+                                process.WaitForExit(3000);
+                            }
+                        }
+                        catch { }
+                        finally { process.Dispose(); }
+                    }
+                }
+                catch { }
+            }
+            try { System.Threading.Thread.Sleep(500); } catch { }
+            return !IsAppRunning();
+        }
+
+        internal static string InstallDirFromArgs(string[] args)
+        {
+            foreach (var arg in args)
+            {
+                if (arg.StartsWith("/D=", StringComparison.OrdinalIgnoreCase))
+                {
+                    var value = arg.Substring(3).Trim().Trim('"').TrimEnd('\\');
+                    if (!string.IsNullOrWhiteSpace(value)) return value;
+                }
+            }
+            return null;
+        }
+
+        internal static void EnsureShortcut(string linkPath, string targetPath)
+        {
+            if (!File.Exists(targetPath)) return;
+            var parent = Path.GetDirectoryName(linkPath);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            var shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return;
+            var shell = Activator.CreateInstance(shellType);
+            if (shell == null) return;
+            var shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { linkPath });
+            if (shortcut == null) return;
+            var type = shortcut.GetType();
+            type.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath });
+            type.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { Path.GetDirectoryName(targetPath) });
+            type.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "流光 — 网页、字幕与笔记的随身工作台" });
+            type.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath + ",0" });
+            type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+        }
+
+        internal static void TryDelete(string path)
+        {
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
+
+        private static Stream OpenResource(string suffix)
         {
             var asm = Assembly.GetExecutingAssembly();
-            var name = asm.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith("flowlight-nsis.exe", StringComparison.OrdinalIgnoreCase));
-            if (name == null) throw new InvalidOperationException("安装器资源缺失");
-            string exeDir = null;
-            try { exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location); } catch { }
+            var name = asm.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+            if (name == null) throw new InvalidOperationException("安装器资源缺失：" + suffix);
+            var stream = asm.GetManifestResourceStream(name);
+            if (stream == null) throw new InvalidOperationException("安装器资源无法读取：" + suffix);
+            return stream;
+        }
+
+        internal static void DirectInstall(string installDir, Action<string> progress)
+        {
+            if (string.IsNullOrWhiteSpace(installDir)) throw new InvalidOperationException("安装位置为空");
+            installDir = Path.GetFullPath(installDir);
+            Directory.CreateDirectory(installDir);
+            var fullRoot = installDir.TrimEnd('\\') + "\\";
+            if (progress != null) progress("正在复制程序文件…");
+            using (var stream = OpenResource("flowlight-app.zip"))
+            using (var zip = new ZipArchive(stream, ZipArchiveMode.Read, false))
+            {
+                var total = zip.Entries.Count;
+                var index = 0;
+                foreach (var entry in zip.Entries)
+                {
+                    index += 1;
+                    var relative = entry.FullName.Replace('/', '\\').TrimStart('\\');
+                    if (relative.Length == 0) continue;
+                    var destination = Path.GetFullPath(Path.Combine(installDir, relative));
+                    if (!destination.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("安装包包含非法路径");
+                    if (string.IsNullOrEmpty(entry.Name))
+                    {
+                        Directory.CreateDirectory(destination);
+                        continue;
+                    }
+                    var parent = Path.GetDirectoryName(destination);
+                    if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+                    entry.ExtractToFile(destination, true);
+                    if (progress != null && (index % 40 == 0 || index == total)) progress("正在复制文件 " + index + "/" + total + "…");
+                }
+            }
+            if (progress != null) progress("正在写入卸载程序与注册信息…");
+            var uninstallerName = "Uninstall 流光.exe";
+            var uninstallerPath = Path.Combine(installDir, uninstallerName);
+            using (var stream = OpenResource("flowlight-uninstaller.exe"))
+            using (var output = File.Create(uninstallerPath))
+            {
+                stream.CopyTo(output);
+            }
+            TryDelete(Path.Combine(installDir, "Uninstall 流光.inner.exe"));
+            TryDelete(Path.Combine(installDir, "resources", "uninstall-helper.bin"));
+            var appExe = Path.Combine(installDir, "流光.exe");
+            var version = GetVersion();
+            using (var key = Registry.CurrentUser.CreateSubKey(InstallRegistryKey))
+            {
+                key.SetValue("InstallLocation", installDir);
+                key.SetValue("KeepShortcuts", "true");
+                key.SetValue("ShortcutName", "流光");
+            }
+            using (var key = Registry.CurrentUser.CreateSubKey(UninstallRegistryKey))
+            {
+                key.SetValue("DisplayName", "流光 " + version);
+                key.SetValue("UninstallString", "\"" + uninstallerPath + "\" /currentuser");
+                key.SetValue("QuietUninstallString", "\"" + uninstallerPath + "\" /currentuser /S");
+                key.SetValue("DisplayVersion", version);
+                key.SetValue("DisplayIcon", appExe + ",0");
+                key.SetValue("Publisher", "bsub");
+                key.SetValue("Comments", "流光 · 网页、字幕与笔记的随身工作台");
+                key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                try
+                {
+                    long bytes = 0;
+                    if (Directory.Exists(installDir))
+                    {
+                        foreach (var file in Directory.GetFiles(installDir, "*", SearchOption.AllDirectories))
+                        {
+                            try { bytes += new FileInfo(file).Length; } catch { }
+                        }
+                    }
+                    key.SetValue("EstimatedSize", (int)Math.Min(int.MaxValue, bytes / 1024), RegistryValueKind.DWord);
+                }
+                catch { }
+            }
+            var desktop = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "流光.lnk");
+            var startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "流光.lnk");
+            EnsureShortcut(desktop, appExe);
+            EnsureShortcut(startMenu, appExe);
+            TryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "拾字.lnk"));
+            TryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "拾字.lnk"));
+            if (progress != null) progress("安装完成");
+        }
+
+        private static string DetectExistingDirForSilent()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(InstallRegistryKey))
+                {
+                    if (key != null)
+                    {
+                        var value = Convert.ToString(key.GetValue("InstallLocation"));
+                        if (!string.IsNullOrWhiteSpace(value) && Directory.Exists(value)) return value;
+                    }
+                }
+            }
+            catch { }
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            // 某些安全策略会阻止从 %TEMP% 直接运行可执行文件（表现为“访问被拒绝”），
-            // 优先释放到当前用户自己的 AppData，其次安装器所在目录，最后才回退系统临时目录。
-            var dirs = new[]
+            var candidates = new[]
             {
-                string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Flowlight", "installer-temp"),
-                exeDir,
-                Path.GetTempPath()
+                Path.Combine(local, "Programs", "Flowlight"),
+                Path.Combine(local, "Programs", "流光"),
+                Path.Combine(local, "Programs", "Liuguang"),
+                Path.Combine(local, "Programs", "shizi"),
+                Path.Combine(local, "Flowlight")
             };
-            Exception lastError = null;
-            foreach (var dir in dirs)
+            foreach (var candidate in candidates)
             {
-                if (string.IsNullOrWhiteSpace(dir)) continue;
-                try
-                {
-                    Directory.CreateDirectory(dir);
-                    var temp = Path.Combine(dir, "flowlight-setup-" + Guid.NewGuid().ToString("N") + ".exe");
-                    using (var input = asm.GetManifestResourceStream(name))
-                    using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    {
-                        if (input == null) throw new InvalidOperationException("安装器资源无法读取");
-                        input.CopyTo(output);
-                    }
-                    return temp;
-                }
-                catch (Exception ex)
-                {
-                    lastError = ex;
-                }
+                try { if (File.Exists(Path.Combine(candidate, "流光.exe"))) return candidate; } catch { }
             }
-            throw new InvalidOperationException("无法释放安装组件：" + (lastError == null ? "未知错误" : lastError.Message));
+            return null;
         }
 
-        internal static string UpdateForwardArgs()
+        private static int InstallSilent(string[] args)
         {
-            return (_updatedMode ? " --updated" : "") + (_forceRun ? " --force-run" : "");
-        }
-
-        internal static int RunInnerInstaller(string inner, string arguments)
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = inner,
-                Arguments = arguments,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
             try
             {
-                using (var process = Process.Start(psi))
+                if (IsAppRunning()) CloseRunningApp();
+                var dir = InstallDirFromArgs(args);
+                if (string.IsNullOrWhiteSpace(dir)) dir = DetectExistingDirForSilent();
+                if (string.IsNullOrWhiteSpace(dir))
                 {
-                    if (process == null) return 1;
-                    process.WaitForExit();
-                    return process.ExitCode;
+                    var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    dir = Path.Combine(local, "Programs", "Flowlight");
                 }
-            }
-            catch (Exception first)
-            {
-                // 直接 CreateProcess 被安全软件拦截时，尝试通过 ShellExecute 启动。
-                var shellPsi = new ProcessStartInfo
+                DirectInstall(dir, null);
+                if (_forceRun)
                 {
-                    FileName = inner,
-                    Arguments = arguments,
-                    UseShellExecute = true,
-                    WindowStyle = ProcessWindowStyle.Hidden
-                };
-                try
-                {
-                    using (var process = Process.Start(shellPsi))
-                    {
-                        if (process == null) return 1;
-                        process.WaitForExit();
-                        return process.ExitCode;
-                    }
+                    var exe = Path.Combine(dir, "流光.exe");
+                    if (File.Exists(exe)) { try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); } catch { } }
                 }
-                catch
-                {
-                    throw new InvalidOperationException("无法启动安装组件：" + first.Message);
-                }
+                return 0;
             }
-        }
-
-        private static int SilentInstall(string[] args)
-        {
-            string inner = null;
-            try
+            catch (Exception ex)
             {
-                inner = ExtractInnerInstaller();
-                var forwarded = string.Join(" ", args.Where(a => !string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)));
-                var code = RunInnerInstaller(inner, "/S " + forwarded);
-                return code;
-            }
-            catch
-            {
+                WriteLog(ex);
                 return 1;
             }
-            finally
+        }
+
+        internal static void WriteLog(Exception ex)
+        {
+            try
             {
-                if (inner != null)
-                {
-                    try { File.Delete(inner); } catch { }
-                }
+                var logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowlight");
+                Directory.CreateDirectory(logDir);
+                File.AppendAllText(Path.Combine(logDir, "installer.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex.ToString() + Environment.NewLine);
             }
+            catch { }
         }
     }
 
@@ -785,15 +934,12 @@ namespace FlowlightInstallerUi
             _progressPage.Visibility = Visibility.Visible;
             _installButton.IsEnabled = false;
 
-            string inner = null;
             try
             {
-                inner = await Task.Run(() => Program.ExtractInnerInstaller());
-                var code = await Task.Run(() => Program.RunInnerInstaller(inner, "/S" + Program.UpdateForwardArgs() + " /D=" + dir));
-                if (code != 0)
+                await Task.Run(() => Program.DirectInstall(dir, message =>
                 {
-                    throw new InvalidOperationException("安装程序返回错误码 " + code);
-                }
+                    Dispatcher.Invoke(new Action(() => { _status.Text = message; }));
+                }));
                 _progressPage.Visibility = Visibility.Collapsed;
                 _donePage.Visibility = Visibility.Visible;
             }
@@ -801,21 +947,8 @@ namespace FlowlightInstallerUi
             {
                 _progressPage.Visibility = Visibility.Collapsed;
                 _installPage.Visibility = Visibility.Visible;
-                try
-                {
-                    var logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowlight");
-                    Directory.CreateDirectory(logDir);
-                    File.AppendAllText(Path.Combine(logDir, "installer.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex.ToString() + Environment.NewLine);
-                }
-                catch { }
+                Program.WriteLog(ex);
                 MessageBox.Show(this, "安装没有完成：" + ex.Message, "流光安装", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            finally
-            {
-                if (inner != null)
-                {
-                    try { File.Delete(inner); } catch { }
-                }
             }
         }
 

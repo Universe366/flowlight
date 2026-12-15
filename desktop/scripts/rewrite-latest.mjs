@@ -1,6 +1,6 @@
 // 把 electron-builder 生成的 latest.yml 指向带界面的 Flowlight 安装器，
 // 这样应用内自动更新（electron-updater）下载并启动的也是美观的 WPF 安装界面，
-// 而不是内层 NSIS 的旧式向导。
+// 而不是 electron-builder 生成的标准 NSIS 向导（该文件仍会构建用于生成最新版本元数据，但不再发布）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
