@@ -29,8 +29,8 @@
 | `renderer/src/CompanionWindow.tsx` + `companion.css` | 标题栏、标签栏、地址栏、对话、任务、起始页、浮层 |
 | `renderer/src/components/CompanionAgenda.tsx` | 任务 / 倒计时列表、快速添加、筛选、表单、子任务 |
 | `renderer/src/components/CompanionFocus.tsx` + `CompanionAgendaStats.tsx` | 专注视图与统计回顾 |
-| `renderer/src/components/CompanionMemos.tsx` + `MemoAssistantPanel.tsx` + `memo.css` | 笔记列表 / 搜索 / 实时预览编辑器 / 侧栏（AI、资料、大纲）/ 颜色 / 置顶 / 自动保存 |
-| `renderer/src/components/Markdown.tsx` + `MemoDiagram.tsx` + `lib/memo*.ts` | Markdown 扩展：高亮、任务清单、代码块、分栏、流程图、附件卡片、公式 |
+| `renderer/src/components/CompanionMemos.tsx` + `MemoWysiwygEditor.tsx` + `MemoAssistantPanel.tsx` + `memo.css` | 笔记列表 / 搜索 / 所见即所得块编辑器 / 侧栏（AI、资料、大纲）/ 颜色 / 置顶 / 自动保存 |
+| `renderer/src/components/Markdown.tsx` + `MemoDiagram.tsx` + `lib/memoBlocks.ts` + `lib/memoInline.tsx` + `lib/memo*.ts` | Markdown 扩展、块模型与行内 Markdown↔HTML 转换、分栏/流程图/附件卡片/公式 |
 | `main/library/memos.ts` + `main/ipc/memos.ts` + `main/memoAssets.ts` | 笔记 SQLite 读写（migration 15）、附件落盘与只读协议、附件打开 IPC |
 | `main/noteWeb.ts` + `main/ipc/noteWeb.ts` | 笔记侧栏内嵌网页（原生 `WebContentsView`，挂在随身窗口） |
 | `main/transferHub.ts` / `main/toolboxWindow.ts` | 文件中转站、小工具独立窗口（入口在托盘；随身窗口内用顶部视图） |
@@ -101,12 +101,14 @@
 - 随身窗口的第四个顶层视图，数据仍在 `library.db` 的 `memos` 表（migration 15），随库备份。
 - 列表按「置顶 → 更新时间」排序，支持标题/内容搜索；卡片颜色为黄/粉/蓝/绿/紫/灰。
 - 新建后进入全屏编辑器：标题、正文、颜色、置顶、删除；输入 700ms 自动保存，切走视图会补一次落盘。
-- 实时预览：默认「实时预览」模式（编辑 + 渲染同屏），宽窗口左右分栏、编辑区较窄时自动上下分栏；另有「纯编辑 / 纯预览」。编辑区滚动时预览同步滚动。
-- 工具栏按组提供：粗体、斜体、`==高亮==`、标题、列表、任务清单、引用、行内代码、代码块、链接（带文字/地址对话框）、公式、图片、文件、表格、分栏、流程图；工具栏在窄窗口横向滚动，不占第二行。
-- Markdown 扩展：`==高亮==`、`~~删除线~~`、任务清单、带语言标签/复制/轻量高亮的代码块、表格、KaTeX 公式、`::: columns` 分栏（内部用 `|||` 分隔各栏）、` ```mermaid ` 流程图（内置解析与 SVG 布局，支持 flowchart/graph 的 LR/RL/TB/BT、常用节点形状、实线/虚线/粗线与边标签）、`[[笔记标题]]` 跳转到其他笔记。
-- 代码块：支持常见语言标签与注释/字符串/数字/关键字的轻量着色；复制按钮写入剪贴板。
+- **所见即所得块编辑器（当前开发版起）**：不再有「编辑 / 实时预览 / 纯预览」三种模式和左右/上下分栏。正文直接以渲染后的块显示：标题就是标题样式、列表就是列表、任务就是勾选框、表格就是可编辑单元格、分栏就是左右两栏、流程图/公式直接显示结果；点哪里就在哪里写。正文仍以 Markdown 存在 SQLite，`lib/memoBlocks.ts` 负责 Markdown ↔ 块（包括分栏子块、表格、代码块、公式、流程图），`lib/memoInline.tsx` 负责行内 Markdown ↔ 可编辑 HTML。
+- 工具栏：段落样式下拉（正文 / 标题 1–3 / 无序列表 / 有序列表 / 待办 / 引用 / 代码块），粗体、斜体、高亮、删除线、行内代码、链接、公式、图片、文件、表格、分栏、流程图；工具栏在窄窗口横向滚动，不占第二行。
+- 块交互：Enter 在当前光标处拆出新块（标题后拆出正文、列表/待办后拆出同类块）；空块 Backspace 删除，段首 Backspace 合并到上一个文本块；每个块悬停/聚焦时右侧显示上移、下移、删除；底部有「添加内容」。
+- 行内格式：粗体、斜体、`==高亮==`、`~~删除线~~`、行内代码、链接、行内公式都由工具栏直接作用于选区；链接/公式对话框打开前先记住选区，应用后替换回原位置。
+- 块级语法：`==高亮==`、`~~删除线~~`、任务清单、代码块（语言输入框 + Tab 两格缩进）、表格（单元格直接编辑，支持加减行列）、KaTeX 公式（点「编辑公式」改 LaTeX）、`::: columns` 分栏（内部用 `|||` 分隔各栏；编辑器内按容器宽度自动左右或上下排）、` ```mermaid ` 流程图（点「编辑流程图」改源码；内置解析与 SVG 布局，支持 flowchart/graph 的 LR/RL/TB/BT、常用节点形状、实线/虚线/粗线与边标签）、`[[笔记标题]]` 点击跳转到其他笔记。
+- 代码块：编辑时是等宽 textarea（不再额外叠加语法颜色，减少小窗口干扰）；非编辑场景（AI 对话、资料卡片等）的 Markdown 仍使用轻量高亮与复制按钮。
 - 图片：粘贴、拖入或工具栏选图；单张 ≤ 15MB，只接受 png/jpeg/gif/webp/bmp/avif/svg，主进程按文件头校验后写到 `userData/memo-assets/<uuid>.<ext>`，通过 `shizi-memo://asset/<file>` 只读协议加载（CSP `img-src` 已放行）。
-- 文件：工具栏「文件」、拖入或粘贴任意文件，单文件 ≤ 25MB；`memo:add-file` 只收 base64 + 展示名，主进程生成 UUID 文件名并清理展示名。正文用 `[文件名](shizi-memo://asset/...)` 引用，预览渲染为附件卡片，点击经 `memo:open-asset` 调用系统默认程序打开。出于安全考虑，可执行/脚本类附件（exe/bat/cmd/ps1/vbs/js 等）不允许从笔记直接拉起。
+- 文件：工具栏「文件」、拖入或粘贴任意文件，单文件 ≤ 25MB；`memo:add-file` 只收 base64 + 展示名，主进程生成 UUID 文件名并清理展示名。正文用 `[文件名](shizi-memo://asset/...)` 引用，编辑器与预览都渲染为附件卡片，点击经 `memo:open-asset` 调用系统默认程序打开。出于安全考虑，可执行/脚本类附件（exe/bat/cmd/ps1/vbs/js 等）不允许从笔记直接拉起。
 - 链接对话框支持 http/https、mailto 与 `shizi-memo://asset/...`；网页链接在随身窗口的「网页」新标签打开。
 - 公式：工具栏「公式」输入 LaTeX，插入 `$...$` 或 `$$...$$`，带即时预览，沿用 Markdown/KaTeX。
 - 快捷键：Ctrl+S 保存、Esc 返回列表（输入框内不拦截 Esc；公式/链接面板打开时 Esc 先关闭面板）。
@@ -118,7 +120,7 @@
 - **AI 助手**：每个笔记独立保存最近 24 条对话（`localStorage` 的 `memo-ai:<id>`）。请求沿用 `chat:send`，传入 `systemPrompt`（当前笔记标题、正文、选区）替代默认主窗口提示词；`webMode` 可切换「联网开/关」，默认开。快捷动作：总结要点、续写下一段、润色选区、列行动项。回答流式渲染，支持「插入笔记」「复制」，来源 chips 可点开资料 tab 内嵌网页；对话可在面板内清空。
 - **资料**：搜索框调用现有 `testSearch`（复用「设置 → 联网搜索」的平台与缓存），结果支持「在此打开」「引用链接」「问 AI」；未搜索时展示主窗口侧栏已保存的网页（`general.sidebarPages`），一键在笔记内打开。
 - **内嵌网页**：`main/noteWeb.ts` 维护一个原生 `WebContentsView`，由 `note-web:*` IPC 控制，渲染层把 `.memo-web-stage` 的实时矩形通过 `note-web:bounds` 上报。支持后退/前进/刷新/停止、地址栏（输入关键词会走 Bing 搜索）、外部浏览器打开与网页右键菜单。切换侧栏 tab、收起侧栏或离开笔记视图会立即 `note-web:hide` 摘掉原生视图，避免盖住正文。使用默认 session，与随身网页/主窗口共享登录态。
-- **大纲**：从正文标题实时生成，跳过代码块内的假标题；点击条目把编辑区定位到对应行，纯预览模式下会切回实时预览。
+- **大纲**：从编辑器内部块实时生成（使用块 id，保证点击能定位；分栏里的标题也包含），跳过代码块内假标题，并剥掉行内 Markdown 标记；点击条目把焦点移到对应块。
 - 相关 IPC：`memo:add-file`、`memo:open-asset`；`note-web:open / bounds / visible / hide / back / forward / reload / stop / external / state` 与事件 `note-web:state`；`chat:send` 请求体新增可选 `systemPrompt`。
 
 ## 7. 任务 / 倒计时 / 专注
@@ -161,7 +163,7 @@ npm run build
 打包版必须用 `app.getPath('userData')` 作为助手进程的 cwd：`app.getAppPath()` 是 `resources/app.asar`（文件），当 cwd 会让 `spawn` 异步抛 ENOENT，进而弹出主进程报错窗口。
 
 网页 / 对话探针：打开网页 → 地址栏在加载中显示停止、后退前进按历史禁用；点工具栏「对话」按钮把当前页（或选中文字）带进对话；点星标收藏后资料库出现书签；开启网页后恢复的标签默认静音。
-笔记探针：新建 → 输入标题/正文 → 等自动保存 → 返回列表，memoList 能读回；默认实时预览里看到 Markdown/高亮/任务清单/代码块/KaTeX/分栏/流程图/附件卡片；粘贴或拖入图片后正文出现 `![...](shizi-memo://asset/...)` 且预览能显示；拖入文件生成 `[name](shizi-memo://asset/...)` 卡片；侧栏 AI 助手在 mock 模型下流式返回并可插入笔记；资料 tab 能搜索、打开保存的侧栏网页（`noteWebState()` 返回标题/URL）并内嵌显示；切换 tab/收起侧栏后原生网页隐藏；420px 下六个视图全部可见、工具栏横向滚动且页面无横向溢出。本地验证脚本：`tools/memo-notes-probe.mjs`。
+笔记探针：新建 → 直接在第一个块输入 → Enter 拆出新块 → 用段落样式下拉改成标题 2 → 选中文字点高亮变成 `<mark>`；再插入表格、分栏、流程图、公式，保存后 memoList 中能读回对应 Markdown；编辑器里不再存在 `.memo-content` / `.memo-preview-pane`（不再分栏预览）；大纲点击能把焦点移到对应标题块；420px 下无横向溢出、工具栏横向滚动。侧栏/附件/内嵌网页仍可用旧探针 `tools/memo-notes-probe.mjs` 验证（需按新 DOM 更新选择器）。本地脚本：`tools/memo-wysiwyg-probe.mjs`、`tools/agenda-picker-probe.mjs`。
 起始页探针：写入旧 `start-clean-todos` 并关闭所有标签 → 起始页待办显示该条、旧 localStorage 被清空；起始页不再出现番茄钟小组件。
 
 ## 9. 不要做

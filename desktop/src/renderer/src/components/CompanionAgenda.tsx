@@ -37,6 +37,8 @@ import {
 import { parseAgendaQuickAdd } from '../../../shared/agendaParse';
 import { CompanionAgendaStats } from './CompanionAgendaStats';
 import { CompanionFocus } from './CompanionFocus';
+import { AgendaDateTimePicker } from './AgendaDateTimePicker';
+import { atLocalTime, friendlyDateTime, nextMonday, splitDuration, startOfLocalDay } from '../lib/agendaPicker';
 
 const MINUTE = 60_000;
 const QUICK_MINUTES = [5, 10, 25, 45, 60];
@@ -52,21 +54,6 @@ const VIEWS: Array<{ id: AgendaKind | 'focus'; label: string }> = [
   { id: 'countdown', label: '倒计时' },
   { id: 'focus', label: '专注' }
 ];
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-/** 把毫秒时间戳转成 <input type="datetime-local"> 需要的本地时间串。 */
-function toInputValue(ts: number): string {
-  const date = new Date(ts);
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-function fromInputValue(value: string): number {
-  const ts = new Date(value).getTime();
-  return Number.isFinite(ts) ? ts : NaN;
-}
 
 /** 下一个整刻钟，作为任务默认开始时间。 */
 function nextQuarter(now = Date.now()): number {
@@ -177,11 +164,14 @@ export function CompanionAgenda({
   const [composerOpen, setComposerOpen] = useState(false);
   const [editing, setEditing] = useState<AgendaItem | null>(null);
   const [title, setTitle] = useState('');
-  const [taskStart, setTaskStart] = useState(() => toInputValue(nextQuarter()));
-  const [taskEnd, setTaskEnd] = useState(() => toInputValue(nextQuarter() + 60 * MINUTE));
-  const [countdownTarget, setCountdownTarget] = useState(() =>
-    toInputValue(Date.now() + 25 * MINUTE)
-  );
+  const [taskStart, setTaskStart] = useState(() => nextQuarter());
+  const [taskEnd, setTaskEnd] = useState(() => nextQuarter() + 60 * MINUTE);
+  const [countdownTarget, setCountdownTarget] = useState(() => Date.now() + 25 * MINUTE);
+  const [countdownMode, setCountdownMode] = useState<'duration' | 'at'>('duration');
+  const [durationDays, setDurationDays] = useState(0);
+  const [durationHours, setDurationHours] = useState(0);
+  const [durationMinutes, setDurationMinutes] = useState(25);
+  const [picker, setPicker] = useState<null | 'taskStart' | 'taskEnd' | 'countdownTarget'>(null);
   const [lead, setLead] = useState(0);
   const [repeat, setRepeat] = useState<AgendaRepeat | ''>('');
   const [repeatInterval, setRepeatInterval] = useState(1);
@@ -267,6 +257,7 @@ export function CompanionAgenda({
     setTagsText('');
     setError('');
     setBusy(false);
+    setPicker(null);
   };
 
   const openComposer = (kind: AgendaKind) => {
@@ -283,11 +274,16 @@ export function CompanionAgenda({
     setTagsText('');
     if (kind === 'task') {
       const start = nextQuarter();
-      setTaskStart(toInputValue(start));
-      setTaskEnd(toInputValue(start + 60 * MINUTE));
+      setTaskStart(start);
+      setTaskEnd(start + 60 * MINUTE);
     } else {
-      setCountdownTarget(toInputValue(Date.now() + 25 * MINUTE));
+      setCountdownMode('duration');
+      setDurationDays(0);
+      setDurationHours(0);
+      setDurationMinutes(25);
+      setCountdownTarget(Date.now() + 25 * MINUTE);
     }
+    setPicker(null);
   };
 
   const openEditor = (item: AgendaItem) => {
@@ -304,11 +300,13 @@ export function CompanionAgenda({
     setGroup(item.group);
     setTagsText(item.tags.join(', '));
     if (item.kind === 'task') {
-      setTaskStart(toInputValue(item.startAt ?? item.endAt));
-      setTaskEnd(toInputValue(item.endAt));
+      setTaskStart(item.startAt ?? item.endAt);
+      setTaskEnd(item.endAt);
     } else {
-      setCountdownTarget(toInputValue(item.endAt));
+      setCountdownMode('at');
+      setCountdownTarget(item.endAt);
     }
+    setPicker(null);
   };
 
   const closeComposer = () => {
@@ -318,8 +316,8 @@ export function CompanionAgenda({
   };
 
   const submitTask = async () => {
-    const startAt = fromInputValue(taskStart);
-    const endAt = fromInputValue(taskEnd);
+    const startAt = taskStart;
+    const endAt = taskEnd;
     if (!title.trim()) {
       setError('请填写任务名称');
       return;
@@ -360,11 +358,16 @@ export function CompanionAgenda({
   };
 
   const submitCountdown = async () => {
-    const endAt = fromInputValue(countdownTarget);
     if (!title.trim()) {
       setError('请填写提醒内容');
       return;
     }
+    const totalMinutes = durationDays * 1440 + durationHours * 60 + durationMinutes;
+    if (countdownMode === 'duration' && (!Number.isFinite(totalMinutes) || totalMinutes <= 0)) {
+      setError('请把倒计时时长设为大于 0 的时间');
+      return;
+    }
+    const endAt = countdownMode === 'duration' ? Date.now() + totalMinutes * MINUTE : countdownTarget;
     if (!Number.isFinite(endAt)) {
       setError('请选择目标时间');
       return;
@@ -499,9 +502,37 @@ export function CompanionAgenda({
     await refresh();
   };
 
-  const quickTarget = (minutes: number) => {
-    setCountdownTarget(toInputValue(Date.now() + minutes * MINUTE));
-    if (!title.trim()) setTitle('专注 ' + durationLabel(minutes));
+  const applyDurationPreset = (minutes: number) => {
+    const parts = splitDuration(minutes);
+    setDurationDays(parts.days);
+    setDurationHours(parts.hours);
+    setDurationMinutes(parts.minutes);
+    if (!title.trim()) setTitle('提醒 ' + durationLabel(minutes));
+  };
+
+  const setDurationPart = (part: 'days' | 'hours' | 'minutes', raw: string) => {
+    const value = Math.max(0, Math.min(part === 'days' ? 365 : part === 'hours' ? 23 : 59, Math.round(Number(raw) || 0)));
+    if (part === 'days') setDurationDays(value);
+    else if (part === 'hours') setDurationHours(value);
+    else setDurationMinutes(value);
+    setError('');
+  };
+
+  const setTaskDateTo = (dayTs: number) => {
+    const duration = Math.max(MINUTE, taskEnd - taskStart);
+    const current = new Date(taskStart);
+    const target = new Date(dayTs);
+    target.setHours(current.getHours(), current.getMinutes(), 0, 0);
+    setTaskStart(target.getTime());
+    setTaskEnd(target.getTime() + duration);
+  };
+
+  const quickTimerTargetPreset = (kind: 'plus1h' | 'plus3h' | 'tomorrow9' | 'afterTomorrow9') => {
+    const base = Date.now();
+    if (kind === 'plus1h') setCountdownTarget(base + 60 * MINUTE);
+    else if (kind === 'plus3h') setCountdownTarget(base + 180 * MINUTE);
+    else if (kind === 'tomorrow9') setCountdownTarget(atLocalTime(base, 1, 9));
+    else setCountdownTarget(atLocalTime(base, 2, 9));
   };
 
   /** 倒计时就是计时器：一键创建从现在起 N 分钟的提醒，不再维护第二套计时状态。 */
@@ -533,28 +564,8 @@ export function CompanionAgenda({
     void startQuickTimer(minutes);
   };
 
-  const shiftTaskDay = (days: number) => {
-    const start = fromInputValue(taskStart);
-    const end = fromInputValue(taskEnd);
-    if (!Number.isFinite(start) || !Number.isFinite(end)) return;
-    const startDate = new Date(start);
-    const today = new Date();
-    const startDay = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
-    const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    const delta = days - Math.round((startDay - todayDay) / 86_400_000);
-    const shift = (ts: number) => {
-      const date = new Date(ts);
-      date.setDate(date.getDate() + delta);
-      return date.getTime();
-    };
-    setTaskStart(toInputValue(shift(start)));
-    setTaskEnd(toInputValue(shift(end)));
-  };
-
   const setTaskDuration = (minutes: number) => {
-    const start = fromInputValue(taskStart);
-    if (!Number.isFinite(start)) return;
-    setTaskEnd(toInputValue(start + minutes * MINUTE));
+    setTaskEnd(taskStart + minutes * MINUTE);
   };
 
   return (
@@ -710,28 +721,24 @@ export function CompanionAgenda({
               />
               {mode === 'task' ? (
                 <>
-                  <div className="companion-agenda-fields">
+                  <div className="companion-agenda-fields companion-agenda-pickers">
                     <label>
                       <span>开始</span>
-                      <input
-                        type="datetime-local"
-                        value={taskStart}
-                        onChange={(event) => setTaskStart(event.target.value)}
-                      />
+                      <button type="button" className="companion-agenda-datetime" onClick={() => setPicker('taskStart')}>
+                        {friendlyDateTime(taskStart, now)}
+                      </button>
                     </label>
                     <label>
                       <span>结束</span>
-                      <input
-                        type="datetime-local"
-                        value={taskEnd}
-                        onChange={(event) => setTaskEnd(event.target.value)}
-                      />
+                      <button type="button" className="companion-agenda-datetime" onClick={() => setPicker('taskEnd')}>
+                        {friendlyDateTime(taskEnd, now)}
+                      </button>
                     </label>
                   </div>
                   <div className="companion-agenda-quick">
-                    <button type="button" onClick={() => shiftTaskDay(0)}>今天</button>
-                    <button type="button" onClick={() => shiftTaskDay(1)}>明天</button>
-                    <button type="button" onClick={() => shiftTaskDay(7)}>下周</button>
+                    <button type="button" onClick={() => setTaskDateTo(startOfLocalDay(Date.now()))}>今天</button>
+                    <button type="button" onClick={() => setTaskDateTo(atLocalTime(Date.now(), 1, 0))}>明天</button>
+                    <button type="button" onClick={() => setTaskDateTo(nextMonday(Date.now()))}>下周一</button>
                     <button type="button" onClick={() => setTaskDuration(30)}>30 分钟</button>
                     <button type="button" onClick={() => setTaskDuration(60)}>1 小时</button>
                     <button type="button" onClick={() => setTaskDuration(120)}>2 小时</button>
@@ -739,21 +746,87 @@ export function CompanionAgenda({
                 </>
               ) : (
                 <>
-                  <div className="companion-agenda-quick">
-                    {QUICK_MINUTES.map((minutes) => (
-                      <button key={minutes} type="button" onClick={() => quickTarget(minutes)}>
-                        {minutes < 60 ? `${minutes} 分钟` : '1 小时'}
-                      </button>
-                    ))}
+                  <div className="companion-agenda-mode-switch" role="group" aria-label="倒计时设置方式">
+                    <button
+                      type="button"
+                      className={countdownMode === 'duration' ? 'is-active' : ''}
+                      onClick={() => setCountdownMode('duration')}
+                    >
+                      按持续时长
+                    </button>
+                    <button
+                      type="button"
+                      className={countdownMode === 'at' ? 'is-active' : ''}
+                      onClick={() => setCountdownMode('at')}
+                    >
+                      指定时间
+                    </button>
                   </div>
-                  <label className="companion-agenda-field">
-                    <span>目标时间</span>
-                    <input
-                      type="datetime-local"
-                      value={countdownTarget}
-                      onChange={(event) => setCountdownTarget(event.target.value)}
-                    />
-                  </label>
+                  {countdownMode === 'duration' ? (
+                    <>
+                      <div className="companion-agenda-duration" aria-label="倒计时时长">
+                        <span className="companion-agenda-duration-label">从现在起</span>
+                        <label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={365}
+                            value={durationDays}
+                            aria-label="倒计时天数"
+                            onChange={(event) => setDurationPart('days', event.target.value)}
+                          />
+                          <span>天</span>
+                        </label>
+                        <label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={23}
+                            value={durationHours}
+                            aria-label="倒计时小时"
+                            onChange={(event) => setDurationPart('hours', event.target.value)}
+                          />
+                          <span>小时</span>
+                        </label>
+                        <label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={59}
+                            value={durationMinutes}
+                            aria-label="倒计时分钟"
+                            onChange={(event) => setDurationPart('minutes', event.target.value)}
+                          />
+                          <span>分钟</span>
+                        </label>
+                      </div>
+                      <div className="companion-agenda-quick">
+                        {[15, 30, 60, 120, 1440].map((minutes) => (
+                          <button key={minutes} type="button" onClick={() => applyDurationPreset(minutes)}>
+                            {durationLabel(minutes)}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="companion-agenda-target-preview">
+                        将在 <strong>{friendlyDateTime(Date.now() + (durationDays * 1440 + durationHours * 60 + durationMinutes) * MINUTE, now)}</strong> 提醒你
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <label className="companion-agenda-field">
+                        <span>目标时间</span>
+                        <button type="button" className="companion-agenda-datetime" onClick={() => setPicker('countdownTarget')}>
+                          {friendlyDateTime(countdownTarget, now)}
+                        </button>
+                      </label>
+                      <div className="companion-agenda-quick">
+                        <button type="button" onClick={() => quickTimerTargetPreset('plus1h')}>1 小时后</button>
+                        <button type="button" onClick={() => quickTimerTargetPreset('plus3h')}>3 小时后</button>
+                        <button type="button" onClick={() => quickTimerTargetPreset('tomorrow9')}>明天 9:00</button>
+                        <button type="button" onClick={() => quickTimerTargetPreset('afterTomorrow9')}>后天 9:00</button>
+                      </div>
+                    </>
+                  )}
                 </>
               )}
               <div className="companion-agenda-fields">
@@ -1024,6 +1097,22 @@ export function CompanionAgenda({
       )}
 
       {statsOpen ? <CompanionAgendaStats onClose={() => setStatsOpen(false)} /> : null}
+      {picker ? (
+        <AgendaDateTimePicker
+          title={picker === 'taskStart' ? '任务开始时间' : picker === 'taskEnd' ? '任务结束时间' : '倒计时目标时间'}
+          value={picker === 'taskStart' ? taskStart : picker === 'taskEnd' ? taskEnd : countdownTarget}
+          onChange={(ts) => {
+            if (picker === 'taskStart') {
+              const duration = Math.max(MINUTE, taskEnd - taskStart);
+              setTaskStart(ts);
+              // 开始时间挪到结束之后时，结束时间按原时长顺延，避免保存时才报错。
+              if (ts + duration > taskEnd) setTaskEnd(ts + duration);
+            } else if (picker === 'taskEnd') setTaskEnd(ts);
+            else setCountdownTarget(ts);
+          }}
+          onClose={() => setPicker(null)}
+        />
+      ) : null}
     </div>
   );
 }

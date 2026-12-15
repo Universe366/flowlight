@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, BookOpen, ChevronLeft, ChevronRight, ExternalLink, Globe, History, Lightbulb, ListTree,
   MessageSquare, PanelRightClose, Plus, RefreshCw, Search, Send, Sparkles, Square, Trash2
 } from 'lucide-react';
 import type { ChatMessage, NoteWebState, PageInfo, WebReference } from '../../../shared/types';
 import { Markdown } from './Markdown';
-import { memoHeadings } from '../lib/memoMarkdown';
+import type { MemoOutlineItem } from '../lib/memoBlocks';
 
 type PanelTab = 'ai' | 'research' | 'outline';
 
@@ -60,9 +60,10 @@ interface Props {
   memoId: number;
   title: string;
   content: string;
-  selection: { start: number; end: number };
+  selectedText: string;
+  outline: MemoOutlineItem[];
   onInsert: (text: string) => void;
-  onJumpHeading: (line: number) => void;
+  onJumpHeading: (id: string) => void;
   onClose: () => void;
 }
 
@@ -70,7 +71,7 @@ interface Props {
  * 笔记侧栏：AI 助手（YOLO 式笔记上下文对话）、资料检索（联网搜索 + 内嵌网页）、大纲。
  * 对话沿用随身窗口的 chat IPC，网页沿用原生 WebContentsView，只是挂在笔记面板内。
  */
-export function MemoAssistantPanel({ memoId, title, content, selection, onInsert, onJumpHeading, onClose }: Props) {
+export function MemoAssistantPanel({ memoId, title, content, selectedText, outline, onInsert, onJumpHeading, onClose }: Props) {
   const [tab, setTab] = useState<PanelTab>('ai');
   const [lines, setLines] = useState<AiLine[]>(() => loadLines(memoId));
   const [input, setInput] = useState('');
@@ -95,9 +96,6 @@ export function MemoAssistantPanel({ memoId, title, content, selection, onInsert
   const [pageState, setPageState] = useState<NoteWebState>(EMPTY_WEB_STATE);
   const [address, setAddress] = useState('');
   const stageRef = useRef<HTMLDivElement | null>(null);
-
-  const headings = useMemo(() => memoHeadings(content), [content]);
-  const selectedText = selection.end > selection.start ? content.slice(selection.start, selection.end) : '';
 
   // 对话滚动到底部
   useEffect(() => {
@@ -499,13 +497,13 @@ export function MemoAssistantPanel({ memoId, title, content, selection, onInsert
 
       {tab === 'outline' ? (
         <div className="memo-outline">
-          {headings.length ? (
-            headings.map((heading, index) => (
+          {outline.length ? (
+            outline.map((heading) => (
               <button
-                key={index}
+                key={heading.id}
                 type="button"
                 className={'memo-outline-item level-' + heading.level}
-                onClick={() => onJumpHeading(heading.line)}
+                onClick={() => onJumpHeading(heading.id)}
               >
                 {heading.text}
               </button>

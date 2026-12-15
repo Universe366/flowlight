@@ -1,36 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, DragEvent } from 'react';
+import katex from 'katex';
 import {
-  ArrowLeft, Bold, Check, Code, Columns2, Eye, Heading2, Highlighter, ImagePlus, Italic, Link as LinkIcon,
-  List, ListTodo, Paperclip, PenLine, Pin, PinOff, Plus, Quote, Search, Sigma, Sparkles,
-  SquareCode, StickyNote, Table, Trash2, GitBranch
+  ArrowLeft, Bold, Check, Code, Columns2, GitBranch, Highlighter, ImagePlus, Italic, Link as LinkIcon,
+  Paperclip, Pin, PinOff, Plus, Search, Sigma, Sparkles, StickyNote, Strikethrough, Table, Trash2
 } from 'lucide-react';
 import type { MemoColor, MemoItem, MemoPatch } from '../../../shared/types';
-import { Markdown } from './Markdown';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MemoAssistantPanel } from './MemoAssistantPanel';
-import {
-  insertMemoCodeBlock,
-  insertMemoColumns,
-  insertMemoDiagram,
-  insertMemoFile,
-  insertMemoFormula,
-  insertMemoImage,
-  insertMemoLinkText,
-  insertMemoTable,
-  insertMemoText,
-  memoCharCount,
-  memoLineOffset,
-  memoPreviewText,
-  toggleMemoLinePrefix,
-  wrapMemoSelection
-} from '../lib/memoMarkdown';
-import type { MemoEdit } from '../lib/memoMarkdown';
+import { MemoWysiwygEditor } from './MemoWysiwygEditor';
+import type { MemoWysiwygHandle } from './MemoWysiwygEditor';
+import type { MemoOutlineItem, MemoTextBlockType } from '../lib/memoBlocks';
+import { memoCharCount, memoPreviewText } from '../lib/memoMarkdown';
 import '../memo.css';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-
-type ViewMode = 'live' | 'edit' | 'preview';
 
 const COLORS: Array<{ id: MemoColor; label: string }> = [
   { id: 'yellow', label: '黄' },
@@ -39,6 +23,18 @@ const COLORS: Array<{ id: MemoColor; label: string }> = [
   { id: 'green', label: '绿' },
   { id: 'purple', label: '紫' },
   { id: 'gray', label: '灰' }
+];
+
+const BLOCK_OPTIONS: Array<{ value: MemoTextBlockType; label: string }> = [
+  { value: 'paragraph', label: '正文' },
+  { value: 'h1', label: '标题 1' },
+  { value: 'h2', label: '标题 2' },
+  { value: 'h3', label: '标题 3' },
+  { value: 'bullet', label: '无序列表' },
+  { value: 'ordered', label: '有序列表' },
+  { value: 'task', label: '待办事项' },
+  { value: 'quote', label: '引用' },
+  { value: 'code', label: '代码块' }
 ];
 
 interface Draft {
@@ -73,11 +69,6 @@ function sortMemos(list: MemoItem[]): MemoItem[] {
   });
 }
 
-/** 默认就是实时预览（编辑 + 预览同屏），宽窗口左右分栏，窄窗口上下分栏。 */
-function defaultViewMode(): ViewMode {
-  return 'live';
-}
-
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -108,9 +99,10 @@ export function CompanionMemos() {
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<MemoItem | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>(defaultViewMode);
   const [sideOpen, setSideOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 720);
-  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [selectedText, setSelectedText] = useState('');
+  const [activeKind, setActiveKind] = useState<MemoTextBlockType | ''>('paragraph');
+  const [outline, setOutline] = useState<MemoOutlineItem[]>([]);
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [formulaText, setFormulaText] = useState('');
   const [linkOpen, setLinkOpen] = useState(false);
@@ -122,11 +114,9 @@ export function CompanionMemos() {
   const draftRef = useRef(draft);
   const skipSave = useRef(true);
   const saveTimer = useRef<number | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const previewRef = useRef<HTMLDivElement | null>(null);
+  const editorRef = useRef<MemoWysiwygHandle | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const pendingSelection = useRef<{ start: number; end: number }>({ start: 0, end: 0 });
 
   useEffect(() => {
     draftRef.current = draft;
@@ -217,7 +207,9 @@ export function CompanionMemos() {
     setLinkOpen(false);
     setDragging(false);
     setUploading('');
-    setSelection({ start: 0, end: 0 });
+    setSelectedText('');
+    setActiveKind('paragraph');
+    setOutline([]);
   };
 
   const openMemo = useCallback(
@@ -259,117 +251,35 @@ export function CompanionMemos() {
     setDraft((current) => ({ ...current, ...next }));
   }, []);
 
-  const currentSelection = useCallback((): { start: number; end: number } => {
-    const el = textareaRef.current;
-    if (!el) {
-      const length = draftRef.current.content.length;
-      return { start: length, end: length };
+  const insertFiles = useCallback(async (files: File[]) => {
+    if (!files.length) return;
+    const total = files.length;
+    let failure = '';
+    for (let index = 0; index < total; index += 1) {
+      const file = files[index];
+      setUploading(`正在插入 ${index + 1}/${total} 个文件…`);
+      try {
+        const base64 = await fileToBase64(file);
+        const asImage = Boolean(file.type && file.type.startsWith('image/')) && file.size <= MAX_IMAGE_BYTES;
+        if (asImage) {
+          const res = await window.bsub.memoAddImage?.(base64);
+          if (!res || !res.ok) { failure = res && !res.ok ? res.error : '图片保存失败'; continue; }
+          editorRef.current?.insertImage(res.data.url, imageAltOf(file));
+        } else {
+          const res = await window.bsub.memoAddFile?.(base64, file.name || '附件');
+          if (!res || !res.ok) { failure = res && !res.ok ? res.error : '附件保存失败'; continue; }
+          editorRef.current?.insertFile(res.data.url, res.data.name);
+        }
+      } catch (err) {
+        failure = (err as Error)?.message || '文件保存失败';
+      }
     }
-    return { start: el.selectionStart, end: el.selectionEnd };
+    setUploading('');
+    if (failure) setError(failure);
   }, []);
 
-  const syncSelection = useCallback(() => {
-    setSelection(currentSelection());
-  }, [currentSelection]);
-
-  const applyEdit = useCallback(
-    (edit: MemoEdit) => {
-      patch({ content: edit.value });
-      setSelection({ start: edit.start, end: edit.end });
-      setViewMode((mode) => (mode === 'preview' ? 'live' : mode));
-      window.requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(edit.start, edit.end);
-      });
-    },
-    [patch]
-  );
-
-  const wrap = useCallback(
-    (before: string, after: string, placeholder = '') => {
-      const { start, end } = currentSelection();
-      applyEdit(wrapMemoSelection(draftRef.current.content, start, end, before, after, placeholder));
-    },
-    [applyEdit, currentSelection]
-  );
-
-  const linePrefix = useCallback(
-    (prefix: string, pattern: RegExp) => {
-      const { start, end } = currentSelection();
-      applyEdit(toggleMemoLinePrefix(draftRef.current.content, start, end, prefix, pattern));
-    },
-    [applyEdit, currentSelection]
-  );
-
-  const insertBlock = useCallback(
-    (make: (value: string, start: number, end: number) => MemoEdit) => {
-      const { start, end } = currentSelection();
-      applyEdit(make(draftRef.current.content, start, end));
-    },
-    [applyEdit, currentSelection]
-  );
-
-  const insertFiles = useCallback(
-    async (files: File[]) => {
-      if (!files.length) return;
-      const total = files.length;
-      let content = draftRef.current.content;
-      let caret = Math.min(pendingSelection.current.end, content.length);
-      let failure = '';
-      for (let index = 0; index < files.length; index += 1) {
-        const file = files[index];
-        setUploading(`正在插入 ${index + 1}/${total} 个文件…`);
-        try {
-          const base64 = await fileToBase64(file);
-          const asImage = Boolean(file.type && file.type.startsWith('image/')) && file.size <= MAX_IMAGE_BYTES;
-          if (asImage) {
-            const res = await window.bsub.memoAddImage?.(base64);
-            if (!res || !res.ok) {
-              failure = res && !res.ok ? res.error : '图片保存失败';
-              continue;
-            }
-            const edit = insertMemoImage(content, caret, caret, res.data.url, imageAltOf(file));
-            content = edit.value;
-            caret = edit.start;
-          } else {
-            const res = await window.bsub.memoAddFile?.(base64, file.name || '附件');
-            if (!res || !res.ok) {
-              failure = res && !res.ok ? res.error : '附件保存失败';
-              continue;
-            }
-            const edit = insertMemoFile(content, caret, caret, res.data.url, res.data.name);
-            content = edit.value;
-            caret = edit.start;
-          }
-        } catch (err) {
-          failure = (err as Error)?.message || '文件保存失败';
-        }
-      }
-      setUploading('');
-      if (failure) setError(failure);
-      patch({ content });
-      setSelection({ start: caret, end: caret });
-      window.requestAnimationFrame(() => {
-        const el = textareaRef.current;
-        if (!el) return;
-        el.focus();
-        el.setSelectionRange(caret, caret);
-      });
-    },
-    [patch]
-  );
-
-  const pickImage = useCallback(() => {
-    pendingSelection.current = currentSelection();
-    imageInputRef.current?.click();
-  }, [currentSelection]);
-
-  const pickFile = useCallback(() => {
-    pendingSelection.current = currentSelection();
-    fileInputRef.current?.click();
-  }, [currentSelection]);
+  const pickImage = useCallback(() => imageInputRef.current?.click(), []);
+  const pickFile = useCallback(() => fileInputRef.current?.click(), []);
 
   const onFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -381,17 +291,16 @@ export function CompanionMemos() {
   );
 
   const onPaste = useCallback(
-    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    (event: ClipboardEvent<HTMLDivElement>) => {
       const files = Array.from(event.clipboardData?.items || [])
         .filter((item) => item.kind === 'file')
         .map((item) => item.getAsFile())
         .filter((file): file is File => Boolean(file));
       if (!files.length) return;
       event.preventDefault();
-      pendingSelection.current = currentSelection();
       void insertFiles(files);
     },
-    [currentSelection, insertFiles]
+    [insertFiles]
   );
 
   const onDrop = useCallback(
@@ -400,73 +309,47 @@ export function CompanionMemos() {
       const files = Array.from(event.dataTransfer?.files || []);
       if (!files.length) return;
       event.preventDefault();
-      pendingSelection.current = currentSelection();
       void insertFiles(files);
     },
-    [currentSelection, insertFiles]
+    [insertFiles]
   );
 
   const openFormula = useCallback(() => {
-    pendingSelection.current = currentSelection();
+    editorRef.current?.saveSelection();
     setLinkOpen(false);
     setFormulaText('');
     setFormulaOpen(true);
-  }, [currentSelection]);
+  }, []);
 
   const applyFormula = useCallback(
     (display: boolean) => {
-      const latex = formulaText;
-      if (!latex.trim()) return;
-      const { start, end } = pendingSelection.current;
+      if (!formulaText.trim()) return;
+      editorRef.current?.insertFormula(formulaText, display);
       setFormulaOpen(false);
       setFormulaText('');
-      applyEdit(insertMemoFormula(draftRef.current.content, start, end, latex, display));
     },
-    [applyEdit, formulaText]
+    [formulaText]
   );
 
   const openLink = useCallback(() => {
-    const { start, end } = currentSelection();
-    pendingSelection.current = { start, end };
+    editorRef.current?.saveSelection();
     setFormulaOpen(false);
-    setLinkText(draftRef.current.content.slice(start, end));
+    setLinkText(editorRef.current?.getSelectedText() || '');
     setLinkUrl('https://');
     setLinkOpen(true);
-  }, [currentSelection]);
+  }, []);
 
   const applyLink = useCallback(() => {
-    const { start, end } = pendingSelection.current;
+    editorRef.current?.insertLink(linkText, normalizeLinkUrl(linkUrl));
     setLinkOpen(false);
-    applyEdit(
-      insertMemoLinkText(
-        draftRef.current.content,
-        start,
-        end,
-        linkText,
-        normalizeLinkUrl(linkUrl)
-      )
-    );
-  }, [applyEdit, linkText, linkUrl]);
+  }, [linkText, linkUrl]);
 
-  const insertAiText = useCallback(
-    (text: string) => {
-      const { start, end } = currentSelection();
-      applyEdit(insertMemoText(draftRef.current.content, start, end, text));
-    },
-    [applyEdit, currentSelection]
-  );
+  const insertAiText = useCallback((text: string) => {
+    editorRef.current?.insertMarkdown(text);
+  }, []);
 
-  const jumpToHeading = useCallback((line: number) => {
-    const offset = memoLineOffset(draftRef.current.content, line);
-    setSelection({ start: offset, end: offset });
-    setViewMode((mode) => (mode === 'preview' ? 'live' : mode));
-    window.requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(offset, offset);
-      el.scrollTop = Math.max(0, line * 24);
-    });
+  const jumpToHeading = useCallback((id: string) => {
+    editorRef.current?.focusBlock(id);
   }, []);
 
   const openNoteByTitle = useCallback(
@@ -553,12 +436,7 @@ export function CompanionMemos() {
             <Sparkles size={13} />
             <span>助手</span>
           </button>
-          <button
-            type="button"
-            className={'memo-icon' + (draft.pinned ? ' is-active' : '')}
-            title={draft.pinned ? '取消置顶' : '置顶'}
-            onClick={() => void togglePin()}
-          >
+          <button type="button" className={'memo-icon' + (draft.pinned ? ' is-active' : '')} title={draft.pinned ? '取消置顶' : '置顶'} onClick={() => void togglePin()}>
             {draft.pinned ? <PinOff size={15} /> : <Pin size={15} />}
           </button>
           <button type="button" className="memo-icon danger" title="删除笔记" onClick={() => setRemoving(active)}>
@@ -577,6 +455,7 @@ export function CompanionMemos() {
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
+            onPaste={onPaste}
           >
             <div className="memo-colors">
               <div className="memo-swatches">
@@ -591,9 +470,7 @@ export function CompanionMemos() {
                   />
                 ))}
               </div>
-              <span className="memo-editor-hint">
-                {viewMode === 'live' ? '实时预览已开启' : viewMode === 'preview' ? '纯预览模式' : '纯编辑模式'}
-              </span>
+              <span className="memo-editor-hint">所见即所得 · 点哪写哪</span>
             </div>
             <input
               className="memo-title"
@@ -604,69 +481,49 @@ export function CompanionMemos() {
             />
 
             <div className="memo-toolbar" role="toolbar" aria-label="笔记工具栏">
+              <select
+                className="memo-block-select"
+                value={activeKind}
+                title="段落样式：正文 / 标题 / 列表 / 待办 / 引用 / 代码块"
+                aria-label="段落样式"
+                onChange={(event) => editorRef.current?.setBlockType(event.target.value as MemoTextBlockType)}
+              >
+                {activeKind === '' ? <option value="" disabled>当前块</option> : null}
+                {BLOCK_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
               <div className="memo-tool-group">
-                <button type="button" className="memo-tool" title="粗体" aria-label="粗体" onMouseDown={(event) => event.preventDefault()} onClick={() => wrap('**', '**', '粗体')}><Bold size={13} /></button>
-                <button type="button" className="memo-tool" title="斜体" aria-label="斜体" onMouseDown={(event) => event.preventDefault()} onClick={() => wrap('*', '*', '斜体')}><Italic size={13} /></button>
-                <button type="button" className="memo-tool" title="高亮" aria-label="高亮" onMouseDown={(event) => event.preventDefault()} onClick={() => wrap('==', '==', '高亮文字')}><Highlighter size={13} /></button>
-                <button type="button" className="memo-tool" title="标题" aria-label="标题" onMouseDown={(event) => event.preventDefault()} onClick={() => linePrefix('## ', /^#{1,6}\s+/)}><Heading2 size={13} /></button>
+                <button type="button" className="memo-tool" title="粗体" aria-label="粗体" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.applyFormat('bold')}><Bold size={13} /></button>
+                <button type="button" className="memo-tool" title="斜体" aria-label="斜体" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.applyFormat('italic')}><Italic size={13} /></button>
+                <button type="button" className="memo-tool" title="高亮" aria-label="高亮" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.applyFormat('highlight')}><Highlighter size={13} /></button>
+                <button type="button" className="memo-tool" title="删除线" aria-label="删除线" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.applyFormat('strike')}><Strikethrough size={13} /></button>
+                <button type="button" className="memo-tool" title="行内代码" aria-label="行内代码" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.applyFormat('code')}><Code size={13} /></button>
               </div>
               <div className="memo-tool-group">
-                <button type="button" className="memo-tool" title="列表" aria-label="列表" onMouseDown={(event) => event.preventDefault()} onClick={() => linePrefix('- ', /^\s{0,3}[-*+]\s+/)}><List size={13} /></button>
-                <button type="button" className="memo-tool" title="任务清单" aria-label="任务清单" onMouseDown={(event) => event.preventDefault()} onClick={() => linePrefix('- [ ] ', /^\s{0,3}[-*+]\s+\[[ xX]\]\s+/)}><ListTodo size={13} /></button>
-                <button type="button" className="memo-tool" title="引用" aria-label="引用" onMouseDown={(event) => event.preventDefault()} onClick={() => linePrefix('> ', /^\s{0,3}>\s?/)}><Quote size={13} /></button>
-              </div>
-              <div className="memo-tool-group">
-                <button type="button" className="memo-tool" title="行内代码" aria-label="行内代码" onMouseDown={(event) => event.preventDefault()} onClick={() => wrap('`', '`', '代码')}><Code size={13} /></button>
-                <button type="button" className="memo-tool" title="代码块" aria-label="代码块" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBlock((value, start, end) => insertMemoCodeBlock(value, start, end))}><SquareCode size={13} /></button>
                 <button type="button" className="memo-tool" title="链接" aria-label="链接" onMouseDown={(event) => event.preventDefault()} onClick={openLink}><LinkIcon size={13} /></button>
                 <button type="button" className="memo-tool" title="公式" aria-label="公式" onMouseDown={(event) => event.preventDefault()} onClick={openFormula}><Sigma size={13} /></button>
               </div>
               <div className="memo-tool-group">
                 <button type="button" className="memo-tool" title="插入图片" aria-label="插入图片" onMouseDown={(event) => event.preventDefault()} onClick={pickImage}><ImagePlus size={13} /></button>
                 <button type="button" className="memo-tool" title="插入文件" aria-label="插入文件" onMouseDown={(event) => event.preventDefault()} onClick={pickFile}><Paperclip size={13} /></button>
-                <button type="button" className="memo-tool" title="表格" aria-label="表格" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBlock(insertMemoTable)}><Table size={13} /></button>
-                <button type="button" className="memo-tool" title="分栏" aria-label="分栏" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBlock(insertMemoColumns)}><Columns2 size={13} /></button>
-                <button type="button" className="memo-tool" title="流程图" aria-label="流程图" onMouseDown={(event) => event.preventDefault()} onClick={() => insertBlock(insertMemoDiagram)}><GitBranch size={13} /></button>
-              </div>
-              <span className="memo-tool-spacer" />
-              <div className="memo-view-switch" role="group" aria-label="编辑与预览">
-                <button type="button" className={'memo-tool' + (viewMode === 'edit' ? ' is-active' : '')} title="纯编辑" aria-label="纯编辑" onClick={() => setViewMode('edit')}><PenLine size={13} /></button>
-                <button type="button" className={'memo-tool' + (viewMode === 'live' ? ' is-active' : '')} title="实时预览" aria-label="实时预览" onClick={() => setViewMode('live')}><Columns2 size={13} /></button>
-                <button type="button" className={'memo-tool' + (viewMode === 'preview' ? ' is-active' : '')} title="纯预览" aria-label="纯预览" onClick={() => setViewMode('preview')}><Eye size={13} /></button>
+                <button type="button" className="memo-tool" title="表格" aria-label="表格" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.insertTable()}><Table size={13} /></button>
+                <button type="button" className="memo-tool" title="分栏" aria-label="分栏" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.insertColumns()}><Columns2 size={13} /></button>
+                <button type="button" className="memo-tool" title="流程图" aria-label="流程图" onMouseDown={(event) => event.preventDefault()} onClick={() => editorRef.current?.insertDiagram()}><GitBranch size={13} /></button>
               </div>
             </div>
 
-            <div className={'memo-panes mode-' + viewMode}>
-              {viewMode !== 'preview' ? (
-                <textarea
-                  ref={textareaRef}
-                  className="memo-content"
-                  value={draft.content}
-                  placeholder="开始写笔记…支持 Markdown、图片、文件、公式、分栏与流程图，输入时右侧/下方实时预览，自动保存。"
-                  onChange={(event) => { patch({ content: event.target.value }); syncSelection(); }}
-                  onSelect={syncSelection}
-                  onKeyUp={syncSelection}
-                  onMouseUp={syncSelection}
-                  onPaste={onPaste}
-                  onScroll={() => {
-                    const el = textareaRef.current;
-                    const pane = previewRef.current;
-                    if (!el || !pane) return;
-                    const ratio = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
-                    pane.scrollTop = ratio * Math.max(0, pane.scrollHeight - pane.clientHeight);
-                  }}
-                  onBlur={() => void save()}
-                />
-              ) : null}
-              {viewMode !== 'edit' ? (
-                <div className="memo-preview-pane" ref={previewRef}>
-                  {draft.content.trim() ? (
-                    <Markdown content={draft.content} onOpenNote={(title) => void openNoteByTitle(title)} />
-                  ) : (
-                    <p className="memo-preview-empty">实时预览会显示在这里，开始输入即可看到效果。</p>
-                  )}
-                </div>
-              ) : null}
+            <div className="memo-wysiwyg-scroll">
+              <MemoWysiwygEditor
+                key={active.id}
+                ref={editorRef}
+                value={draft.content}
+                onChange={(content) => patch({ content })}
+                onSelectedTextChange={setSelectedText}
+                onActiveBlockChange={setActiveKind}
+                onOutlineChange={setOutline}
+                onOpenNote={(title) => void openNoteByTitle(title)}
+              />
             </div>
 
             <input
@@ -689,7 +546,7 @@ export function CompanionMemos() {
               <span>{memoCharCount(draft.content)} 字</span>
               {uploading ? <span>{uploading}</span> : null}
               <span className="memo-foot-spacer" />
-              <span>实时预览 · Ctrl+S 保存 · Esc 返回</span>
+              <span>所见即所得 · Ctrl+S 保存 · Esc 返回</span>
             </footer>
 
             {formulaOpen ? (
@@ -714,7 +571,7 @@ export function CompanionMemos() {
                 />
                 {formulaText.trim() ? (
                   <div className="memo-formula-preview">
-                    <Markdown content={'$$' + formulaText + '$$'} />
+                    <FormulaPreview latex={formulaText} />
                   </div>
                 ) : null}
                 <div className="memo-formula-actions">
@@ -745,14 +602,8 @@ export function CompanionMemos() {
                   placeholder="https://example.com"
                   onChange={(event) => setLinkUrl(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      applyLink();
-                    }
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      setLinkOpen(false);
-                    }
+                    if (event.key === 'Enter') { event.preventDefault(); applyLink(); }
+                    if (event.key === 'Escape') { event.preventDefault(); setLinkOpen(false); }
                   }}
                 />
                 <div className="memo-formula-actions">
@@ -771,7 +622,8 @@ export function CompanionMemos() {
               memoId={active.id}
               title={draft.title}
               content={draft.content}
-              selection={selection}
+              selectedText={selectedText}
+              outline={outline}
               onInsert={insertAiText}
               onJumpHeading={jumpToHeading}
               onClose={() => setSideOpen(false)}
@@ -819,7 +671,7 @@ export function CompanionMemos() {
             <StickyNote size={24} />
           </span>
           <strong>还没有笔记</strong>
-          <p>写一条带实时预览的笔记，支持图片、附件、公式、代码、分栏、高亮与流程图；还能在侧栏里让 AI 续写、联网查资料，笔记自动保存在本机。</p>
+          <p>像飞书文档一样直接点开就写：标题、正文、待办、代码、公式、表格、分栏和流程图都在同一个页面里所见即所得，还能在侧栏里让 AI 续写、联网查资料。</p>
           <button type="button" className="memo-new primary" onClick={() => void create()}>
             <Plus size={14} /> 新建笔记
           </button>
@@ -864,4 +716,13 @@ export function CompanionMemos() {
       ) : null}
     </div>
   );
+}
+
+/** 公式对话框里的即时预览：用 KaTeX 直接渲染，避免引入整个 Markdown 渲染器。 */
+function FormulaPreview({ latex }: { latex: string }) {
+  const html = useMemo(
+    () => katex.renderToString(latex, { displayMode: true, throwOnError: false, strict: 'ignore' }),
+    [latex]
+  );
+  return <div dangerouslySetInnerHTML={{ __html: html }} />;
 }

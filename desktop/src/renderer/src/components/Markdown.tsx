@@ -84,6 +84,8 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
         <span
           key={`${keyPrefix}-math-${index++}`}
           className={display ? 'math-block-inline' : 'math-inline'}
+          data-latex={expr}
+          data-display={display ? '1' : undefined}
           dangerouslySetInnerHTML={{
             __html: katex.renderToString(expr, {
               displayMode: display,
@@ -103,6 +105,7 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
             key={`${keyPrefix}-wiki-${index++}`}
             type="button"
             className="md-wikilink"
+            data-title={title}
             title={'打开笔记：' + title}
             onClick={() => options.onOpenNote?.(title)}
           >
@@ -179,6 +182,8 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
               key={`${keyPrefix}-file-${index++}`}
               type="button"
               className="md-file"
+              data-url={url}
+              data-name={link[1] || fileLabelFromUrl(url)}
               title={'打开附件：' + (link[1] || fileLabelFromUrl(url))}
               onClick={() => void window.bsub.memoOpenAsset?.(url)}
             >
@@ -211,6 +216,12 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
 
   if (last < text.length) nodes.push(text.slice(last));
   return nodes;
+}
+
+/** 只渲染行内 Markdown（供所见即所得编辑器把一行文本转成可编辑 HTML）。 */
+export function InlineMarkdown({ content }: { content: string }) {
+  // 编辑器需要把 [[笔记标题]] 渲染成可点击的链接节点；点击由编辑器根节点统一代理。
+  return <>{inline(content, 'inline', { onOpenNote: () => undefined })}</>;
 }
 
 function splitTableRow(line: string): string[] {
