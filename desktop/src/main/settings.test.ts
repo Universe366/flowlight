@@ -32,12 +32,12 @@ describe('设置的持久化字段', () => {
     fs.rmSync(state.dir, { recursive: true, force: true });
   });
 
-  it('毛玻璃默认关闭，用户手动打开后保留', () => {
+  it('液态玻璃默认开启，用户手动关闭后保留', () => {
     const initial = loadSettings();
-    expect(initial.general.uiGlass).toBe(false);
-    initial.general.uiGlass = true;
+    expect(initial.general.uiGlass).toBe(true);
+    initial.general.uiGlass = false;
     saveSettings(initial);
-    expect(loadSettings().general.uiGlass).toBe(true);
+    expect(loadSettings().general.uiGlass).toBe(false);
   });
 
   it('桌宠 / 搜索引擎保存后不会丢', () => {

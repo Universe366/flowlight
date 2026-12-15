@@ -5,6 +5,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import './styles.css';
 import './styles/modern.css';
 import './companion.css';
+import './styles/liquid-glass.css';
+import './styles/affordance.css';
 
 const PetWindow = lazy(() =>
   import('./PetWindow').then((module) => ({ default: module.PetWindow }))

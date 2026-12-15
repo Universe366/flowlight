@@ -1,10 +1,9 @@
-import { Minimize2, Pin, PinOff, X } from 'lucide-react';
+import { Pin, PinOff, X } from 'lucide-react';
 import appIcon from '../assets/app-icon.ico';
 
 interface TitleBarProps {
   pinned: boolean;
   onTogglePinned: () => void;
-  onDock: () => void;
   maximized: boolean;
   onToggleMaximize: () => void;
 }
@@ -38,7 +37,6 @@ function RestoreGlyph() {
 export function TitleBar({
   pinned,
   onTogglePinned,
-  onDock,
   maximized,
   onToggleMaximize
 }: TitleBarProps) {
@@ -54,14 +52,6 @@ export function TitleBar({
       <span className="app-titlebar-name">流光</span>
       <span className="app-titlebar-spacer" />
       <div className="app-titlebar-actions">
-        <button
-          type="button"
-          className="app-titlebar-btn"
-          title="收起为图标"
-          onClick={onDock}
-        >
-          <Minimize2 size={14} />
-        </button>
         <button
           type="button"
           className={`app-titlebar-btn${pinned ? ' is-active' : ''}`}

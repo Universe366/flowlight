@@ -757,11 +757,9 @@ export interface BsubApi extends TransferApi {
   openExternal(url: string): Promise<void>;
   openTransferWindow(): Promise<Result<boolean>>;
   openToolboxWindow(): Promise<Result<boolean>>;
-  dockWindow(): Promise<import('./types').Result<boolean>>;
   companionOpen(): Promise<import('./types').Result<boolean>>;
   companionOpenAgenda(): Promise<import('./types').Result<boolean>>;
   companionClose(): Promise<import('./types').Result<boolean>>;
-  petDockEvent(type: string, payload?: unknown): void;
   onPetDock(cb: (state: { enabled: boolean; offset: { x: number; y: number } }) => void): () => void;
   onPetDockOffset(cb: (offset: { x: number; y: number }) => void): () => void;
   companionRestoreMain(): Promise<import('./types').Result<boolean>>;

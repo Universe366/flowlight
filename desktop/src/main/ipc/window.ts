@@ -2,12 +2,9 @@ import { ipcMain } from 'electron';
 import type { Result } from '../../shared/types';
 import { failure, type IpcContext } from './shared';
 import { loadSettings, saveSettings } from '../settings';
-import { dispatchPetDockEvent } from '../edgeDock';
 
 /** 主窗口级别的小能力：置顶、最小化、最大化。 */
 export function registerWindowIpc(ctx: IpcContext): void {
-  ipcMain.on('pet:dock-event', (event, type: string) => dispatchPetDockEvent(event, type));
-
   ipcMain.handle('window:minimize', (): Result<boolean> => {
     try {
       const win = ctx.win;

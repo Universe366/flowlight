@@ -105,7 +105,7 @@ export function AppearanceGroup({ value, onChange }: Props) {
             checked={value.uiGlass !== false}
             onChange={(event) => onChange({ uiGlass: event.target.checked })}
           />
-          毛玻璃（半透明模糊）
+          液态玻璃（半透明模糊）
         </label>
         <div className="settings-hint">
           对侧栏、设置页、浮层与起始页生效；浏览器顶栏保持实色，避免和网页内容割裂。低配设备或文字发糊时可关闭。

@@ -1,15 +1,12 @@
-import { app, BrowserWindow, dialog, globalShortcut, Tray, nativeImage, nativeTheme, session } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, Tray, nativeTheme, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TabManager } from './tabs';
-import { EdgeDock } from './edgeDock';
 import {
   companionToggleDock,
   getCompanionWindow,
   openCompanionWindow,
   showCompanionAgenda,
-  setCompanionPresenceHandler,
-  setCompanionRestore,
   companionDockSnapshot,
   companionDockTo,
   setCompanionOpenInMainHandler as setCompanionOpenInMain,
@@ -124,7 +121,6 @@ if (process.env.BSUB_USER_DATA) {
 writeLog('startup.log', `boot packaged=${app.isPackaged} dataDir=${dataDirOverride || ''}`);
 
 let mainWindow: BrowserWindow | null = null;
-let edgeDock: EdgeDock | null = null;
 let tabManager: TabManager | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
@@ -295,45 +291,6 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
   });
 
   if (mainWindow) {
-    edgeDock?.dispose();
-    const dockIconPath =
-      resolveResource('extension/icons/icon128.png') || resolveResource('tray.png');
-    const dockIconDataUrl = dockIconPath
-      ? nativeImage.createFromPath(dockIconPath).toDataURL()
-      : '';
-    edgeDock = new EdgeDock({
-      win: mainWindow,
-      enabled: () => loadSettings().general.edgeDock !== false,
-      iconVisible: () => loadSettings().general.edgeDockIconVisible !== false,
-      iconOpacity: () => loadSettings().general.edgeDockIconOpacity ?? 0.55,
-      iconPeek: () => loadSettings().general.edgeDockIconPeek !== false,
-      doubleClickMain: () => loadSettings().general.edgeDockDoubleClick !== false,
-      iconDataUrl: dockIconDataUrl,
-      loadIconPosition: () => loadSettings().general.edgeDockIcon ?? null,
-      saveIconPosition: (position) => {
-        const settings = loadSettings();
-        settings.general.edgeDockIcon = position;
-        saveSettings(settings);
-      },
-      onActivate: () => {
-        recordUsage('icon.click');
-        openCompanionWindow();
-      },
-      onHideIcon: () => {
-        const settings = loadSettings();
-        settings.general.edgeDock = false;
-        settings.general.edgeDockIconVisible = false;
-        saveSettings(settings);
-        edgeDock?.dispose();
-        edgeDock = null;
-      }
-    });
-    setCompanionRestore(() => {
-      showWindow();
-      runWhenMainReady(() => edgeDock?.restoreToMain());
-    });
-    setTimeout(() => edgeDock?.showIconNow(), 600);
-    setTimeout(() => edgeDock?.showIconNow(), 2000);
     try {
       const okC = globalShortcut.register('Control+Alt+C', () => {
         if (!getCompanionWindow()) {
@@ -352,13 +309,8 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
         }
         openCompanionWindow();
       });
-      const okH = globalShortcut.register('Control+Alt+H', () => {
-        if (!edgeDock || !mainWindow) return;
-        if (mainWindow.isVisible()) void edgeDock.dock();
-        else edgeDock.restoreToMain();
-      });
-      if (!okC || !okH) {
-        writeLog('startup.log', `[hotkeys] register failed C=${okC} H=${okH}`);
+      if (!okC) {
+        writeLog('startup.log', `[hotkeys] register failed C=${okC}`);
       }
     } catch (error) {
       writeLog('startup.log', `[hotkeys] error ${(error as Error).message}`);
@@ -673,7 +625,6 @@ app
     installMemoProtocol();
     // 随身模式：启动只开随身窗口，主窗口延迟到第一次真正需要时再加载。
     const companionFirst = loadSettings().general.startSurface === 'companion';
-    setCompanionPresenceHandler((open) => edgeDock?.setSuppressed(open));
   setCompanionChatPrefill((text) => {
     openCompanionWindow();
     const win = getCompanionWindow();
@@ -707,12 +658,9 @@ app.on('before-quit', () => {
   if (reminderHelper) return;
   try {
     globalShortcut.unregister('Control+Alt+C');
-    globalShortcut.unregister('Control+Alt+H');
   } catch {
     // ignore
   }
-  edgeDock?.dispose();
-  edgeDock = null;
   writeLog('startup.log', 'before-quit');
   isQuitting = true;
   // 退出时视频还在播的话，恢复会话会“接着响”；先暂停所有标签的媒体。

@@ -9,7 +9,6 @@ describe('TitleBar', () => {
   it('置顶、最小化、最大化、关闭都回传动作', () => {
     const onTogglePinned = vi.fn();
     const onToggleMaximize = vi.fn();
-    const onDock = vi.fn();
     const minimizeWindow = vi.fn(() => Promise.resolve({ ok: true, data: true }));
     const requestClose = vi.fn(() => Promise.resolve());
     Object.defineProperty(window, 'bsub', {
@@ -21,7 +20,6 @@ describe('TitleBar', () => {
       <TitleBar
         pinned={false}
         onTogglePinned={onTogglePinned}
-        onDock={onDock}
         maximized={false}
         onToggleMaximize={onToggleMaximize}
       />
@@ -43,7 +41,6 @@ describe('TitleBar', () => {
       <TitleBar
         pinned
         onTogglePinned={onTogglePinned}
-        onDock={onDock}
         maximized
         onToggleMaximize={onToggleMaximize}
       />

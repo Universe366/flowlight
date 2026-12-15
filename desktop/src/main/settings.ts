@@ -177,11 +177,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
     disableGpuCompositing: false,
     forceAvc: false,
     bilibiliCompat: false,
-    edgeDock: true,
-    edgeDockIconVisible: true,
-    edgeDockIconOpacity: 0.55,
-    edgeDockIconPeek: true,
-    edgeDockDoubleClick: true,
     startSurface: 'companion',
     companionEdgeDock: true,
     companionDockEdge: 'right',
@@ -263,8 +258,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     density: 'comfortable',
     customCss: '',
     uiRadius: 14,
-    uiGlass: false,
-    uiGlassDefaultOffRev: 1,
+    uiGlass: true,
+    uiGlassDefaultOffRev: 2,
     uiMotion: true,
     download: {
       quality: 'best',
@@ -779,12 +774,12 @@ function normalize(input: unknown): AppSettings {
       base.general.uiRadius = Number.isFinite(uiRadius)
         ? Math.min(24, Math.max(6, Math.round(uiRadius)))
         : 14;
-      if (raw.general.uiGlassDefaultOffRev !== 1) {
-        // 老配置第一次升级：把默认的毛玻璃收掉一次，之后尊重用户自己的选择。
-        base.general.uiGlass = false;
-        base.general.uiGlassDefaultOffRev = 1;
+      if (raw.general.uiGlassDefaultOffRev !== 2) {
+        // 0.239 起默认启用液态玻璃；旧配置升级一次，之后尊重用户自己的选择。
+        base.general.uiGlass = true;
+        base.general.uiGlassDefaultOffRev = 2;
       } else {
-        base.general.uiGlass = raw.general.uiGlass === true;
+        base.general.uiGlass = raw.general.uiGlass !== false;
       }
       base.general.uiMotion = raw.general.uiMotion !== false;
       if (raw.general.download && typeof raw.general.download === 'object') {
@@ -987,14 +982,6 @@ function normalize(input: unknown): AppSettings {
     base.general.disableGpuCompositing = raw.general.disableGpuCompositing === true;
     base.general.forceAvc = raw.general.forceAvc === true;
     base.general.bilibiliCompat = raw.general.bilibiliCompat === true;
-    base.general.edgeDock = raw.general.edgeDock !== false;
-    base.general.edgeDockIconVisible = raw.general.edgeDockIconVisible !== false;
-    const opacity = Number(raw.general.edgeDockIconOpacity);
-    base.general.edgeDockIconOpacity = Number.isFinite(opacity)
-      ? Math.min(1, Math.max(0.3, Math.round(opacity * 100) / 100))
-      : 0.55;
-    base.general.edgeDockIconPeek = raw.general.edgeDockIconPeek !== false;
-    base.general.edgeDockDoubleClick = raw.general.edgeDockDoubleClick !== false;
     base.general.startSurface = raw.general.startSurface === 'main' ? 'main' : 'companion';
     base.general.companionEdgeDock = raw.general.companionEdgeDock !== false;
     const dockEdge = raw.general.companionDockEdge;
@@ -1040,10 +1027,6 @@ function normalize(input: unknown): AppSettings {
         width: Math.round(companionBounds.width),
         height: Math.round(companionBounds.height)
       };
-    }
-    const dockIcon = raw.general.edgeDockIcon;
-    if (dockIcon && Number.isFinite(dockIcon.x) && Number.isFinite(dockIcon.y)) {
-      base.general.edgeDockIcon = { x: Math.round(dockIcon.x), y: Math.round(dockIcon.y) };
     }
     // 书签栏默认开：老配置没这个字段也按开处理。
     base.general.bookmarkBar = raw.general.bookmarkBar !== false;

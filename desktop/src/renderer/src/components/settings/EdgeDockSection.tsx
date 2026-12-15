@@ -25,7 +25,6 @@ const VIEW_LABELS: Record<CompanionViewId, string> = Object.fromEntries(
 
 /** 随身窗口 + 贴边图标：同一时刻只出现一个边缘入口，用“使用方式”预设切换重心。 */
 export function EdgeDockSection({ value, onChange }: Props) {
-  const enabled = value.edgeDock !== false && value.edgeDockIconVisible !== false;
   const companionDock = value.companionEdgeDock !== false;
   const profile = usageProfileOf(value);
   const current = USAGE_PROFILES.find((item) => item.id === profile) || USAGE_PROFILES[2];
@@ -193,70 +192,12 @@ export function EdgeDockSection({ value, onChange }: Props) {
         </div>
       </SettingsSection>
 
-      <SettingsSection title="贴边图标" defaultOpen>
-        <div className="settings-group-desc">
-          桌面边缘常驻的小图标：单击打开随身窗口，双击展开主窗口，右键有更多操作。
-          随身窗口打开时图标自动让位。
-        </div>
-        <label className="settings-check">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(event) =>
-              onChange({
-                edgeDock: event.target.checked,
-                edgeDockIconVisible: event.target.checked
-              })
-            }
-          />
-          启用贴边图标
-        </label>
-        <div className="settings-hint">
-          关闭后会同时停用贴边功能和隐藏图标；随身窗口关闭后，图标是再次打开它的入口。
-        </div>
-        <label className="settings-range">
-          <span>闲置透明度</span>
-          <input
-            type="range"
-            min={30}
-            max={100}
-            step={5}
-            value={Math.round((value.edgeDockIconOpacity ?? 0.55) * 100)}
-            onChange={(event) =>
-              onChange({ edgeDockIconOpacity: Number(event.target.value) / 100 })
-            }
-          />
-          <span>{Math.round((value.edgeDockIconOpacity ?? 0.55) * 100)}%</span>
-        </label>
-        <label className="settings-check">
-          <input
-            type="checkbox"
-            checked={value.edgeDockIconPeek !== false}
-            onChange={(event) => onChange({ edgeDockIconPeek: event.target.checked })}
-          />
-          停在屏幕边缘时半隐藏图标
-        </label>
-        <label className="settings-check">
-          <input
-            type="checkbox"
-            checked={value.edgeDockDoubleClick !== false}
-            onChange={(event) => onChange({ edgeDockDoubleClick: event.target.checked })}
-          />
-          双击图标展开主窗口
-        </label>
-        <div className="settings-hint">
-          关闭双击后，双击与单击都只打开随身窗口；拖拽图标可换位置，位置会自动记住。
-        </div>
-      </SettingsSection>
-
       <SettingsSection title="交互说明" defaultOpen={false}>
         <ul className="settings-hint">
-          <li>图标单击：打开随身窗口（不再打开主窗口）。</li>
-          <li>图标双击：展开或收起主窗口（可在上面关闭）。</li>
-          <li>图标右键：打开随身窗口、展开/收起主窗口、隐藏贴边图标。</li>
-          <li>随身窗口贴边：拖动到屏幕边缘松手，或点标题栏「贴边」。</li>
+          <li>随身窗口是唯一的贴边入口：拖动到屏幕边缘松手，或点标题栏「贴边」。</li>
           <li>贴边收起后：鼠标移到细边呼出，移开收回；Ctrl+Alt+C 呼出/收起。</li>
           <li>标题栏关闭 = 收进细边；只有关掉「贴边收起」时才会真正关闭窗口。</li>
+          <li>顶部视图标签可拖动排序、右键隐藏；右上角「…」管理菜单可显示/隐藏视图。</li>
           <li>网页、对话都在同一个随身窗口里；资料库与设置仍从托盘或主窗口进入。</li>
         </ul>
       </SettingsSection>

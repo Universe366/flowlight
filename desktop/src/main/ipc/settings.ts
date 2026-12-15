@@ -45,7 +45,6 @@ import {
   settingsForExport,
   settingsSnapshot
 } from '../settings';
-import { refreshDockIcon } from '../edgeDock';
 import { companionUndock } from '../companion';
 import { recordUsage, usageStatsSnapshot } from '../usageStats';
 import { setTrackerBlockingEnabled } from '../trackerBlock';
@@ -307,7 +306,6 @@ export function registerSettingsIpc(ctx: IpcContext): void {
         ) {
           recordUsage('profile.change');
         }
-        refreshDockIcon();
         const snapshot = settingsSnapshot();
         ctx.send('settings:changed', snapshot);
         return { ok: true, data: snapshot };
@@ -324,7 +322,6 @@ export function registerSettingsIpc(ctx: IpcContext): void {
         const settings = loadSettings();
         settings.general.wizardDone = done === true;
         saveSettings(settings);
-        refreshDockIcon();
         const snapshot = settingsSnapshot();
         ctx.send('settings:changed', snapshot);
         return { ok: true, data: snapshot };
@@ -491,7 +488,6 @@ export function registerSettingsIpc(ctx: IpcContext): void {
     (_event, patch: { width?: number; position?: 'left' | 'right'; collapsed?: boolean }) => {
       try {
         setSidebarLayout(patch || {});
-        refreshDockIcon();
         const snapshot = settingsSnapshot();
         ctx.send('settings:changed', snapshot);
         return { ok: true, data: snapshot };

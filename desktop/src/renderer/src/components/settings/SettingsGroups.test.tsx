@@ -85,7 +85,7 @@ describe('GeneralSection', () => {
     expect(screen.queryByLabelText('界面圆角')).toBeNull();
     expect(screen.queryByLabelText('界面字号')).toBeNull();
     expect(screen.queryByLabelText('侧栏宽度')).toBeNull();
-    expect(screen.getByLabelText(/毛玻璃/)).toBeTruthy();
+    expect(screen.getByLabelText(/液态玻璃/)).toBeTruthy();
 
     fireEvent.click(screen.getByText('高级外观'));
     expect(screen.getByLabelText(/界面圆角/)).toBeTruthy();
@@ -93,10 +93,10 @@ describe('GeneralSection', () => {
     fireEvent.click(screen.getByLabelText('界面动效'));
   });
 
-  it('毛玻璃开关回传补丁', () => {
+  it('液态玻璃开关回传补丁', () => {
     const p = props();
     render(<Groups {...p} />);
-    fireEvent.click(screen.getByLabelText(/毛玻璃/));
+    fireEvent.click(screen.getByLabelText(/液态玻璃/));
     expect(p.onChange).toHaveBeenCalledWith({ uiGlass: false });
   });
 });

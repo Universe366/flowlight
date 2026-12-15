@@ -1597,18 +1597,6 @@ export interface AppSettings {
     forceAvc?: boolean;
     /** B 站兼容模式：播放时隐藏控制条，缓解该页的点击延迟（默认关） */
     bilibiliCompat?: boolean;
-    /** 贴边隐藏：拖到屏幕左右边缘后收起为小图标 */
-    edgeDock?: boolean;
-    /** 是否在桌面常驻显示贴边图标 */
-    edgeDockIconVisible?: boolean;
-    /** 图标闲置透明度（0.3–1） */
-    edgeDockIconOpacity?: number;
-    /** 停在屏幕边缘时半隐藏 */
-    edgeDockIconPeek?: boolean;
-    /** 双击图标展开主窗口（单击始终打开随身窗口） */
-    edgeDockDoubleClick?: boolean;
-    /** 贴边图标的最后一次位置（屏幕坐标） */
-    edgeDockIcon?: { x: number; y: number };
     /** 随身窗口最后一次位置与大小（贴边收起时记的是呼出位置） */
     companionBounds?: { x: number; y: number; width: number; height: number };
     /** 启动后先打开哪个窗口：主窗口 / 随身窗口 */

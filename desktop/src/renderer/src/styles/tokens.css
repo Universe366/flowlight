@@ -28,6 +28,8 @@
   --brand: #7c5cff;
   --brand-soft: #efebff;
   --brand-ink: #ffffff;
+  --brand-cyan: #22d3ee;
+  --brand-pink: #ff6b9a;
 
   /* 强调色：流光靛蓝（默认 custom；配色预设会覆写） */
   --accent: #4f5bff;
@@ -90,16 +92,16 @@
 
   /* 玻璃材质：外壳/浮层用透明，内容卡片用高不透明度保证可读性 */
   --glass-bg: color-mix(in srgb, var(--surface) 42%, transparent);
-  --glass-bg-strong: color-mix(in srgb, var(--surface) 58%, transparent);
-  --glass-bg-soft: color-mix(in srgb, var(--surface) 24%, transparent);
-  --glass-card: color-mix(in srgb, var(--surface) 66%, transparent);
-  --glass-overlay: color-mix(in srgb, var(--surface) 94%, transparent);
-  --glass-border: rgba(255, 255, 255, 0.7);
-  --glass-highlight: rgba(255, 255, 255, 0.85);
-  --glass-sheen: rgba(255, 255, 255, 0.32);
-  --glass-shadow: 0 24px 60px rgba(28, 25, 20, 0.12);
-  --glass-blur: 26px;
-  --glass-saturate: 1.65;
+  --glass-bg-strong: color-mix(in srgb, var(--surface) 56%, transparent);
+  --glass-bg-soft: color-mix(in srgb, var(--surface) 22%, transparent);
+  --glass-card: color-mix(in srgb, var(--surface) 68%, transparent);
+  --glass-overlay: color-mix(in srgb, var(--surface) 90%, transparent);
+  --glass-border: rgba(255, 255, 255, 0.76);
+  --glass-highlight: rgba(255, 255, 255, 0.92);
+  --glass-sheen: rgba(255, 255, 255, 0.42);
+  --glass-shadow: 0 24px 68px rgba(38, 45, 110, 0.16);
+  --glass-blur: 30px;
+  --glass-saturate: 1.85;
 
   /* 标签组配色：只用语义名，深浅色共用 */
   --group-blue: #4c8dff;
@@ -160,11 +162,11 @@
     --glass-bg-strong: color-mix(in srgb, var(--surface) 56%, transparent);
     --glass-bg-soft: color-mix(in srgb, var(--surface) 22%, transparent);
     --glass-card: color-mix(in srgb, var(--surface) 64%, transparent);
-    --glass-overlay: color-mix(in srgb, var(--surface) 94%, transparent);
-    --glass-border: rgba(255, 255, 255, 0.14);
-    --glass-highlight: rgba(255, 255, 255, 0.2);
-    --glass-sheen: rgba(255, 255, 255, 0.08);
-    --glass-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+    --glass-overlay: color-mix(in srgb, var(--surface) 90%, transparent);
+    --glass-border: rgba(255, 255, 255, 0.15);
+    --glass-highlight: rgba(255, 255, 255, 0.24);
+    --glass-sheen: rgba(255, 255, 255, 0.09);
+    --glass-shadow: 0 28px 78px rgba(0, 0, 0, 0.58);
     --group-blue: #6ea4ff;
     --group-green: #4fc48f;
     --group-red: #f06a61;

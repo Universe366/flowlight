@@ -1,5 +1,4 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
-import { dockMainWindow } from '../edgeDock';
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
@@ -82,11 +81,6 @@ export function registerBrowserIpc(ctx: IpcContext): void {
     ctx.tabs.closeGroup(String(id));
   });
   ipcMain.handle('tab:new', (_event, url?: string) => ctx.tabs.create(url));
-
-  ipcMain.handle('window:dock', (): Result<boolean> => {
-    dockMainWindow();
-    return { ok: true, data: true };
-  });
 
   // 独立窗口：普通 BrowserWindow（不走 WebContentsView 合成路径），
   // 用于绕开某些页面在视图里的合成卡顿。

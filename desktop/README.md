@@ -1,6 +1,6 @@
 # 流光 · 桌面端
 
-Windows 桌面端，内置浏览器 + 本地字幕/总结库 + AI 工作台。对外显示名「流光」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.239.0**。
+Windows 桌面端，内置浏览器 + 本地字幕/总结库 + AI 工作台。对外显示名「流光」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.240.0**。
 
 能力概览：
 
@@ -115,8 +115,8 @@ npm run dist
 
 | 文件 | 说明 |
 |---|---|
-| `release/liuguang-setup-0.239.0.exe` | NSIS 安装包，可选安装目录 |
-| `release/liuguang-0.239.0-win-x64-green.zip` | 绿色版，解压后进入目录双击 `流光.exe` |
+| `release/liuguang-setup-0.240.0.exe` | NSIS 安装包，可选安装目录 |
+| `release/liuguang-0.240.0-win-x64-green.zip` | 绿色版，解压后进入目录双击 `流光.exe` |
 | `release/latest.yml` | 自动更新元数据 |
 | `release/liuguang-extension-v2.20.18.zip` | 浏览器插件（由 CI 打包） |
 

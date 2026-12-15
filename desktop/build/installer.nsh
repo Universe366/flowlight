@@ -68,6 +68,32 @@ FunctionEnd
   FunctionEnd
 !macroend
 
+!macro customPageAfterChangeDir
+  Page custom bsubOptionsPageShow
+  Function bsubOptionsPageShow
+    !insertmacro MUI_HEADER_TEXT "准备安装 流光" "确认位置与数据说明"
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+      Abort
+    ${EndIf}
+
+    File /oname=$PLUGINSDIR\liuguang-options.bmp "${BUILD_RESOURCES_DIR}\installerWelcome.bmp"
+    ${NSD_CreateBitmap} 0 0 100% 68u ""
+    Pop $0
+    ${NSD_SetImage} $0 "$PLUGINSDIR\liuguang-options.bmp" $1
+
+    ${NSD_CreateLabel} 0 76u 100% 14u "程序位置：$INSTDIR"
+    Pop $0
+    ${NSD_CreateLabel} 0 92u 100% 14u "数据位置：$INSTDIR\data"
+    Pop $0
+    ${NSD_CreateLabel} 0 110u 100% 36u "卸载时默认彻底清理程序、数据、缓存与注册信息；可在卸载页取消勾选“同时删除本地数据”来保留个人数据。点击「安装」开始。"
+    Pop $0
+
+    nsDialogs::Show
+  FunctionEnd
+!macroend
+
 !macro customUnWelcomePage
   Var DeleteAppData
   Function un.bsubDeleteDataPageShow

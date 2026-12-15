@@ -40,55 +40,39 @@
 }
 
 .start-clean-wall-aurora .sc-background {
-  background:
-    radial-gradient(110% 90% at 12% 0%, #dfe9ff 0%, rgba(223, 233, 255, 0) 55%),
-    radial-gradient(90% 80% at 90% 8%, #dff3ea 0%, rgba(223, 243, 234, 0) 58%),
-    linear-gradient(180deg, #eef2f9 0%, #e3eaf4 100%);
+  background: #eef2ff;
 }
 
 .start-clean-dark.start-clean-wall-aurora .sc-background {
-  background:
-    radial-gradient(110% 90% at 12% 0%, #1b2438 0%, rgba(27, 36, 56, 0) 55%),
-    radial-gradient(90% 80% at 90% 8%, #122a28 0%, rgba(18, 42, 40, 0) 58%),
-    linear-gradient(180deg, #0d1016 0%, #090c12 100%);
+  background: #0c1020;
 }
 
 .start-clean-wall-midnight .sc-background {
-  background:
-    radial-gradient(80% 60% at 50% 0%, #223152 0%, rgba(34, 49, 82, 0) 60%),
-    linear-gradient(180deg, #0d1220 0%, #141b2e 55%, #0a0e17 100%);
+  background: #0d1220;
 }
 
 .start-clean-wall-paper .sc-background {
-  background: linear-gradient(180deg, #fcfbf8 0%, #f2efe8 100%);
+  background: #f5f6fb;
 }
 
 .start-clean-dark.start-clean-wall-paper .sc-background {
-  background: linear-gradient(180deg, #121110 0%, #0c0b0a 100%);
+  background: #0b0e16;
 }
 
 .start-clean-wall-mint .sc-background {
-  background:
-    radial-gradient(100% 80% at 20% 0%, #e8f8f1 0%, rgba(232, 248, 241, 0) 60%),
-    linear-gradient(180deg, #f4fbf8 0%, #e7f4ee 100%);
+  background: #edf8f3;
 }
 
 .start-clean-dark.start-clean-wall-mint .sc-background {
-  background:
-    radial-gradient(100% 80% at 20% 0%, #102a22 0%, rgba(16, 42, 34, 0) 60%),
-    linear-gradient(180deg, #0c1512 0%, #080d0b 100%);
+  background: #0c1512;
 }
 
 .start-clean-wall-peach .sc-background {
-  background:
-    radial-gradient(100% 80% at 80% 0%, #fdeee7 0%, rgba(253, 238, 231, 0) 60%),
-    linear-gradient(180deg, #fdf6f2 0%, #f7e9e2 100%);
+  background: #fdf6f2;
 }
 
 .start-clean-dark.start-clean-wall-peach .sc-background {
-  background:
-    radial-gradient(100% 80% at 80% 0%, #2a1a16 0%, rgba(42, 26, 22, 0) 60%),
-    linear-gradient(180deg, #14100e 0%, #0d0a09 100%);
+  background: #14100e;
 }
 
 .sc-veil {

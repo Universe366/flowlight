@@ -1,0 +1,174 @@
+/* Liquid Glass 视觉层（2026-12）
+   目标：统一使用纯色底 + 半透明玻璃面板；不使用任何渐变背景，避免不同区域深浅不一致。
+   关闭 uiGlass 时全部退回实色。 */
+
+:root[data-ui-glass='on'] html,
+:root[data-ui-glass='on'] body,
+:root[data-ui-glass='on'] #root {
+  background: var(--bg);
+}
+
+:root[data-ui-glass='on'] :is(
+  .app-shell,
+  .settings-page,
+  .companion,
+  .companion-agenda,
+  .companion-web,
+  .companion-chat,
+  .transfer,
+  .toolbox,
+  .memo,
+  .memo-doc
+) {
+  background: var(--bg);
+}
+
+/* 玻璃面板的统一材质：纯色半透明填充，不使用渐变。 */
+:root[data-ui-glass='on'] :is(
+  .app-titlebar,
+  .sidebar,
+  .address-bar,
+  .tab-strip,
+  .tab.is-active,
+  .settings-page-head,
+  .settings-sticky,
+  .settings-page-content .settings-section,
+  .settings-nav,
+  .settings-search-box,
+  .settings-guide,
+  .library-page-body > .panel,
+  .palette,
+  .confirm-card,
+  .task-drawer,
+  .chat-menu,
+  .address-suggest,
+  .wizard-card,
+  .settings-toast,
+  .sc-modal,
+  .sc-context,
+  .sc-engine-menu,
+  .sc-suggest,
+  .bookmark-bar-menu,
+  .tab-menu,
+  .tab-actions-menu,
+  .tab-preview,
+  .chat-model-menu,
+  .convert-format,
+  .compare-modal,
+  .reader-sheet,
+  .download-dialog,
+  .tab-group-dialog,
+  .synth-card,
+  .gs-panel,
+  .start-clean .sc-search-wrap,
+  .start-clean .sc-card,
+  .start-clean .sc-icon-btn,
+  .start-clean .sc-weather,
+  .companion-bar,
+  .companion-tabs,
+  .companion-address,
+  .companion-tabbar,
+  .companion-tablist,
+  .companion-tab,
+  .companion-tab.is-active,
+  .companion-agenda-bar,
+  .companion-agenda-item,
+  .companion-agenda-form,
+  .companion-line.assistant,
+  .companion-input,
+  .companion-dialog,
+  .companion-palette,
+  .companion-palette-item.is-active,
+  .transfer-bar,
+  .transfer-topbar,
+  .transfer-actionbar,
+  .toolbox-bar,
+  .toolbox-side,
+  .memo-bar,
+  .memo-side,
+  .memo-editor
+) {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(calc(var(--glass-blur) + 2px)) saturate(var(--glass-saturate));
+  box-shadow: var(--shadow-sm), inset 0 1px 0 var(--glass-highlight);
+}
+
+:root[data-ui-glass='on'] .companion-tabs button.is-active {
+  border-color: transparent;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+:root[data-ui-glass='on'] .companion-line.user {
+  background: var(--accent);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+:root[data-ui-glass='on'] .companion-address input {
+  background: transparent;
+  color: var(--text);
+}
+
+:root[data-ui-glass='on'] :is(
+  .companion-agenda-item,
+  .companion-agenda-form,
+  .companion-dialog,
+  .companion-palette,
+  .settings-search-box,
+  .toolbox-side
+) {
+  border-radius: var(--radius-card);
+}
+
+:root[data-ui-glass='on'] :is(.memo-bar, .toolbox-bar, .transfer-bar) {
+  border-bottom: 1px solid var(--glass-border);
+}
+
+/* 关闭液态玻璃：实色，去掉合成层。 */
+:root[data-ui-glass='off'] :is(
+  .app-titlebar,
+  .sidebar,
+  .address-bar,
+  .tab-strip,
+  .tab.is-active,
+  .settings-page-head,
+  .settings-sticky,
+  .settings-page-content .settings-section,
+  .settings-nav,
+  .settings-search-box,
+  .settings-guide,
+  .library-page-body > .panel,
+  .palette,
+  .confirm-card,
+  .task-drawer,
+  .chat-menu,
+  .address-suggest,
+  .start-clean .sc-search-wrap,
+  .start-clean .sc-card,
+  .start-clean .sc-icon-btn,
+  .start-clean .sc-weather,
+  .companion-bar,
+  .companion-tabs,
+  .companion-address,
+  .companion-tabbar,
+  .companion-tab,
+  .companion-agenda-bar,
+  .companion-agenda-item,
+  .companion-agenda-form,
+  .companion-line.assistant,
+  .companion-input,
+  .companion-dialog,
+  .companion-palette,
+  .transfer-bar,
+  .transfer-topbar,
+  .transfer-actionbar,
+  .toolbox-bar,
+  .toolbox-side,
+  .memo-bar,
+  .memo-side,
+  .memo-editor
+) {
+  backdrop-filter: none !important;
+}

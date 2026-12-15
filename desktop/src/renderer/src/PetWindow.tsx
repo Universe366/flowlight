@@ -1248,13 +1248,9 @@ ${result.data.text}`
           placeItems: 'center',
           userSelect: 'none'
         }}
-        onMouseEnter={() => window.bsub.petDockEvent?.('hover')}
-        onMouseLeave={() => window.bsub.petDockEvent?.('leave')}
         onMouseDown={(event) => {
           event.preventDefault();
-          window.bsub.petDockEvent?.('pointer-down', { x: event.screenX, y: event.screenY });
         }}
-        onMouseUp={() => window.bsub.petDockEvent?.('pointer-up')}
       >
         <div
           style={{

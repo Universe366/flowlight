@@ -939,12 +939,10 @@ const api: BsubApi = {
   openTransferWindow: () =>
     ipcRenderer.invoke('transfer:open-window') as Promise<Result<boolean>>,
   openToolboxWindow: () => ipcRenderer.invoke('toolbox:open') as Promise<Result<boolean>>,
-  dockWindow: () => ipcRenderer.invoke('window:dock') as Promise<Result<boolean>>,
   companionOpen: () => ipcRenderer.invoke('companion:open') as Promise<Result<boolean>>,
   companionOpenAgenda: () =>
     ipcRenderer.invoke('companion:open-agenda') as Promise<Result<boolean>>,
   companionClose: () => ipcRenderer.invoke('companion:close') as Promise<Result<boolean>>,
-  petDockEvent: (type: string, payload?: unknown) => ipcRenderer.send('pet:dock-event', type, payload),
   onPetDock: (cb: (state: { enabled: boolean; offset: { x: number; y: number } }) => void) =>
     on<{ enabled: boolean; offset: { x: number; y: number } }>('pet:dock', cb),
   onPetDockOffset: (cb: (offset: { x: number; y: number }) => void) =>

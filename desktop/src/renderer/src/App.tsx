@@ -1044,7 +1044,6 @@ export default function App() {
       <TitleBar
         pinned={alwaysOnTop}
         onTogglePinned={toggleAlwaysOnTop}
-        onDock={() => void window.bsub.dockWindow()}
         maximized={maximized}
         onToggleMaximize={() => {
           void window.bsub.toggleMaximizeWindow().then((result) => {

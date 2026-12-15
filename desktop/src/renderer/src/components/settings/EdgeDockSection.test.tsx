@@ -5,11 +5,6 @@ import type { AppSettings } from '../../../../shared/types';
 import { EdgeDockSection } from './EdgeDockSection';
 
 const value = {
-  edgeDock: true,
-  edgeDockIconVisible: true,
-  edgeDockIconOpacity: 0.55,
-  edgeDockIconPeek: true,
-  edgeDockDoubleClick: true,
   startSurface: 'main',
   companionEdgeDock: true,
   companionDockEdge: 'right'
@@ -17,23 +12,6 @@ const value = {
 
 describe('EdgeDockSection', () => {
   afterEach(cleanup);
-
-  it('主开关同时写 edgeDock 与 edgeDockIconVisible', () => {
-    const onChange = vi.fn();
-    render(<EdgeDockSection value={value} onChange={onChange} />);
-    fireEvent.click(screen.getByLabelText('启用贴边图标'));
-    expect(onChange).toHaveBeenCalledWith({
-      edgeDock: false,
-      edgeDockIconVisible: false
-    });
-  });
-
-  it('双击开关回传局部补丁', () => {
-    const onChange = vi.fn();
-    render(<EdgeDockSection value={value} onChange={onChange} />);
-    fireEvent.click(screen.getByLabelText('双击图标展开主窗口'));
-    expect(onChange).toHaveBeenCalledWith({ edgeDockDoubleClick: false });
-  });
 
   it('贴边收起草稿回传 companionEdgeDock', () => {
     const onChange = vi.fn();

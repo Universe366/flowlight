@@ -72,6 +72,7 @@ const StartPageClean = lazy(() =>
 );
 import { COMPANION_VIEW_DEFS, DEFAULT_COMPANION_VIEW_ORDER } from '../../shared/companionViews';
 import { parseObjectLink } from '../../shared/objectLinks';
+import appIcon from './assets/app-icon.ico';
 import { OBJECT_LINK_EVENT } from './lib/objectNavigation';
 import { applyAppearance } from './lib/appearance';
 import { playReminderChime } from './lib/reminderSound';
@@ -160,6 +161,9 @@ export function CompanionWindow() {
   const [viewOrder, setViewOrder] = useState<CompanionViewId[]>(DEFAULT_VIEW_ORDER);
   const [hiddenViews, setHiddenViews] = useState<CompanionViewId[]>([]);
   const [draggingView, setDraggingView] = useState<CompanionViewId | null>(null);
+  const [dragOverView, setDragOverView] = useState<{ id: CompanionViewId; after: boolean } | null>(null);
+  const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const viewMenuRef = useRef<HTMLDivElement>(null);
   const [dockState, setDockState] = useState<{
     docked: boolean;
     hidden: boolean;
@@ -336,6 +340,28 @@ export function CompanionWindow() {
 
   const visibleViews = viewOrder.filter((view) => !hiddenViews.includes(view));
   const topViews = visibleViews.length ? visibleViews : DEFAULT_VIEW_ORDER;
+  const orderedViews = [
+    ...viewOrder,
+    ...COMPANION_VIEW_DEFS.map((item) => item.id).filter((id) => !viewOrder.includes(id))
+  ];
+
+  useEffect(() => {
+    if (!viewMenuOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (viewMenuRef.current && !viewMenuRef.current.contains(event.target as Node)) {
+        setViewMenuOpen(false);
+      }
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setViewMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [viewMenuOpen]);
 
   useEffect(() => {
     if (!topViews.includes(tab)) setTab(topViews[0] || 'chat');
@@ -835,6 +861,17 @@ export function CompanionWindow() {
     });
   };
 
+  const toggleViewVisible = (id: CompanionViewId, visible: boolean) => {
+    const next = visible
+      ? hiddenViews.filter((item) => item !== id)
+      : [...hiddenViews, id];
+    if (viewOrder.every((item) => next.includes(item))) {
+      flash('至少保留一个视图');
+      return;
+    }
+    saveViews(viewOrder, next);
+  };
+
   const dropView = (targetId: CompanionViewId, event: React.DragEvent<HTMLButtonElement>) => {
     if (!draggingView || draggingView === targetId) return;
     event.preventDefault();
@@ -844,6 +881,7 @@ export function CompanionWindow() {
     const targetIndex = next.indexOf(targetId);
     next.splice(targetIndex + (after ? 1 : 0), 0, draggingView);
     setDraggingView(null);
+    setDragOverView(null);
     saveViews(next, hiddenViews);
   };
 
@@ -1105,27 +1143,102 @@ export function CompanionWindow() {
       <header className="companion-bar">
         <span className="companion-grip" title="按住这里拖动窗口" aria-hidden />
         <span className="companion-title">流光 · 随身</span>
-        <div className="companion-tabs">
-          {topViews.map((id, index) => {
-            const meta = VIEW_META[id];
-            const Icon = meta.icon;
-            return (
-              <button
-                key={id}
-                type="button"
-                draggable
-                title={`${meta.label}（Alt+${index + 1}，拖动可调整位置）`}
-                className={`${tab === id ? 'is-active' : ''}${draggingView === id ? ' is-dragging' : ''}`}
-                onDragStart={() => setDraggingView(id)}
-                onDragEnd={() => setDraggingView(null)}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => dropView(id, event)}
-                onClick={() => setTab(id)}
-              >
-                <Icon size={13} /> <span className="companion-tab-label">{meta.label}</span>
-              </button>
-            );
-          })}
+        <div className="companion-views" ref={viewMenuRef}>
+          <div className="companion-tabs">
+            {topViews.map((id, index) => {
+              const meta = VIEW_META[id];
+              const Icon = meta.icon;
+              const dropClass =
+                dragOverView?.id === id
+                  ? dragOverView.after
+                    ? ' is-drop-after'
+                    : ' is-drop-before'
+                  : '';
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  draggable
+                  title={`${meta.label}（Alt+${index + 1}，拖动排序，右键隐藏）`}
+                  className={`${tab === id ? 'is-active' : ''}${draggingView === id ? ' is-dragging' : ''}${dropClass}`}
+                  onDragStart={(event) => {
+                    setDraggingView(id);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', id);
+                  }}
+                  onDragEnd={() => {
+                    setDraggingView(null);
+                    setDragOverView(null);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!draggingView || draggingView === id) {
+                      setDragOverView(null);
+                      return;
+                    }
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setDragOverView({ id, after: event.clientX > rect.left + rect.width / 2 });
+                    event.dataTransfer.dropEffect = 'move';
+                  }}
+                  onDragLeave={(event) => {
+                    if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+                    setDragOverView((current) => (current?.id === id ? null : current));
+                  }}
+                  onDrop={(event) => dropView(id, event)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    if (topViews.length <= 1) {
+                      flash('至少保留一个视图');
+                      return;
+                    }
+                    if (!hiddenViews.includes(id)) saveViews(viewOrder, [...hiddenViews, id]);
+                  }}
+                  onClick={() => {
+                    setTab(id);
+                    setViewMenuOpen(false);
+                  }}
+                >
+                  <Icon size={13} /> <span className="companion-tab-label">{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="companion-action companion-view-manage"
+            title="显示 / 隐藏随身视图"
+            aria-label="管理随身视图"
+            aria-haspopup="menu"
+            aria-expanded={viewMenuOpen}
+            onClick={() => setViewMenuOpen((open) => !open)}
+          >
+            <MoreHorizontal size={13} />
+          </button>
+          {viewMenuOpen ? (
+            <div className="companion-view-menu" role="menu" aria-label="随身视图">
+              <div className="companion-view-menu-title">显示 / 隐藏视图</div>
+              {orderedViews.map((id) => {
+                const meta = VIEW_META[id];
+                const Icon = meta.icon;
+                const visible = !hiddenViews.includes(id);
+                return (
+                  <label key={id} className="companion-view-menu-item">
+                    <input
+                      type="checkbox"
+                      checked={visible}
+                      onChange={(event) => toggleViewVisible(id, event.target.checked)}
+                    />
+                    <Icon size={13} />
+                    <span>{meta.label}</span>
+                    {visible ? <span className="companion-view-menu-state">显示</span> : null}
+                  </label>
+                );
+              })}
+              <div className="companion-view-menu-note">
+                拖动上方标签可调整顺序，右键标签可快速隐藏。
+              </div>
+            </div>
+          ) : null}
         </div>
           <button
             type="button"
@@ -1220,7 +1333,9 @@ export function CompanionWindow() {
           >
             {lines.length === 0 && !stream ? (
               <div className="companion-welcome">
-                <div className="companion-logo">拾</div>
+                <div className="companion-logo">
+                  <img src={appIcon} alt="流光" />
+                </div>
                 <div className="companion-welcome-title">随身助手</div>
                 <div className="companion-welcome-sub">问一句、解释选中、看屏幕，都可以</div>
                 <div className="companion-suggestions">
