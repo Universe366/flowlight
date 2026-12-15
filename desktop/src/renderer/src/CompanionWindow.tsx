@@ -38,10 +38,10 @@ import {
 import type { AiPlatform, ChatConversation, ChatMessage, CompanionTabInfo, CompanionViewId, PageInfo, StoredChatMessage, WebReference } from '../../shared/types';
 import {
   SEARCH_ENGINES,
-  buildSearchUrl,
   isSearchEngineId,
   type SearchEngineId
 } from '../../shared/searchEngines';
+import { resolveBrowserInput } from '../../shared/browserInput';
 import { formatMediaRate } from '../../shared/media';
 import { hostOf } from './components/start/model';
 import { Markdown } from './components/Markdown';
@@ -1722,10 +1722,8 @@ export function CompanionWindow() {
               event.preventDefault();
               const raw = addressDraft.trim();
               if (!raw) return;
-              const isUrl =
-                /^https?:\/\//i.test(raw) || /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(raw);
-              const target = isUrl ? raw : buildSearchUrl(engine, raw, customEngine);
-              void window.bsub.companionOpenUrl?.(target);
+              const resolved = resolveBrowserInput(raw, { engine, customUrl: customEngine });
+              if (resolved) void window.bsub.companionOpenUrl?.(resolved.target);
             }}
           >
             <button

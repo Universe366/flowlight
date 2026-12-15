@@ -232,26 +232,34 @@ async function changeCategory(id: StorageCategoryId, toDefault: boolean): Promis
     target = storageCategoryDefaultPath(id);
     if (samePath(current, target)) return { canceled: false, path: target, moved: false };
   } else {
-    const picked = await dialog.showOpenDialog({
-      title: '选择「' + def.label + '」的保存位置',
-      defaultPath: path.dirname(current),
-      properties: ['openDirectory', 'createDirectory']
-    });
-    if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
-    target = path.resolve(picked.filePaths[0]);
+    // 自动化测试钩子：直接指定目标目录并跳过确认弹窗，用于跨盘迁移/降级验证。
+    const automationTarget = process.env.BSUB_STORAGE_PICK;
+    if (automationTarget) {
+      target = path.resolve(automationTarget);
+    } else {
+      const picked = await dialog.showOpenDialog({
+        title: '选择「' + def.label + '」的保存位置',
+        defaultPath: path.dirname(current),
+        properties: ['openDirectory', 'createDirectory']
+      });
+      if (picked.canceled || !picked.filePaths[0]) return { canceled: true };
+      target = path.resolve(picked.filePaths[0]);
+    }
     if (samePath(target, current)) throw new Error('新位置与当前位置相同，无需迁移。');
   }
-  const confirm = await dialog.showMessageBox({
-    type: 'question',
-    buttons: ['迁移并切换', '取消'],
-    defaultId: 0,
-    cancelId: 1,
-    noLink: true,
-    title: '更改存储位置',
-    message: '将「' + def.label + '」移动到新位置？',
-    detail: '当前：' + current + '\n新位置：' + target + '\n\n会先完整复制到新位置，校验并删除旧目录；迁移失败会保留旧数据。'
-  });
-  if (confirm.response !== 0) return { canceled: true };
+  if (!process.env.BSUB_STORAGE_PICK || toDefault) {
+    const confirm = await dialog.showMessageBox({
+      type: 'question',
+      buttons: ['迁移并切换', '取消'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      title: '更改存储位置',
+      message: '将「' + def.label + '」移动到新位置？',
+      detail: '当前：' + current + '\n新位置：' + target + '\n\n会先完整复制到新位置，校验并删除旧目录；迁移失败会保留旧数据。'
+    });
+    if (confirm.response !== 0) return { canceled: true };
+  }
   moveDirContents(current, target);
   const next = { ...config };
   if (samePath(target, storageCategoryDefaultPath(id))) delete next[id];

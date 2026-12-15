@@ -76,6 +76,7 @@ npm run pack                     # build + 同步插件 + NSIS，不发布
 | `BSUB_RESTORE_DIR` | 备份恢复目录 |
 | `BSUB_RESTORE_NO_RELAUNCH` | 恢复后不重启 |
 | `BSUB_RESTORE_SKIP_CHECK` | 跳过校验（仅测试） |
+| `BSUB_STORAGE_PICK` | 直接指定分类存储迁移目标目录并跳过确认弹窗（仅测试） |
 
 冒烟：`scripts/smoke.mjs` 用临时 userData + CDP，不会碰真实数据。
 
