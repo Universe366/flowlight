@@ -1,6 +1,6 @@
 # 流光 · 桌面端
 
-Windows 桌面端：随身优先的本地 AI 浏览器与笔记工作台（浏览器、字幕/转写、AI 对话、笔记/白板、任务、中转站、小工具）。对外显示名「流光 / Flowlight」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.244.0**。
+Windows 桌面端：随身优先的本地 AI 浏览器与笔记工作台（浏览器、字幕/转写、AI 对话、笔记/白板、任务、中转站、小工具）。对外显示名「流光 / Flowlight」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.244.1**。
 
 能力概览：
 
@@ -115,8 +115,8 @@ npm run dist
 
 | 文件 | 说明 |
 |---|---|
-| `release/flowlight-installer-0.244.0.exe` | 唯一的 Windows 安装包（自绘 WPF 界面，直接安装应用文件；由 `npm run pack` + `npm run build:installer-ui` 生成） |
-| `release/liuguang-0.244.0-win-x64-green.zip` | 绿色版，解压后进入目录双击 `流光.exe` |
+| `release/flowlight-installer-0.244.1.exe` | 唯一的 Windows 安装包（自绘 WPF 界面，直接安装应用文件；由 `npm run pack` + `npm run build:installer-ui` 生成） |
+| `release/liuguang-0.244.1-win-x64-green.zip` | 绿色版，解压后进入目录双击 `流光.exe` |
 | `release/latest.yml` | 自动更新元数据 |
 | `release/liuguang-extension-v2.20.18.zip` | 浏览器插件（由 CI 打包） |
 

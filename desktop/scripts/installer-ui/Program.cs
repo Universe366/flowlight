@@ -177,18 +177,14 @@ namespace FlowlightInstallerUi
                     }
                     var parent = Path.GetDirectoryName(destination);
                     if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
-                    entry.ExtractToFile(destination, true);
+                    ExtractEntryWithRetry(entry, destination);
                     if (progress != null && (index % 40 == 0 || index == total)) progress("正在复制文件 " + index + "/" + total + "…");
                 }
             }
             if (progress != null) progress("正在写入卸载程序与注册信息…");
             var uninstallerName = "Uninstall 流光.exe";
             var uninstallerPath = Path.Combine(installDir, uninstallerName);
-            using (var stream = OpenResource("flowlight-uninstaller.exe"))
-            using (var output = File.Create(uninstallerPath))
-            {
-                stream.CopyTo(output);
-            }
+            WriteResourceWithRetry("flowlight-uninstaller.exe", uninstallerPath);
             TryDelete(Path.Combine(installDir, "Uninstall 流光.inner.exe"));
             TryDelete(Path.Combine(installDir, "resources", "uninstall-helper.bin"));
             var appExe = Path.Combine(installDir, "流光.exe");
@@ -233,6 +229,52 @@ namespace FlowlightInstallerUi
             if (progress != null) progress("安装完成");
         }
 
+        private static void ExtractEntryWithRetry(ZipArchiveEntry entry, string destination)
+        {
+            Exception last = null;
+            for (var attempt = 0; attempt < 6; attempt += 1)
+            {
+                try
+                {
+                    if (File.Exists(destination))
+                    {
+                        var attributes = File.GetAttributes(destination);
+                        if ((attributes & FileAttributes.ReadOnly) != 0)
+                        {
+                            File.SetAttributes(destination, attributes & ~FileAttributes.ReadOnly);
+                        }
+                    }
+                    entry.ExtractToFile(destination, true);
+                    return;
+                }
+                catch (IOException ex) { last = ex; }
+                catch (UnauthorizedAccessException ex) { last = ex; }
+                System.Threading.Thread.Sleep(400);
+            }
+            throw new InvalidOperationException("无法写入安装文件（可能正在被流光占用或目录没有写入权限）：" + destination, last);
+        }
+
+        private static void WriteResourceWithRetry(string resourceSuffix, string destination)
+        {
+            Exception last = null;
+            for (var attempt = 0; attempt < 6; attempt += 1)
+            {
+                try
+                {
+                    using (var stream = OpenResource(resourceSuffix))
+                    using (var output = File.Create(destination))
+                    {
+                        stream.CopyTo(output);
+                    }
+                    return;
+                }
+                catch (IOException ex) { last = ex; }
+                catch (UnauthorizedAccessException ex) { last = ex; }
+                System.Threading.Thread.Sleep(400);
+            }
+            throw new InvalidOperationException("无法写入卸载程序（可能正在被占用或目录没有写入权限）：" + destination, last);
+        }
+
         private static string DetectExistingDirForSilent()
         {
             try
@@ -267,9 +309,13 @@ namespace FlowlightInstallerUi
         {
             try
             {
-                if (IsAppRunning()) CloseRunningApp();
+                if (IsAppRunning() && !CloseRunningApp())
+                {
+                    WriteLog(new InvalidOperationException("流光仍在运行，无法继续安装。"));
+                    return 1;
+                }
                 var dir = InstallDirFromArgs(args);
-                if (string.IsNullOrWhiteSpace(dir)) dir = DetectExistingDirForSilent();
+                if (string.IsNullOrWhiteSpace(dir)) dir = InstallerWindow.DetectExistingInstallDir();
                 if (string.IsNullOrWhiteSpace(dir))
                 {
                     var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -292,13 +338,15 @@ namespace FlowlightInstallerUi
 
         internal static void WriteLog(Exception ex)
         {
+            var text = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex.ToString() + Environment.NewLine;
             try
             {
                 var logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowlight");
                 Directory.CreateDirectory(logDir);
-                File.AppendAllText(Path.Combine(logDir, "installer.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex.ToString() + Environment.NewLine);
+                File.AppendAllText(Path.Combine(logDir, "installer.log"), text);
             }
             catch { }
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "flowlight-installer.log"), text); } catch { }
         }
     }
 
@@ -403,13 +451,17 @@ namespace FlowlightInstallerUi
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
         }
 
-        private static string DetectExistingInstallDir()
+        internal static string DetectExistingInstallDir()
         {
+            var running = RunningInstallDir();
+            if (running != null) return running;
             var existing = DetectFromUninstallRegistry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall");
             if (existing != null) return existing;
             existing = DetectFromUninstallRegistry(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall");
             if (existing != null) return existing;
             existing = DetectFromUninstallRegistry(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall");
+            if (existing != null) return existing;
+            existing = DetectFromShortcuts();
             if (existing != null) return existing;
 
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -431,6 +483,101 @@ namespace FlowlightInstallerUi
                 {
                     try { return Path.GetFullPath(candidate); } catch { }
                 }
+            }
+            existing = DetectFromLikelyDrives();
+            if (existing != null) return existing;
+            return null;
+        }
+
+        private static string DetectFromShortcuts()
+        {
+            try
+            {
+                var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                var links = new[]
+                {
+                    Path.Combine(desktop, "流光.lnk"),
+                    Path.Combine(desktop, "Flowlight.lnk"),
+                    Path.Combine(desktop, "拾字.lnk"),
+                    Path.Combine(programs, "流光.lnk"),
+                    Path.Combine(programs, "Flowlight.lnk"),
+                    Path.Combine(programs, "拾字.lnk")
+                };
+                var shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return null;
+                var shell = Activator.CreateInstance(shellType);
+                if (shell == null) return null;
+                foreach (var link in links)
+                {
+                    if (!File.Exists(link)) continue;
+                    try
+                    {
+                        var shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { link });
+                        if (shortcut == null) continue;
+                        var target = Convert.ToString(shortcut.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, shortcut, null));
+                        var dir = string.IsNullOrWhiteSpace(target) ? null : Path.GetDirectoryName(target);
+                        if (LooksLikeInstallDir(dir)) return Path.GetFullPath(dir);
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static string DetectFromLikelyDrives()
+        {
+            try
+            {
+                foreach (var drive in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        if (drive.DriveType != DriveType.Fixed && drive.DriveType != DriveType.Removable) continue;
+                        var root = drive.RootDirectory.FullName;
+                        var candidates = new[]
+                        {
+                            Path.Combine(root, "Flowlight"),
+                            Path.Combine(root, "流光"),
+                            Path.Combine(root, "software", "Flowlight"),
+                            Path.Combine(root, "software", "流光"),
+                            Path.Combine(root, "Program Files", "Flowlight"),
+                            Path.Combine(root, "Program Files (x86)", "Flowlight"),
+                            Path.Combine(root, "apps", "Flowlight")
+                        };
+                        foreach (var candidate in candidates)
+                        {
+                            if (LooksLikeInstallDir(candidate)) return Path.GetFullPath(candidate);
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static string RunningInstallDir()
+        {
+            var names = new[] { "流光", "Flowlight", "Shizi", "拾字", "liuguang" };
+            foreach (var name in names)
+            {
+                try
+                {
+                    foreach (var process in Process.GetProcessesByName(name))
+                    {
+                        try
+                        {
+                            var file = process.MainModule == null ? null : process.MainModule.FileName;
+                            var dir = string.IsNullOrWhiteSpace(file) ? null : Path.GetDirectoryName(file);
+                            if (LooksLikeInstallDir(dir)) return Path.GetFullPath(dir);
+                        }
+                        catch { }
+                        finally { process.Dispose(); }
+                    }
+                }
+                catch { }
             }
             return null;
         }
