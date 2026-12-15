@@ -201,10 +201,14 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-; 用浅色玻璃的自绘卸载器替换 electron-builder 默认卸载器，原卸载器保留为内部执行体。
+; 用浅色玻璃的自绘卸载器替换 electron-builder 默认卸载器。
+; 原 NSIS 卸载器改名为 resources\uninstall-helper.bin 作为内部执行体，
+; 这样安装目录里只显示一个卸载程序，旧版留下的 Uninstall *.inner.exe 也会清理掉。
 !macro customInstall
   Delete "$INSTDIR\Uninstall 流光.inner.exe"
-  Rename "$INSTDIR\${UNINSTALL_FILENAME}" "$INSTDIR\Uninstall 流光.inner.exe"
+  CreateDirectory "$INSTDIR\resources"
+  Delete "$INSTDIR\resources\uninstall-helper.bin"
+  Rename "$INSTDIR\${UNINSTALL_FILENAME}" "$INSTDIR\resources\uninstall-helper.bin"
   SetOutPath "$INSTDIR"
   File "/oname=${UNINSTALL_FILENAME}" "${BUILD_RESOURCES_DIR}\flowlight-uninstaller.exe"
 !macroend

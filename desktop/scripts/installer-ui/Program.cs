@@ -128,7 +128,8 @@ namespace FlowlightInstallerUi
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             UseLayoutRounding = true;
 
-            var existing = DetectExistingInstallDir();
+            var overrideDir = Environment.GetEnvironmentVariable("FLOWLIGHT_INSTALL_DIR");
+            var existing = string.IsNullOrWhiteSpace(overrideDir) ? DetectExistingInstallDir() : null;
             _existingInstallDetected = !string.IsNullOrEmpty(existing);
             _installDir = NormalizeInstallDir(existing ?? DefaultInstallDir());
 

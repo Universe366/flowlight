@@ -18,8 +18,7 @@ namespace FlowlightUninstallerUi
         public static int Main(string[] args)
         {
             var installDir = InstallDirFromArgs(args) ?? AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-            var inner = Path.Combine(installDir, "Uninstall 流光.inner.exe");
-            if (!File.Exists(inner)) inner = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Uninstall 流光.inner.exe");
+            var inner = FindInner(installDir);
 
             if (args.Any(a => string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)))
             {
@@ -30,6 +29,23 @@ namespace FlowlightUninstallerUi
             app.ShutdownMode = ShutdownMode.OnMainWindowClose;
             app.Run(new UninstallerWindow(installDir, inner));
             return 0;
+        }
+
+        internal static string FindInner(string installDir)
+        {
+            var baseDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+            var candidates = new[]
+            {
+                Path.Combine(installDir, "resources", "uninstall-helper.bin"),
+                Path.Combine(installDir, "Uninstall 流光.inner.exe"),
+                Path.Combine(baseDir, "resources", "uninstall-helper.bin"),
+                Path.Combine(baseDir, "Uninstall 流光.inner.exe")
+            };
+            foreach (var candidate in candidates)
+            {
+                if (File.Exists(candidate)) return candidate;
+            }
+            return candidates[0];
         }
 
         internal static string InstallDirFromArgs(string[] args)
