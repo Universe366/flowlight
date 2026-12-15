@@ -349,6 +349,34 @@ namespace FlowlightInstallerUi
             return false;
         }
 
+        internal static bool IsAppRunning()
+        {
+            var names = new[] { "流光", "Flowlight", "Shizi", "拾字", "liuguang" };
+            foreach (var name in names)
+            {
+                try
+                {
+                    var processes = Process.GetProcessesByName(name);
+                    foreach (var process in processes)
+                    {
+                        try
+                        {
+                            if (!process.HasExited) return true;
+                        }
+                        finally
+                        {
+                            process.Dispose();
+                        }
+                    }
+                }
+                catch
+                {
+                    // 枚举某个进程名失败时继续检查其他名称。
+                }
+            }
+            return false;
+        }
+
         private static string DefaultInstallDir()
         {
             var overrideDir = Environment.GetEnvironmentVariable("FLOWLIGHT_INSTALL_DIR");
@@ -624,6 +652,16 @@ namespace FlowlightInstallerUi
 
         private async Task StartInstallAsync()
         {
+            if (IsAppRunning())
+            {
+                MessageBox.Show(
+                    this,
+                    "流光正在运行，暂时不能安装。\n\n请先完全退出流光（包括主窗口、随身窗口和托盘图标），然后再点击安装。",
+                    "流光安装",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
             var dir = (_pathBox.Text ?? "").Trim().Trim('"');
             if (string.IsNullOrWhiteSpace(dir))
             {
