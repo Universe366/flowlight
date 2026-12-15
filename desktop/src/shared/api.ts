@@ -860,6 +860,8 @@ export interface BsubApi extends TransferApi {
   companionMenu(): Promise<import('./types').Result<boolean>>;
   companionAddressMenu(): Promise<import('./types').Result<boolean>>;
   companionDownloadsMenu(): Promise<import('./types').Result<boolean>>;
+  companionSettingsMenu(): Promise<import('./types').Result<boolean>>;
+  companionOpenSettings(): Promise<import('./types').Result<boolean>>;
   companionFind(text: string, forward?: boolean): Promise<import('./types').Result<boolean>>;
   companionFindStop(): Promise<import('./types').Result<boolean>>;
   onCompanionFindOpen(cb: () => void): () => void;

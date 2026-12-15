@@ -63,6 +63,36 @@ function normalizeUrl(raw: string): string {
   return url;
 }
 
+function showShortcutHelp(): void {
+  void dialog.showMessageBox({
+    type: 'info',
+    title: '随身窗口快捷键',
+    message: '随身窗口快捷键',
+    detail: [
+      'Ctrl+K 快捷命令面板',
+      'Alt+1…7 按顺序切换视图',
+      'Ctrl+T 新标签页 / Ctrl+W 关闭标签页',
+      'Ctrl+Tab、Ctrl+Shift+Tab 切换标签页',
+      'Ctrl+Shift+T 重新打开关闭的标签页',
+      'Ctrl+L 地址栏 / Ctrl+R 刷新 / Ctrl+F 查找',
+      'Ctrl+=/-/0 缩放，Ctrl+滚轮 也可缩放',
+      'Shift+←/→ 调播放倍速，F11 全屏',
+      '悬停贴边细边呼出，Ctrl+Alt+C 呼出/收起'
+    ].join('\n'),
+    buttons: ['知道了'],
+    noLink: true
+  });
+}
+
+const FONT_SCALE_PRESETS: Array<{ value: number; label: string }> = [
+  { value: 0.85, label: '85%' },
+  { value: 0.9, label: '90%' },
+  { value: 1, label: '100%（默认）' },
+  { value: 1.1, label: '110%' },
+  { value: 1.2, label: '120%' },
+  { value: 1.3, label: '130%' }
+];
+
 export function registerCompanionIpc(): void {
   ipcMain.handle('companion:open', () => {
     openCompanionWindow();
@@ -183,25 +213,12 @@ export function registerCompanionIpc(): void {
       },
       { type: 'separator' },
       {
+        label: '设置…',
+        click: () => showMainWindowWithEvent('app:open-settings', null)
+      },
+      {
         label: '快捷键说明',
-        click: () => {
-          void dialog.showMessageBox({
-            type: 'info',
-            title: '随身窗口快捷键',
-            message: '随身窗口快捷键',
-            detail: [
-              'Ctrl+T 新标签页 / Ctrl+W 关闭标签页',
-              'Ctrl+Tab、Ctrl+Shift+Tab 切换标签页',
-              'Ctrl+Shift+T 重新打开关闭的标签页',
-              'Ctrl+L 地址栏 / Ctrl+R 刷新 / Ctrl+F 查找',
-              'Ctrl+=/-/0 缩放，Ctrl+滚轮 也可缩放',
-              'Shift+←/→ 调播放倍速，F11 全屏',
-              '悬停贴边细边呼出，Ctrl+Alt+C 呼出/收起'
-            ].join('\n'),
-            buttons: ['知道了'],
-            noLink: true
-          });
-        }
+        click: () => showShortcutHelp()
       },
       { label: '退出拾字', click: () => app.quit() }
     ]);
@@ -219,19 +236,43 @@ export function registerCompanionIpc(): void {
     return ok(true);
   });
 
+  ipcMain.handle('companion:open-settings', () => {
+    showMainWindowWithEvent('app:open-settings', null);
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:settings-menu', () => {
+    const win = getCompanionWindow();
+    const current = loadSettings().general.sidebarFontScale || 1;
+    const menu = Menu.buildFromTemplate([
+      {
+        label: '字体大小',
+        submenu: FONT_SCALE_PRESETS.map((item) => ({
+          label: item.label,
+          type: 'radio' as const,
+          checked: Math.abs(current - item.value) < 0.001,
+          click: () => {
+            const settings = loadSettings();
+            settings.general.sidebarFontScale = item.value;
+            saveSettings(settings);
+            win?.webContents.send('companion:font-scale', item.value);
+          }
+        }))
+      },
+      { type: 'separator' },
+      { label: '快捷键说明', click: () => showShortcutHelp() },
+      { label: '打开完整设置…', click: () => showMainWindowWithEvent('app:open-settings', null) },
+      { label: '打开主窗口', click: () => showMainWindow() }
+    ]);
+    menu.popup({ window: win || undefined });
+    return ok(true);
+  });
+
   ipcMain.handle('companion:font-menu', () => {
     const win = getCompanionWindow();
     const current = loadSettings().general.sidebarFontScale || 1;
-    const presets: Array<{ value: number; label: string }> = [
-      { value: 0.85, label: '85%' },
-      { value: 0.9, label: '90%' },
-      { value: 1, label: '100%（默认）' },
-      { value: 1.1, label: '110%' },
-      { value: 1.2, label: '120%' },
-      { value: 1.3, label: '130%' }
-    ];
     const menu = Menu.buildFromTemplate(
-      presets.map((item) => ({
+      FONT_SCALE_PRESETS.map((item) => ({
         label: item.label,
         type: 'radio' as const,
         checked: Math.abs(current - item.value) < 0.001,

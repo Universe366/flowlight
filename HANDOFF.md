@@ -25,6 +25,7 @@
 - 随身网页地址栏新增下载按钮与正在下载数量角标，点击打开「最近下载 / 打开下载文件夹 / 打开主窗口」原生菜单（`companion:downloads-menu`）；
 - 随身网页「更多」菜单新增「在主窗口中打开当前页」（`openActiveCompanionInMain`），与主窗口标签的「收进随身」形成双向流转；
 - 主窗口新增通用事件通道 `setMainWindowMessenger` / `showMainWindowWithEvent`；随身地址栏的「最近访问与收藏」和下载菜单可直接打开主窗口的历史/书签/下载管理面板（`app:open-hub` 上下文跳转）；
+- 随身顶栏字体按钮改为齿轮快捷设置：字体大小子菜单、快捷键说明、打开完整设置（跳到主窗口设置页）、打开主窗口；「更多」菜单新增「设置…」；快捷命令面板新增「打开设置」；新 IPC `companion:settings-menu` / `companion:open-settings`；
 - 验证：npm run check（228 文件 / 1240 用例，1 跳过）、npm run build、npm run smoke；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 

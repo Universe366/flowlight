@@ -26,6 +26,7 @@ import {
   RotateCw,
   Search,
   Send,
+  Settings,
   Sparkles,
   Square,
   StickyNote,
@@ -987,6 +988,8 @@ export function CompanionWindow() {
     } else if (action === 'new-chat') {
       setTab('chat');
       void newChat();
+    } else if (action === 'open-settings') {
+      void window.bsub.companionOpenSettings?.();
     } else if (action === 'main-window') {
       void window.bsub.companionRestoreMain?.();
     } else if (action === 'toggle-pin') {
@@ -1059,12 +1062,12 @@ export function CompanionWindow() {
           </button>
           <button
             type="button"
-            className="companion-font-btn"
-            title={`字体大小（当前 ${Math.round(fontScale * 100)}%）`}
-            aria-label="字体大小"
-            onClick={() => void window.bsub.companionFontMenu?.()}
+            className="companion-action"
+            title="快捷设置（字体 / 快捷键 / 完整设置）"
+            aria-label="快捷设置"
+            onClick={() => void window.bsub.companionSettingsMenu?.()}
           >
-            A
+            <Settings size={14} />
           </button>
         <button
           className={`companion-action${pinned ? ' is-active' : ''}`}

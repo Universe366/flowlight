@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import {
-  FolderArchive, Globe2, House, ListChecks, MessageSquare, Pencil, Pin, Plus, Search, StickyNote, Timer, Wrench
+  FolderArchive, Globe2, House, ListChecks, MessageSquare, Pencil, Pin, Plus, Search, Settings, StickyNote, Timer, Wrench
 } from 'lucide-react';
 import type { AgendaItem, CompanionViewId, MemoItem } from '../../../shared/types';
 import { memoPreviewText } from '../lib/memoMarkdown';
 
-export type PaletteAction = 'new-note' | 'new-task' | 'new-countdown' | 'new-chat' | 'main-window' | 'toggle-pin';
+export type PaletteAction = 'new-note' | 'new-task' | 'new-countdown' | 'new-chat' | 'main-window' | 'toggle-pin' | 'open-settings';
 
 interface PaletteView {
   id: CompanionViewId;
@@ -92,6 +92,7 @@ export function CompanionCommandPalette({
       { id: 'new-countdown', label: '新建倒计时', hint: '到点提醒', icon: Timer },
       { id: 'new-chat', label: '新建对话', hint: '开始一段新的随身对话', icon: MessageSquare },
       { id: 'toggle-pin', label: pinned ? '取消窗口置顶' : '窗口置顶', hint: '让随身窗口总在最前', icon: Pin },
+      { id: 'open-settings', label: '打开设置', hint: '完整设置中心', icon: Settings },
       { id: 'main-window', label: '打开主窗口', hint: '资料库 / 设置 / 插件', icon: House }
     ];
     actions.forEach((action) => {
