@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Cloud, Download, FolderOpen, RefreshCw, Upload } from 'lucide-react';
+import type { StorageCategoryId, StorageCategoryInfo } from '../../../../shared/types';
 import { SettingsSection } from './SettingsSection';
 import { askConfirm } from '../ui/confirm';
+
+function formatStorageSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  if (bytes < 1024 * 1024 * 1024) return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  return (bytes / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+}
 
 interface DataBackupSectionProps {
   dataDir: string;
@@ -32,6 +41,77 @@ export function DataBackupSection({
   const [syncFolder, setSyncFolder] = useState('');
   const [syncHint, setSyncHint] = useState('');
   const [syncBusy, setSyncBusy] = useState(false);
+  const [categories, setCategories] = useState<StorageCategoryInfo[]>([]);
+  const [storageBusy, setStorageBusy] = useState('');
+  const [storageHint, setStorageHint] = useState('');
+
+  const loadCategories = async () => {
+    try {
+      const result = await window.bsub?.storageCategories?.();
+      if (result?.ok) setCategories(result.data);
+    } catch {
+      // 旧版 preload 没有该 API 时忽略
+    }
+  };
+
+  useEffect(() => {
+    void loadCategories();
+  }, []);
+
+  const changeCategory = async (id: StorageCategoryId) => {
+    setStorageBusy(id);
+    setStorageHint('');
+    try {
+      const result = await window.bsub?.changeStorageCategory?.(id);
+      if (result?.ok) {
+        if (!result.data.canceled) {
+          setStorageHint('已更改存储位置');
+          await loadCategories();
+        }
+      } else if (result && !result.ok) {
+        setStorageHint('更改失败：' + result.error);
+      }
+    } catch (error) {
+      setStorageHint('更改失败：' + ((error as Error)?.message || '未知错误'));
+    } finally {
+      setStorageBusy('');
+    }
+  };
+
+  const resetCategory = async (id: StorageCategoryId) => {
+    setStorageBusy(id);
+    setStorageHint('');
+    try {
+      const result = await window.bsub?.resetStorageCategory?.(id);
+      if (result?.ok) {
+        if (!result.data.canceled) {
+          setStorageHint('已恢复到默认位置');
+          await loadCategories();
+        }
+      } else if (result && !result.ok) {
+        setStorageHint('恢复失败：' + result.error);
+      }
+    } catch (error) {
+      setStorageHint('恢复失败：' + ((error as Error)?.message || '未知错误'));
+    } finally {
+      setStorageBusy('');
+    }
+  };
+
+  const clearCache = async () => {
+    setStorageBusy('cache');
+    try {
+      const result = await window.bsub?.clearStorageCache?.();
+      if (result?.ok) {
+        setStorageHint('已清理缓存，释放 ' + formatStorageSize(result.data.freed));
+        await loadCategories();
+      } else if (result && !result.ok) {
+        setStorageHint('清理失败：' + result.error);
+      }
+    } finally {
+      setStorageBusy('');
+    }
+  };
 
   useEffect(() => {
     void window.bsub.getSettings().then((response) => {
@@ -114,6 +194,51 @@ export function DataBackupSection({
             当前数据在系统盘（C 盘）。建议点「更改位置」迁移到 D 盘或移动硬盘；迁移会复制数据并在新进程启动后清空旧目录。
           </div>
         ) : null}
+      <div className="settings-label">分类存储位置</div>
+      <div className="settings-hint">
+        默认全部在数据目录下；图片附件、中转站、运行时与模型、下载、缓存可以分别迁到其他磁盘。迁移会复制并校验后删除旧目录。
+      </div>
+      {categories.map((category) => (
+        <div key={category.id} className="storage-category">
+          <div className="storage-category-head">
+            <strong>{category.label}</strong>
+            <span>{formatStorageSize(category.size)} · {category.custom ? '自定义位置' : '默认位置'}</span>
+          </div>
+          <div className="settings-hint">{category.description}</div>
+          <div className="settings-path" title={category.path}>{category.path}</div>
+          <div className="settings-inline">
+            <button
+              type="button"
+              className="mini-btn"
+              disabled={storageBusy === category.id}
+              onClick={() => void changeCategory(category.id)}
+            >
+              <FolderOpen size={12} /> {storageBusy === category.id ? '迁移中…' : '更改位置'}
+            </button>
+            {category.custom ? (
+              <button
+                type="button"
+                className="mini-btn"
+                disabled={storageBusy === category.id}
+                onClick={() => void resetCategory(category.id)}
+              >
+                恢复默认
+              </button>
+            ) : null}
+            {category.id === 'cache' ? (
+              <button
+                type="button"
+                className="mini-btn"
+                disabled={storageBusy === category.id}
+                onClick={() => void clearCache()}
+              >
+                清理缓存
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ))}
+      {storageHint ? <div className="settings-hint">{storageHint}</div> : null}
       <div className="settings-row">
         <span>数据库</span>
         <code>{dataDir}\library.db</code>

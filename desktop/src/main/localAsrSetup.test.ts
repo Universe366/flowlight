@@ -39,12 +39,12 @@ describe('本地 ASR 下载配置', () => {
 
   it('模型路径落在数据目录下', () => {
     expect(localModelPath('base')).toBe(
-      path.join(state.dir, 'models', 'whisper', 'ggml-base.bin')
+      path.join(state.dir, 'runtime', 'models', 'whisper', 'ggml-base.bin')
     );
   });
 
   it('状态只报告已存在且大小正确的模型', () => {
-    const dir = path.join(state.dir, 'models', 'whisper');
+    const dir = path.join(state.dir, 'runtime', 'models', 'whisper');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'ggml-tiny.bin'), Buffer.alloc(10));
     const status = localAsrStatus();
@@ -56,7 +56,7 @@ describe('本地 ASR 下载配置', () => {
   });
 
   it('未完成的下载计入占用，删除时一并清理', () => {
-    const dir = path.join(state.dir, 'models', 'whisper');
+    const dir = path.join(state.dir, 'runtime', 'models', 'whisper');
     const file = path.join(dir, 'ggml-base.bin');
     fs.writeFileSync(`${file}.download`, Buffer.alloc(1024));
     const status = localAsrStatus();

@@ -5177,6 +5177,25 @@ html[data-density='compact'] .chat-history-row {
   user-select: text;
 }
 
+.storage-category {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 4px 0 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.storage-category-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.storage-category-head strong { font-size: var(--fs-sm); font-weight: 600; }
+.storage-category-head span { flex: none; color: var(--muted); font-size: var(--fs-xs); }
+
 .settings-message {
   font-size: var(--fs-xs);
   padding: 4px 2px;

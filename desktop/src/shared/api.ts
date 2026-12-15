@@ -84,6 +84,9 @@ import type {
   SaveTextResult,
   WhiteboardMeta,
   WhiteboardRecord,
+  StorageCategoryId,
+  StorageCategoryInfo,
+  StorageCategoryChangeResult,
   LibraryIngestPayload,
   LibraryIngestResult,
   LibraryList,
@@ -1188,6 +1191,12 @@ export interface BsubApi extends TransferApi {
   whiteboardMinimize(): Promise<Result<boolean>>;
   whiteboardMaximizeToggle(): Promise<Result<boolean>>;
   whiteboardClose(): Promise<Result<boolean>>;
+
+  /** 分类存储位置：媒体 / 中转站 / 运行时 / 下载 / 缓存 */
+  storageCategories(): Promise<Result<StorageCategoryInfo[]>>;
+  changeStorageCategory(id: StorageCategoryId): Promise<Result<StorageCategoryChangeResult>>;
+  resetStorageCategory(id: StorageCategoryId): Promise<Result<StorageCategoryChangeResult>>;
+  clearStorageCache(): Promise<Result<{ freed: number }>>;
   onWhiteboardMaximized(cb: (maximized: boolean) => void): () => void;
 
   zoomIn(): Promise<void>;

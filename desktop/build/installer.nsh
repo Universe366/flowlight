@@ -94,6 +94,32 @@ FunctionEnd
   RMDir /r "$INSTDIR\data\.tmp"
 
   ${If} $DeleteAppData == "1"
+    ; 中转站自定义副本目录指针（data\transfer\storage.txt）与分类存储自定义路径列表。
+    IfFileExists "$INSTDIR\data\transfer\storage.txt" 0 bsubNoTransferPtr
+      FileOpen $0 "$INSTDIR\data\transfer\storage.txt" r
+      FileRead $0 $1
+      FileClose $0
+      ${TrimNewLines} "$1" $1
+      StrLen $2 $1
+      ${If} $2 > 3
+        RMDir /r "$1"
+      ${EndIf}
+    bsubNoTransferPtr:
+    IfFileExists "$APPDATA\shizi-uninstall-paths.txt" 0 bsubNoCategoryPaths
+      FileOpen $0 "$APPDATA\shizi-uninstall-paths.txt" r
+      bsubCategoryLoop:
+        FileRead $0 $1
+        StrCmp $1 "" bsubCategoryDone
+        ${TrimNewLines} "$1" $1
+        StrLen $2 $1
+        ${If} $2 > 3
+          RMDir /r "$1"
+        ${EndIf}
+        Goto bsubCategoryLoop
+      bsubCategoryDone:
+      FileClose $0
+    bsubNoCategoryPaths:
+    Delete "$APPDATA\shizi-uninstall-paths.txt"
     ; 新版默认数据目录：<安装目录>\data。
     RMDir /r "$INSTDIR\data"
     ; 旧版本默认 userData（AppData / LocalAppData）。
@@ -165,4 +191,9 @@ FunctionEnd
   Delete "$APPDATA\bsub-desktop-location.txt"
   Delete "$APPDATA\shizi-cleanup.txt"
   Delete "$APPDATA\bsub-desktop-cleanup.txt"
+  Delete "$APPDATA\shizi-uninstall-paths.txt"
+  ; 分类存储位置配置文件本身。
+  Delete "$INSTDIR\locations.txt"
+  Delete "$APPDATA\shizi\locations.txt"
+  Delete "$LOCALAPPDATA\shizi\locations.txt"
 !macroend

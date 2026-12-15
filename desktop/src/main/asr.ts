@@ -15,6 +15,7 @@ import type {
 } from '../shared/types';
 import { fetchAudioRange, getAudioCandidates } from './page';
 import { loadSettings } from './settings';
+import { storageCategoryPath } from './storageLocations';
 import { needsApiKey } from './platformKey';
 import { applyCorrectionToLines } from './correction';
 import { resolveLocalWhisperPaths, runLocalWhisper, toSimplified } from './localAsr';
@@ -32,7 +33,7 @@ const AUDIO_CACHE_MAX_AGE = 7 * 24 * 3600 * 1000;
 const activeDownloads = new Map<string, Promise<string>>();
 
 function audioCachePath(info: PageInfo): string {
-  const dir = path.join(app.getPath('userData'), 'cache', 'asr-audio');
+  const dir = path.join(storageCategoryPath('cache'), 'asr-audio');
   fs.mkdirSync(dir, { recursive: true });
   const key = createHash('sha256')
     .update(`${info.url}|${info.cid || ''}|${info.signature || ''}`)
@@ -43,7 +44,7 @@ function audioCachePath(info: PageInfo): string {
 
 function pruneAudioCache(): void {
   try {
-    const dir = path.join(app.getPath('userData'), 'cache', 'asr-audio');
+    const dir = path.join(storageCategoryPath('cache'), 'asr-audio');
     const now = Date.now();
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isFile()) continue;

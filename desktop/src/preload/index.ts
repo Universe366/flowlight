@@ -81,6 +81,9 @@ import type {
   SaveTextResult,
   WhiteboardMeta,
   WhiteboardRecord,
+  StorageCategoryId,
+  StorageCategoryInfo,
+  StorageCategoryChangeResult,
   LayoutRect,
   SidebarPage,
   PageInfo,
@@ -1601,6 +1604,15 @@ const api: BsubApi = {
   whiteboardMinimize: () => ipcRenderer.invoke('whiteboard:minimize') as Promise<Result<boolean>>,
   whiteboardMaximizeToggle: () => ipcRenderer.invoke('whiteboard:maximize-toggle') as Promise<Result<boolean>>,
   whiteboardClose: () => ipcRenderer.invoke('whiteboard:close') as Promise<Result<boolean>>,
+
+  storageCategories: () =>
+    ipcRenderer.invoke('storage:categories') as Promise<Result<StorageCategoryInfo[]>>,
+  changeStorageCategory: (id: StorageCategoryId) =>
+    ipcRenderer.invoke('storage:change-category', id) as Promise<Result<StorageCategoryChangeResult>>,
+  resetStorageCategory: (id: StorageCategoryId) =>
+    ipcRenderer.invoke('storage:reset-category', id) as Promise<Result<StorageCategoryChangeResult>>,
+  clearStorageCache: () =>
+    ipcRenderer.invoke('storage:clear-cache') as Promise<Result<{ freed: number }>>,
   onWhiteboardMaximized: (cb: (maximized: boolean) => void) => {
     const listener = (_event: IpcRendererEvent, maximized: boolean) => cb(maximized === true);
     ipcRenderer.on('whiteboard:maximized', listener);

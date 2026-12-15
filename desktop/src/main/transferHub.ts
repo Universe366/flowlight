@@ -1,4 +1,5 @@
 import { BrowserWindow, app, clipboard, dialog, nativeImage, nativeTheme, shell } from 'electron';
+import { storageCategoryPath } from './storageLocations';
 import type { WebContents } from 'electron';
 import { createReadStream, createWriteStream, existsSync, readFileSync, promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -128,7 +129,7 @@ let autoCleanRan = false;
 const cancelledBatches = new Set<string>();
 
 function transferRoot(): string {
-  return path.join(app.getPath('userData'), 'transfer');
+  return storageCategoryPath('transfer');
 }
 
 const STORAGE_POINTER = 'storage.txt';

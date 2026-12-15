@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { app, session } from 'electron';
+import { storageCategoryPath } from './storageLocations';
 
 export type LocalModelId = 'tiny' | 'base' | 'small' | 'medium' | 'large-v3-turbo';
 export type LocalBinaryVariant = 'cpu' | 'vulkan' | 'cuda118' | 'cuda124';
@@ -154,7 +155,7 @@ function moveDirectory(from: string, to: string): void {
  * 旧版本存在安装目录的模型会自动搬一次。
  */
 export function localAsrDir(): string {
-  const stable = path.join(app.getPath('userData'), 'models', 'whisper');
+  const stable = path.join(storageCategoryPath('runtime'), 'models', 'whisper');
   fs.mkdirSync(stable, { recursive: true });
   if (!migrated) {
     migrated = true;

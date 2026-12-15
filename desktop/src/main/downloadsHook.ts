@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { addDownload, updateDownload } from './library';
 import { loadSettings } from './settings';
+import { storageCategoryPath } from './storageLocations';
 import { registerDownloadItem, unregisterDownloadItem } from './downloads';
 
 /**
@@ -28,14 +29,19 @@ export function installDownloadHook(getWindow: () => BrowserWindow | null): void
         autoDir = '';
       }
     }
-    if (autoDir) {
+    // 没特别设置时默认下载到数据目录的 downloads（可在设置 → 分类存储位置更改），不再弹保存框。
+    if (!autoDir) {
       try {
-        fs.mkdirSync(autoDir, { recursive: true });
-        item.setSavePath(path.join(autoDir, item.getFilename()));
-      } catch (error) {
-        console.warn('[download] 自动保存路径不可用:', (error as Error).message);
+        autoDir = storageCategoryPath('downloads');
+      } catch {
+        autoDir = app.getPath('downloads');
       }
-    } else {
+    }
+    try {
+      fs.mkdirSync(autoDir, { recursive: true });
+      item.setSavePath(path.join(autoDir, item.getFilename()));
+    } catch (error) {
+      console.warn('[download] 自动保存路径不可用:', (error as Error).message);
       item.setSaveDialogOptions({
         title: '保存文件',
         defaultPath: path.join(app.getPath('downloads'), item.getFilename())

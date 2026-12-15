@@ -1,12 +1,12 @@
 # HANDOFF —— 当前状态与交接说明
 
 > 更新日期：2026-12-15
-> 最新发布：0.234.0（安装目录数据存储 / 旧数据迁移 / 彻底卸载清理）
-> 适用版本：桌面 **0.234.0** / 插件 **2.20.16**
-> 当前发布基线：tag `v0.234.0`
-> 最新 Release：`v0.234.0`
+> 最新发布：0.235.0（分类存储位置 / 旧运行时归位 / 存储管理界面）
+> 适用版本：桌面 **0.235.0** / 插件 **2.20.16**
+> 当前发布基线：tag `v0.235.0`
+> 最新 Release：`v0.235.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.234.0 发布提交（安装目录数据存储 / 旧数据迁移 / 彻底卸载清理）
+> 工作区：0.235.0 发布提交（分类存储位置 / 旧运行时归位 / 存储管理界面）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -20,6 +20,15 @@
 
 ---
 
+### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
+
+- 新增 `storageLocations.ts` 统一管理 media（memo-assets）、transfer（transfer）、runtime（runtime）、downloads（downloads）、cache（app-cache）五类目录；配置存 `locations.txt`，自定义路径同步写入 `%APPDATA%\shizi-uninstall-paths.txt` 供卸载清理；
+- 设置 → 数据与备份新增分类存储位置：显示路径与占用、更改位置（复制校验后删除旧目录）、恢复默认、清理缓存；新增 `storage:categories / change-category / reset-category / clear-cache` IPC；
+- 旧版 `tools` / `models` 启动时自动搬进 `runtime/tools` 与 `runtime/models`；toolsDir、localAsrSetup、localEmbeddingModel、asr 缓存、memo-assets、transferRoot 全部接入统一路径服务；
+- 浏览器下载未单独配置时默认保存到数据目录 `downloads`（不再每次弹保存框）；
+- 缓存分类改名为 `app-cache`，避免与 Chromium 自身缓存目录混用；卸载器补充清理 locations.txt、分类自定义路径列表、中转站自定义副本目录指针；
+- 验证：npm run check（228 文件 / 1240 用例通过，1 跳过）、npm run build、npm run smoke（E2E 20/20）；本地 CDP 探针 tools/storage-categories-probe.mjs 验证 5 个分类与清理缓存；
+- 未验证：真实大文件跨盘迁移耗时、迁移时文件被占用场景、安装包人工安装/卸载全流程；
 ### 0.234.0（2026-12-15，安装目录数据存储 / 旧数据迁移 / 彻底卸载清理）
 
 - 安装版默认数据目录切到 `<安装目录>\data`（userData/sessionData 都指向同一目录）；安装目录不可写时自动降级到用户目录；开发模式沿用 Electron 默认；
@@ -67,9 +76,9 @@
 | 插件 `panel-test` | 478 项，0 失败 |
 | 桌面 CI | `master`/PR 通过 |
 | 插件 CI | `master`/PR 通过 |
-| 发布 CI | `v0.234.0`（tag 触发） |
+| 发布 CI | `v0.235.0`（tag 触发） |
 | 安装包 | 109 MB（`win-unpacked` 354 MB）；未签名，SmartScreen 会提示；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载 |
-| 自动更新 | `latest.yml` 指向 0.234.0 |
+| 自动更新 | `latest.yml` 指向 0.235.0 |
 
 ### 0.163 平台化维护提示
 

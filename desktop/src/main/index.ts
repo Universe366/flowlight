@@ -50,6 +50,7 @@ import { installMemoProtocol, installMemoScheme } from './memoAssets';
 import { startAgent, stopAgent } from './agent';
 import { checkForUpdates, disposeUpdater, initUpdater } from './updater';
 import { applyDataDirOverride, maybeMigrateDataToInstallDir, scheduleOldDataCleanup } from './dataDir';
+import { ensureStorageLayout } from './storageLocations';
 import { migrateLegacyUserData } from './userDataMigration';
 import { loadSession } from './session';
 import { createSessionPersister, createTray as createTrayShell } from './shell';
@@ -599,6 +600,7 @@ app
       return;
     }
     stopQuitReminderHelper();
+    ensureStorageLayout();
     installLogger();
     writeLog('startup.log', 'ready');
     migrateSettingsSecrets();

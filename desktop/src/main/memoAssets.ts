@@ -5,8 +5,9 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, protocol } from 'electron';
+import { protocol } from 'electron';
 import type { MemoFileResult, MemoImageResult } from '../shared/types';
+import { storageCategoryPath } from './storageLocations';
 
 export const MEMO_SCHEME = 'shizi-memo';
 export const MEMO_ASSET_HOST = 'asset';
@@ -82,7 +83,7 @@ export function detectMemoImageType(buffer: Buffer): MemoImageType | null {
 }
 
 export function memoAssetsDir(): string {
-  return path.join(app.getPath('userData'), 'memo-assets');
+  return storageCategoryPath('media');
 }
 
 export function memoAssetUrl(fileName: string): string {

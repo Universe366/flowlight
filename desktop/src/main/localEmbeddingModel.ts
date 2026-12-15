@@ -5,6 +5,7 @@ import { app } from 'electron';
 import type { InferenceSession, Tensor } from 'onnxruntime-node';
 import type { AsrDownloadProgress, LocalEmbeddingStatus } from '../shared/types';
 import { downloadTo, type RemoteFile } from './localAsrSetup';
+import { storageCategoryPath } from './storageLocations';
 import { ensureOrtRuntime, ortRuntimeReady } from './ortRuntime';
 
 /**
@@ -48,7 +49,7 @@ function fileSize(file: string): number {
 }
 
 export function localEmbeddingDir(): string {
-  const dir = path.join(app.getPath('userData'), 'models', 'embedding', LOCAL_EMBEDDING_MODEL_ID);
+  const dir = path.join(storageCategoryPath('runtime'), 'models', 'embedding', LOCAL_EMBEDDING_MODEL_ID);
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }

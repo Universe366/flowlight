@@ -1999,6 +1999,27 @@ export interface ExportPayload {
   estimateTimestamps?: boolean;
 }
 
+export type StorageCategoryId = 'media' | 'transfer' | 'runtime' | 'downloads' | 'cache';
+
+export interface StorageCategoryInfo {
+  id: StorageCategoryId;
+  label: string;
+  description: string;
+  /** 当前生效目录 */
+  path: string;
+  /** 数据目录下的默认目录 */
+  defaultPath: string;
+  custom: boolean;
+  exists: boolean;
+  size: number;
+}
+
+export interface StorageCategoryChangeResult {
+  canceled: boolean;
+  path?: string;
+  moved?: boolean;
+}
+
 export interface WhiteboardMeta {
   id: string;
   name: string;
