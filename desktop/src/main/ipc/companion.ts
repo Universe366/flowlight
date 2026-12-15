@@ -45,6 +45,7 @@ import {
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow, showMainWindowWithEvent } from '../mainWindowShow';
+import { openCompanionObjectLink } from '../companion';
 import { listBookmarks, listBrowseHistory } from '../library/history';
 import { listDownloads } from '../library';
 import { openActiveCompanionInMain } from '../companionTabs';
@@ -238,6 +239,13 @@ export function registerCompanionIpc(): void {
 
   ipcMain.handle('companion:open-settings', () => {
     showMainWindowWithEvent('app:open-settings', null);
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:open-object-link', (_event, uri: unknown) => {
+    const value = String(uri || '').trim();
+    if (!/^shizi:\/\//i.test(value)) return ok(false);
+    openCompanionObjectLink(value);
     return ok(true);
   });
 

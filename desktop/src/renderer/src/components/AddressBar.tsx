@@ -20,6 +20,7 @@ import {
 import type { Bookmark as BookmarkItem, BrowserToolbarSettings, HistoryEntry, TabInfo } from '../../../shared/types';
 import { DEFAULT_BROWSER_TOOLBAR } from '../../../shared/browserToolbar';
 import { SEARCH_ENGINES, searchEngineLabel, type SearchEngineId } from '../../../shared/searchEngines';
+import { bilibiliUrlFromInput, isBilibiliVideoInput } from '../../../shared/bilibili';
 import { canonicalUrl, compactUrl } from '../../../shared/url';
 import { formatMediaRate } from '../../../shared/media';
 import type { HubSection } from './BrowserHub';
@@ -222,12 +223,13 @@ export function AddressBar({
     if (!text) return [];
     const rows: AddressRow[] = [];
     const seen = new Set<string>();
-    const isVideo = /^(BV[0-9A-Za-z]{10}|av\d+)$/i.test(text);
+    const isVideo = isBilibiliVideoInput(text);
     const isScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
     const isHost =
       /^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(text) ||
       /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|:|$)/i.test(text);
-    const direct = isVideo ? `https://www.bilibili.com/video/${text}` : text;
+    const bili = bilibiliUrlFromInput(text);
+    const direct = bili || text;
     if (isVideo || isScheme || isHost) {
       rows.push({
         key: 'open',

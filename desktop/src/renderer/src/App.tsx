@@ -23,6 +23,8 @@ import { BookmarkDialog } from './components/BookmarkDialog';
 import { ClearBrowsingDataDialog } from './components/ClearBrowsingDataDialog';
 import { ReaderMode } from './components/ReaderMode';
 import { StartPageClean } from './components/StartPageClean';
+import { parseObjectLink } from '../../shared/objectLinks';
+import { OBJECT_LINK_EVENT } from './lib/objectNavigation';
 import { lazy, Suspense } from 'react';
 import { requestSummaryPanel } from './lib/summaryRequest';
 import { speakText } from './lib/speech';
@@ -441,6 +443,23 @@ export default function App() {
       }),
     []
   );
+  useEffect(() => {
+    const onOpenObject = (event: Event) => {
+      const uri = String((event as CustomEvent).detail || '');
+      const ref = parseObjectLink(uri);
+      if (!ref) return;
+      if (ref.kind === 'web') {
+        setStartOpen(false);
+        void window.bsub.newTab(ref.id);
+      } else if (ref.kind === 'video') {
+        setLibraryOpen(true);
+      } else {
+        void window.bsub.companionOpenObjectLink?.(uri);
+      }
+    };
+    window.addEventListener(OBJECT_LINK_EVENT, onOpenObject);
+    return () => window.removeEventListener(OBJECT_LINK_EVENT, onOpenObject);
+  }, []);
   useEffect(() => window.bsub.onReaderRequest(() => setReaderOpen(true)), []);
   // 桌宠里的「打开设置」：主进程把窗口叫到前台后，这里负责真的切到设置页。
   useEffect(() => window.bsub.onOpenSettings(() => setSettingsOpen(true)), []);

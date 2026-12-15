@@ -33,7 +33,14 @@
 - 五类注册机制继续落地：新增 `shared/companionActions.ts` 动作注册表（命令面板使用）、`shared/objectLinks.ts` 对象链接（`shizi://kind/id` 生成/解析 + 单测）；视图/存储/设置分组注册表均已存在；
 - 网页「更多」菜单新增「在侧栏网页中打开当前页」：自动把当前页加入侧栏网页并打开主窗口对应侧栏页（`app:open-sidebar-page`、`companion:open-sidebar-page`）；
 - 首次启动默认推荐「随身优先」：DEFAULT_SETTINGS.startSurface 改为 companion、缺失时归一化为 companion（显式 main 保留），首次向导默认选中随身优先并更新引导文案；冒烟脚本固定以 main 启动以保持主窗口断言稳定；
-- 验证：npm run check（229 文件 / 1243 用例，1 跳过）、npm run build、npm run smoke、npm run pack；
+- 浏览器视图生命周期统一：新增 `main/browserView.ts`，主窗口标签、随身标签、侧栏网页、笔记内嵌网页统一走同一套安全配置/挂载/摘除/边界/可见性/关闭助手；
+- 统一开始页：`StartPageClean` 增加 compact 模式，随身窗口起始页改为复用同一组件；随身启动时白板/中转站/小工具/笔记/任务/开始页全部按需懒加载（CompanionWindow 主包从约 815KB 降到约 92KB）；
+- 收藏/固定网页共享：侧栏网页保存/添加时同步进入统一书签，主窗口书签管理新增「固定到侧栏网页」；
+- B 站适配层：新增 `shared/bilibili.ts` 统一视频号/默认首页/B 站域名识别，地址栏与 URL 归一化不再直接写 B 站规则；
+- 对象链接可用：Markdown 与笔记 WYSIWYG 中的 `shizi://memo|agenda|whiteboard|transfer|video|web/...` 链接可点击并在随身/主窗口路由；新增 `companion:open-object-link`；
+- 白板大文件：图片改为保存到 memo-assets 文件（shizi-memo://），旧 data URL 在白板打开时自动迁移；JSON/SVG/PNG 导出时按需嵌入图片；
+- 设计 Token：品牌色 `--brand` 从旧粉色改为海盐青并同步深色主题；
+- 验证：npm run check（230 文件 / 1247 用例，1 跳过）、npm run build、npm run smoke、npm run pack；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 
 - 新增 `storageLocations.ts` 统一管理 media（memo-assets）、transfer（transfer）、runtime（runtime）、downloads（downloads）、cache（app-cache）五类目录；配置存 `locations.txt`，自定义路径同步写入 `%APPDATA%\shizi-uninstall-paths.txt` 供卸载清理；

@@ -4,6 +4,7 @@ import 'katex/dist/katex.min.css';
 import { Check, Copy } from 'lucide-react';
 import type { WebReference } from '../../../shared/types';
 import { openCitation } from '../lib/openCitation';
+import { openObjectLink } from '../lib/objectNavigation';
 import { languageLabel, tokenizeCode } from '../lib/memoCode';
 import { MemoDiagram } from './MemoDiagram';
 
@@ -29,7 +30,12 @@ export function isSafeImageUrl(url: string): boolean {
 }
 
 function safeLinkUrl(url: string): boolean {
-  return /^https?:\/\//i.test(url) || /^mailto:/i.test(url) || /^shizi-memo:\/\/asset\/[^\s]+$/i.test(url);
+  return (
+    /^https?:\/\//i.test(url) ||
+    /^mailto:/i.test(url) ||
+    /^shizi-memo:\/\/asset\/[^\s]+$/i.test(url) ||
+    /^shizi:\/\/(memo|agenda|whiteboard|transfer|video|web)\//i.test(url)
+  );
 }
 
 function fileLabelFromUrl(url: string): string {
@@ -176,7 +182,20 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
         );
       } else if (link && safeLinkUrl(link[2])) {
         const url = link[2];
-        if (url.startsWith('shizi-memo://')) {
+        if (url.startsWith('shizi://')) {
+          nodes.push(
+            <button
+              key={`${keyPrefix}-object-${index++}`}
+              type="button"
+              className="md-wikilink md-object-link"
+              data-url={url}
+              title={'打开对象：' + (link[1] || url)}
+              onClick={() => openObjectLink(url)}
+            >
+              {link[1] || url}
+            </button>
+          );
+        } else if (url.startsWith('shizi-memo://')) {
           nodes.push(
             <button
               key={`${keyPrefix}-file-${index++}`}

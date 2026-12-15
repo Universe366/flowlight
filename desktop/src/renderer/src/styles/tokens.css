@@ -24,9 +24,9 @@
   --muted: #5b5f59;
   --faint: #73776f;
 
-  /* 品牌色：只用在图标 / 品牌标 / 极少量记忆点 */
-  --brand: #d94f7d;
-  --brand-soft: #fbe8ef;
+  /* 品牌色：海盐青（与 2026-12 新图标一致）；只用在图标 / 品牌标 / 极少量记忆点 */
+  --brand: #2a7f86;
+  --brand-soft: #e3f1f2;
   --brand-ink: #ffffff;
 
   /* 强调色：海盐青（默认 custom；配色预设会覆写） */
@@ -131,9 +131,9 @@
     --muted: #b4aca2;
     --faint: #857d73;
 
-    --brand: #f07ea5;
-    --brand-soft: #351b26;
-    --brand-ink: #2a0d16;
+    --brand: #8ac6da;
+    --brand-soft: #12313a;
+    --brand-ink: #061114;
 
     --accent: #8ac6da;
     --accent-soft: #12313a;

@@ -12,6 +12,7 @@ import {
   Loader2,
   Pause,
   Pencil,
+  Pin,
   Play,
   Search,
   Sparkles,
@@ -576,6 +577,18 @@ export function BrowserHub({
                     <Pencil size={13} />
                   </button>
                 )}
+                <button
+                  className="icon-btn"
+                  title="固定到侧栏网页"
+                  onClick={() =>
+                    void window.bsub.addSidebarPage?.({ title: item.title, url: item.url }).then((response) => {
+                      if (response?.ok) setNotice(response.data.added ? '已固定到侧栏网页' : '这个网页已在侧栏里');
+                      else if (response && !response.ok) setError(response.error || '固定失败');
+                    })
+                  }
+                >
+                  <Pin size={13} />
+                </button>
                 <button className="icon-btn" title="移除书签" onClick={() => void removeBookmark(item.url)}>
                   <Trash2 size={13} />
                 </button>

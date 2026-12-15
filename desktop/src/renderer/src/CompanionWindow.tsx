@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowDown,
@@ -35,7 +35,7 @@ import {
   Wrench,
   X
 } from 'lucide-react';
-import type { AiPlatform, Bookmark, ChatConversation, ChatMessage, CompanionTabInfo, CompanionViewId, PageInfo, StartShortcut, StoredChatMessage, WebReference } from '../../shared/types';
+import type { AiPlatform, ChatConversation, ChatMessage, CompanionTabInfo, CompanionViewId, PageInfo, StoredChatMessage, WebReference } from '../../shared/types';
 import {
   SEARCH_ENGINES,
   buildSearchUrl,
@@ -43,19 +43,36 @@ import {
   type SearchEngineId
 } from '../../shared/searchEngines';
 import { formatMediaRate } from '../../shared/media';
-import { faviconOf, hostOf, originOf } from './components/start/model';
+import { hostOf } from './components/start/model';
 import { Markdown } from './components/Markdown';
 import { ChatHistoryPanel } from './components/ChatHistoryPanel';
 import { ChatModelPicker, type ModelRef } from './components/ChatModelPicker';
 import { ChatMessageList } from './components/ChatMessageList';
-import { CompanionAgenda } from './components/CompanionAgenda';
-import { CompanionMemos } from './components/CompanionMemos';
 import { CompanionCommandPalette } from './components/CompanionCommandPalette';
 import type { PaletteAction } from './components/CompanionCommandPalette';
-import { WhiteboardWindow } from './WhiteboardWindow';
-import { TransferWindow } from './TransferWindow';
-import { ToolboxWindow } from './ToolboxWindow';
+
+// 重视图懒加载：随身窗口启动时只加载当前视图，白板/中转站/小工具不再进入首屏包。
+const CompanionAgenda = lazy(() =>
+  import('./components/CompanionAgenda').then((module) => ({ default: module.CompanionAgenda }))
+);
+const CompanionMemos = lazy(() =>
+  import('./components/CompanionMemos').then((module) => ({ default: module.CompanionMemos }))
+);
+const WhiteboardWindow = lazy(() =>
+  import('./WhiteboardWindow').then((module) => ({ default: module.WhiteboardWindow }))
+);
+const TransferWindow = lazy(() =>
+  import('./TransferWindow').then((module) => ({ default: module.TransferWindow }))
+);
+const ToolboxWindow = lazy(() =>
+  import('./ToolboxWindow').then((module) => ({ default: module.ToolboxWindow }))
+);
+const StartPageClean = lazy(() =>
+  import('./components/StartPageClean').then((module) => ({ default: module.StartPageClean }))
+);
 import { COMPANION_VIEW_DEFS, DEFAULT_COMPANION_VIEW_ORDER } from '../../shared/companionViews';
+import { parseObjectLink } from '../../shared/objectLinks';
+import { OBJECT_LINK_EVENT } from './lib/objectNavigation';
 import { applyAppearance } from './lib/appearance';
 import { playReminderChime } from './lib/reminderSound';
 
@@ -94,26 +111,6 @@ function desktopInfo(): PageInfo {
 
 interface Line { role: 'user' | 'assistant'; text: string; sources?: WebReference[]; images?: string[] }
 
-function CompanionLinkIcon({ url, label }: { url: string; label: string }) {
-  const [failed, setFailed] = useState(false);
-  const origin = originOf(url);
-  return (
-    <span className="companion-link-icon" aria-hidden>
-      {origin && !failed ? (
-        <img
-          src={faviconOf(url)}
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span>{label.slice(0, 1).toUpperCase()}</span>
-      )}
-    </span>
-  );
-}
-
 export function CompanionWindow() {
   const [tab, setTab] = useState<CompanionViewId>(() => {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('companion-last-view') : '';
@@ -132,7 +129,6 @@ export function CompanionWindow() {
   const [statusText, setStatusText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [pages, setPages] = useState<Array<{ id: string; title: string; url: string }>>([]);
   const [convs, setConvs] = useState<ChatConversation[]>([]);
   const [historyQuery, setHistoryQuery] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -158,9 +154,6 @@ export function CompanionWindow() {
   const [customEngine, setCustomEngine] = useState(
     () => localStorage.getItem('companion-custom-engine') || ''
   );
-  const [shortcuts, setShortcuts] = useState<StartShortcut[]>([]);
-  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [recentHistory, setRecentHistory] = useState<Array<{ id: number; url: string; title: string; visitedAt: number }>>([]);
   const [promptOpen, setPromptOpen] = useState(false);
   const [fontScale, setFontScale] = useState(1);
   const [viewOrder, setViewOrder] = useState<CompanionViewId[]>(DEFAULT_VIEW_ORDER);
@@ -186,7 +179,6 @@ export function CompanionWindow() {
   const [atBottom, setAtBottom] = useState(true);
   const [bookmarked, setBookmarked] = useState(false);
   const [activeDownloads, setActiveDownloads] = useState(0);
-  const [startQuery, setStartQuery] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
   const addressRef = useRef<HTMLInputElement | null>(null);
   const findRef = useRef<HTMLInputElement | null>(null);
@@ -237,8 +229,6 @@ export function CompanionWindow() {
         setViewOrder(result.data.settings.general.companionViewOrder || DEFAULT_VIEW_ORDER);
         setHiddenViews(result.data.settings.general.companionHiddenViews || []);
         setFontScale(result.data.settings.general.sidebarFontScale || 1);
-        setPages(result.data.settings.general.sidebarPages || []);
-        setShortcuts(result.data.settings.general.startShortcuts || []);
         setCustomEngine((current) => {
           if (current) return current;
           return result.data.settings.general.searchEngineCustom || '';
@@ -257,9 +247,6 @@ export function CompanionWindow() {
         );
         setDefaultModel(result.data.settings.ai.defaultModel || null);
       }
-    });
-    void window.bsub.listBookmarks?.().then((result) => {
-      if (alive && result?.ok) setBookmarks(result.data.slice(0, 8));
     });
     return () => { alive = false; };
   }, []);
@@ -346,17 +333,6 @@ export function CompanionWindow() {
   const zoom = activeTab?.zoom ?? 1;
   const rate = activeTab?.rate ?? 1;
 
-  // 起始页显示最近访问记录，方便回到刚才看过的页面。
-  useEffect(() => {
-    if (tab !== 'web' || (activeTab && activeTab.url)) return;
-    let alive = true;
-    void window.bsub.listBrowseHistory?.(undefined, 10).then((result) => {
-      if (alive && result?.ok) setRecentHistory(result.data);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [tab, activeTab?.url, activeTabId]);
   const visibleViews = viewOrder.filter((view) => !hiddenViews.includes(view));
   const topViews = visibleViews.length ? visibleViews : DEFAULT_VIEW_ORDER;
 
@@ -1005,7 +981,6 @@ export function CompanionWindow() {
         setAddPageError('这个网址已经在侧栏里了');
         return;
       }
-      setPages((current) => [...current, response.data.page]);
       setAddPageOpen(false);
       setNewPageTitle('');
       setNewPageUrl('');
@@ -1054,16 +1029,48 @@ export function CompanionWindow() {
     setWhiteboardRequest({ boardId: id, at: Date.now() });
   };
 
-  const startShortcuts = shortcuts
-    .filter((item) => !pages.some((page) => originOf(page.url) === originOf(item.url)))
-    .slice(0, 8);
-  const startBookmarks = bookmarks
-    .filter(
-      (item) =>
-        !pages.some((page) => originOf(page.url) === originOf(item.url)) &&
-        !startShortcuts.some((shortcut) => originOf(shortcut.url) === originOf(item.url))
-    )
-    .slice(0, 8);
+  const objectLinkRef = useRef<(uri: string) => void>(() => undefined);
+  objectLinkRef.current = (uri: string) => {
+    const ref = parseObjectLink(uri);
+    if (!ref) {
+      flash('无法识别的对象链接');
+      return;
+    }
+    if (ref.kind === 'memo') {
+      const id = Number(ref.id);
+      if (!Number.isFinite(id)) return;
+      setTab('memo');
+      setMemoRequest({ id, at: Date.now() });
+    } else if (ref.kind === 'whiteboard') {
+      setTab('whiteboard');
+      setWhiteboardRequest({ boardId: ref.id, at: Date.now() });
+    } else if (ref.kind === 'web') {
+      setTab('web');
+      void window.bsub.companionTabNew?.(ref.id);
+    } else if (ref.kind === 'transfer') {
+      setTab('transfer');
+    } else if (ref.kind === 'agenda') {
+      void window.bsub.agendaList?.().then((result) => {
+        const item = result?.ok ? result.data.find((row) => String(row.id) === ref.id) : undefined;
+        if (!item) {
+          flash('找不到对应的任务或倒计时');
+          return;
+        }
+        setTab('tasks');
+        setAgendaRequest({ mode: item.kind, at: Date.now(), editId: item.id });
+      });
+    } else if (ref.kind === 'video') {
+      flash('该链接指向主窗口资料库视频');
+    }
+  };
+
+  useEffect(() => {
+    const onOpen = (event: Event) => objectLinkRef.current(String((event as CustomEvent).detail || ''));
+    window.addEventListener(OBJECT_LINK_EVENT, onOpen);
+    return () => window.removeEventListener(OBJECT_LINK_EVENT, onOpen);
+  }, []);
+
+  useEffect(() => window.bsub.onCompanionObjectLink?.((uri) => objectLinkRef.current(uri)), []);
 
   return (
     <div
@@ -1143,6 +1150,7 @@ export function CompanionWindow() {
           <X size={14} />
         </button>
       </header>
+      <Suspense fallback={<div className="companion-view-loading">正在加载…</div>}>
       {tab === 'chat' ? (
         <div className="companion-chat">
           {historyOpen ? (
@@ -1799,156 +1807,25 @@ export function CompanionWindow() {
           )}
           {activeTab?.loading && <span className="companion-loadline" aria-hidden />}
           </div>
-          {(!activeTab || !activeTab.url) && <div className="companion-start">
-            <form
-              className="companion-start-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const raw = startQuery.trim();
-                if (!raw) {
-                  addressRef.current?.focus();
-                  return;
-                }
-                const isUrl =
-                  /^https?:\/\//i.test(raw) || /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(raw);
-                const target = isUrl ? raw : buildSearchUrl(engine, raw, customEngine);
-                setStartQuery('');
-                void window.bsub.companionOpenUrl?.(target);
-              }}
-            >
-              <Search size={13} />
-              <input
-                value={startQuery}
-                onChange={(event) => setStartQuery(event.target.value)}
-                placeholder="搜索，或输入网址"
-                aria-label="搜索或输入网址"
+          {(!activeTab || !activeTab.url) && (
+            <div className="companion-start companion-start-unified">
+              <StartPageClean
+                compact
+                onNavigate={(input) => void window.bsub.companionTabNew?.(input)}
+                onNewTab={(url) => void window.bsub.companionTabNew?.(url)}
+                onActivateTab={(id) => void window.bsub.companionTabActivate?.(id)}
+                onOpenLibrary={() => void window.bsub.companionRestoreMain?.()}
+                onOpenHistory={() => void window.bsub.companionAddressMenu?.()}
+                onOpenBookmarks={() => void window.bsub.companionAddressMenu?.()}
+                onOpenDownloads={() => void window.bsub.companionDownloadsMenu?.()}
+                onOpenTasks={() => setTab('tasks')}
+                onOpenSettings={() => void window.bsub.companionOpenSettings?.()}
+                onOpenGlobalSearch={() => void window.bsub.companionAddressMenu?.()}
+                onOpenCommandPalette={() => setCommandOpen(true)}
+                onClose={() => undefined}
               />
-              <button type="submit" disabled={!startQuery.trim()}>
-                打开
-              </button>
-            </form>
-            {startShortcuts.length > 0 && (
-              <section className="companion-start-section">
-                <div className="companion-start-label">快捷方式</div>
-                <div className="companion-link-grid">
-                  {startShortcuts.map((item) => (
-                    <button
-                      key={item.id}
-                      className="companion-link"
-                      type="button"
-                      title={item.url}
-                      onClick={() => void window.bsub.companionTabNew?.(item.url)}
-                    >
-                      <CompanionLinkIcon url={item.url} label={item.label} />
-                      <span className="companion-link-copy">
-                        <strong>{item.label}</strong>
-                        <small>{hostOf(item.url)}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="companion-start-section">
-              <div className="companion-start-section-head">
-                <div className="companion-start-label">侧栏网页</div>
-                <button
-                  type="button"
-                  className="companion-add-page"
-                  onClick={() => {
-                    setNewPageTitle('');
-                    setNewPageUrl('');
-                    setAddPageError('');
-                    setAddPageOpen(true);
-                  }}
-                >
-                  <Plus size={11} /> 添加
-                </button>
-              </div>
-              {pages.length > 0 ? (
-                <div className="companion-link-grid">
-                  {pages.slice(0, 8).map((page) => (
-                    <button
-                      key={page.id}
-                      className="companion-link"
-                      type="button"
-                      title={page.url}
-                      onClick={() => void window.bsub.companionOpenPage?.(page.id)}
-                    >
-                      <CompanionLinkIcon url={page.url} label={page.title || page.url} />
-                      <span className="companion-link-copy">
-                        <strong>{page.title || hostOf(page.url)}</strong>
-                        <small>{hostOf(page.url)}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <div className="companion-empty">还没有侧栏网页，点「添加」加一个。</div>
-              )}
-            </section>
-
-            {startBookmarks.length > 0 && (
-              <section className="companion-start-section">
-                <div className="companion-start-label">书签</div>
-                <div className="companion-link-grid">
-                  {startBookmarks.map((item) => (
-                    <button
-                      key={item.id}
-                      className="companion-link"
-                      type="button"
-                      title={item.url}
-                      onClick={() => void window.bsub.companionTabNew?.(item.url)}
-                    >
-                      <CompanionLinkIcon url={item.url} label={item.title || item.url} />
-                      <span className="companion-link-copy">
-                        <strong>{item.title || hostOf(item.url)}</strong>
-                        <small>{hostOf(item.url)}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {recentHistory.length > 0 ? (
-              <section className="companion-start-section">
-                <div className="companion-start-section-head">
-                  <div className="companion-start-label">最近访问</div>
-                  <button
-                    type="button"
-                    className="companion-add-page"
-                    title="清空浏览历史"
-                    onClick={() => {
-                      if (!window.confirm('确定清空浏览历史吗？书签不受影响。')) return;
-                      void window.bsub.clearBrowseHistory?.().then(() => setRecentHistory([]));
-                    }}
-                  >
-                    清空
-                  </button>
-                </div>
-                <div className="companion-link-grid">
-                  {recentHistory.slice(0, 8).map((item) => (
-                    <button
-                      key={item.id}
-                      className="companion-link"
-                      type="button"
-                      title={item.url}
-                      onClick={() => void window.bsub.companionTabNew?.(item.url)}
-                    >
-                      <CompanionLinkIcon url={item.url} label={item.title || item.url} />
-                      <span className="companion-link-copy">
-                        <strong>{item.title || hostOf(item.url)}</strong>
-                        <small>{hostOf(item.url)}</small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-          </div>}
+            </div>
+          )}
         </div>
       ) : tab === 'tasks' ? (
         <CompanionAgenda request={agendaRequest} />
@@ -1967,6 +1844,7 @@ export function CompanionWindow() {
           <ToolboxWindow embedded />
         </div>
       )}
+      </Suspense>
       {commandOpen ? (
         <CompanionCommandPalette
           open={commandOpen}

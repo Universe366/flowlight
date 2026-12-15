@@ -12,6 +12,7 @@ import {
 } from '../lib/memoBlocks';
 import type { MemoOutlineItem } from '../lib/memoBlocks';
 import { escapeInlineHtml, inlineHtmlToMarkdown, inlineMarkdownToHtml } from '../lib/memoInline';
+import { openObjectLink } from '../lib/objectNavigation';
 import { MemoDiagram } from './MemoDiagram';
 
 export interface MemoWysiwygHandle {
@@ -1009,6 +1010,15 @@ export const MemoWysiwygEditor = forwardRef<MemoWysiwygHandle, Props>(function M
 
   return (
     <div className="memo-wysiwyg" ref={rootRef} onClick={(event) => {
+      const anchor = (event.target as HTMLElement).closest<HTMLElement>('a');
+      if (anchor) {
+        const href = anchor.getAttribute('href') || '';
+        if (/^shizi:\/\//i.test(href)) {
+          event.preventDefault();
+          openObjectLink(href);
+        }
+        return;
+      }
       const link = (event.target as HTMLElement).closest<HTMLElement>('.md-wikilink');
       if (!link) return;
       event.preventDefault();

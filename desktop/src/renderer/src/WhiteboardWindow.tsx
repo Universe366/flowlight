@@ -71,6 +71,52 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('图片读取失败'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** 把白板内图片资源迁移到 memo-assets 文件：旧版 data URL 在下次打开该白板时自动转换。 */
+async function migrateRecordImages(record: { id: string; name: string; data: string }): Promise<{ id: string; name: string; data: string }> {
+  try {
+    const parsed = JSON.parse(record.data || '{}') as { elements?: WbElement[]; view?: unknown };
+    const list = Array.isArray(parsed.elements) ? parsed.elements : [];
+    let changed = false;
+    for (const item of list) {
+      if (item.type !== 'image' || !/^data:image\//i.test(item.url)) continue;
+      const saved = await window.bsub.memoAddImage?.(item.url);
+      if (saved?.ok) {
+        item.url = saved.data.url;
+        changed = true;
+      }
+    }
+    if (!changed) return record;
+    const data = JSON.stringify({ elements: list, view: parsed.view || { x: 0, y: 0, zoom: 1 } });
+    const saved = await window.bsub.whiteboardSave?.({ id: record.id, name: record.name, data });
+    return saved?.ok ? { ...record, data } : { ...record, data };
+  } catch {
+    return record;
+  }
+}
+
+/** 导出时把内部图片协议解析成 data URL，保证 SVG/PNG 脱离本程序也能显示图片。 */
+async function resolveExportImages(elements: WbElement[]): Promise<WbElement[]> {
+  return Promise.all(elements.map(async (item) => {
+    if (item.type !== 'image' || !/^shizi-memo:\/\//i.test(item.url)) return item;
+    try {
+      const response = await fetch(item.url);
+      if (!response.ok) return item;
+      return { ...item, url: await blobToDataUrl(await response.blob()) };
+    } catch {
+      return item;
+    }
+  }));
+}
+
 async function imageSize(url: string): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -233,7 +279,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       if (first) {
         const loaded = await window.bsub.whiteboardLoad?.(first.id);
         if (!alive) return;
-        if (loaded?.ok && loaded.data) applyRecord(loaded.data);
+        if (loaded?.ok && loaded.data) applyRecord(await migrateRecordImages(loaded.data));
       }
       setReady(true);
       setStatus('');
@@ -379,8 +425,11 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     if (!file.type.startsWith('image/')) return;
     try {
       const raw = await readFileAsDataUrl(file);
-      const url = await compressImageDataUrl(raw);
-      const size = await imageSize(url);
+      const compressed = await compressImageDataUrl(raw);
+      const saved = await window.bsub.memoAddImage?.(compressed);
+      if (!saved?.ok) throw new Error(saved && !saved.ok ? saved.error : '图片保存失败');
+      const url = saved.data.url;
+      const size = await imageSize(raw);
       const rect = containerRef.current?.getBoundingClientRect();
       const center = point || screenToWorld(
         (rect?.left || 0) + (rect?.width || 800) / 2,
@@ -812,7 +861,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     setReady(false);
     await persist();
     const res = await window.bsub.whiteboardLoad?.(id);
-    if (res?.ok && res.data) applyRecord(res.data);
+    if (res?.ok && res.data) applyRecord(await migrateRecordImages(res.data));
     setReady(true);
   }, [applyRecord, persist]);
 
@@ -839,7 +888,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
       const next = rest[0];
       if (next) {
         const loaded = await window.bsub.whiteboardLoad?.(next.id);
-        if (loaded?.ok && loaded.data) applyRecord(loaded.data);
+        if (loaded?.ok && loaded.data) applyRecord(await migrateRecordImages(loaded.data));
       }
       flash('已删除白板');
     } else if (res && !res.ok) {
@@ -853,12 +902,13 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
     try {
       const name = (boardNameRef.current.trim() || '白板').replace(/[\\/:*?"<>|]/g, '_');
       if (format === 'json') {
-        const content = JSON.stringify({ version: 1, name: boardNameRef.current, elements: elementsRef.current, view: viewRef.current }, null, 2);
+        const exportElements = await resolveExportImages(elementsRef.current);
+        const content = JSON.stringify({ version: 1, name: boardNameRef.current, elements: exportElements, view: viewRef.current }, null, 2);
         const res = await window.bsub.saveTextFile?.({ content, filename: name + '.json', filters: [{ name: '白板 JSON', extensions: ['json'] }] });
         if (res?.ok && !('canceled' in res.data)) flash('已导出 JSON');
         return;
       }
-      const built = boardToSvg(elementsRef.current);
+      const built = boardToSvg(await resolveExportImages(elementsRef.current));
       if (format === 'svg') {
         const res = await window.bsub.saveTextFile?.({ content: built.svg, filename: name + '.svg', filters: [{ name: 'SVG 图像', extensions: ['svg'] }] });
         if (res?.ok && !('canceled' in res.data)) flash('已导出 SVG');

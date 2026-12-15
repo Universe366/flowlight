@@ -54,6 +54,7 @@ let presenceHandler: ((open: boolean) => void) | null = null;
 let pendingConversation: number | null = null;
 let pendingPage: string | null = null;
 let pendingAgenda: 'task' | 'countdown' | null = null;
+let pendingObjectLink: string | null = null;
 let pendingFocus = false;
 let pendingView: 'chat' | 'web' | 'tasks' | 'memo' | 'whiteboard' | 'transfer' | 'toolbox' | null = null;
 /** 渲染进程是否已加载完：首次打开时排队的事件必须等它，否则 send 会丢。 */
@@ -324,6 +325,11 @@ export function showCompanionView(
 function deliverPending(win: BrowserWindow): void {
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
   if (win.webContents.isLoading() || !rendererReady) return;
+  if (pendingObjectLink) {
+    const uri = pendingObjectLink;
+    pendingObjectLink = null;
+    win.webContents.send('companion:open-object-link', uri);
+  }
   if (pendingConversation !== null) {
     const conversationId = pendingConversation;
     pendingConversation = null;
@@ -362,6 +368,22 @@ export function closeCompanionWindow(sender: WebContents): void {
 export function restoreFromCompanion(_sender: WebContents): void {
   // 只打开主窗口，不销毁随身窗口：用户随时可以回来，不再“展开就回不去”。
   restoreMain?.();
+}
+
+/** 从主窗口或其他宿主打开一个内部对象链接，并把随身窗口带到前台。 */
+export function openCompanionObjectLink(uri: string): void {
+  pendingObjectLink = String(uri || '');
+  openCompanionWindow();
+  const win = getCompanionWindow();
+  if (!win) return;
+  if (win.webContents.isLoading() || !rendererReady) {
+    win.webContents.once('did-finish-load', () => deliverPending(win));
+  } else {
+    deliverPending(win);
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
 }
 
 export function openCompanionWindow(): void {

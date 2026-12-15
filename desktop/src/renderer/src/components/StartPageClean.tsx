@@ -74,6 +74,9 @@ export interface StartPageCleanProps {
   onOpenGlobalSearch: () => void;
   onOpenCommandPalette: () => void;
   onClose: () => void;
+  /** 随身窗口的紧凑布局：隐藏顶栏并压缩尺寸，复用同一份起始页。 */
+  compact?: boolean;
+  onNewTab?: (url: string) => void;
 }
 
 const WALLPAPERS: Array<{ id: NonNullable<General['startWallpaper']>; label: string }> = [
@@ -224,7 +227,9 @@ export function StartPageClean({
   onOpenDownloads,
   onOpenGlobalSearch,
   onOpenCommandPalette,
-  onClose
+  onClose,
+  compact = false,
+  onNewTab
 }: StartPageCleanProps) {
   const [general, setGeneral] = useState<General | null>(null);
   const [cityDraft, setCityDraft] = useState('上海');
@@ -1219,7 +1224,7 @@ export function StartPageClean({
 
   return (
     <div
-      className={`start-page start-clean start-clean-${dark ? 'dark' : 'light'} start-clean-wall-${wallpaper} sc-size-${iconSize}${labels ? '' : ' sc-hide-labels'}${suggestOpen && suggestions.length > 0 ? ' is-searching' : ''}`}
+      className={`start-page start-clean start-clean-${dark ? 'dark' : 'light'} start-clean-wall-${wallpaper} sc-size-${iconSize}${labels ? '' : ' sc-hide-labels'}${suggestOpen && suggestions.length > 0 ? ' is-searching' : ''}${compact ? ' sc-compact' : ''}`}
       style={
         {
           '--sc-dim': dim,
@@ -1264,14 +1269,16 @@ export function StartPageClean({
         }}
       />
 
-      <StartPageTopbar
-        weatherOn={weatherOn}
-        weather={weather}
-        city={city}
-        onCommand={onOpenCommandPalette}
-        onSettings={() => setSheetOpen(true)}
-        onClose={onClose}
-      />
+      {!compact && (
+        <StartPageTopbar
+          weatherOn={weatherOn}
+          weather={weather}
+          city={city}
+          onCommand={onOpenCommandPalette}
+          onSettings={() => setSheetOpen(true)}
+          onClose={onClose}
+        />
+      )}
 
       <main className="sc-main">
         <section className="sc-hero">
@@ -1390,7 +1397,7 @@ export function StartPageClean({
           <StartPageMainWidgets
             hotOn={hotOn}
             hot={hot}
-            showTabs={showTabs}
+            showTabs={showTabs && !compact}
             tabs={tabs}
             showBookmarks={showBookmarks}
             bookmarks={bookmarks}
@@ -1454,7 +1461,8 @@ export function StartPageClean({
           onNewTab={() => {
             setContextMenu(null);
             onClose();
-            void window.bsub.newTab(contextMenu.item.url);
+            if (onNewTab) onNewTab(contextMenu.item.url);
+            else void window.bsub.newTab(contextMenu.item.url);
           }}
           onCopy={() => {
             setContextMenu(null);

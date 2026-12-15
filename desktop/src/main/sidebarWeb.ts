@@ -1,4 +1,11 @@
-import { BrowserWindow, Menu, WebContentsView, clipboard, nativeTheme, session } from 'electron';
+import { BrowserWindow, Menu, clipboard, nativeTheme, session, type WebContentsView } from 'electron';
+import {
+  attachBrowserView,
+  closeBrowserView,
+  createBrowserView,
+  detachBrowserView,
+  setBrowserViewBounds
+} from './browserView';
 import type { Rectangle, WebContents } from 'electron';
 import { setZoomTarget } from './zoomTarget';
 import { loadSettings, saveSettings } from './settings';
@@ -353,15 +360,7 @@ export class SidebarWebManager {
     }
 
     this.evictIfNeeded(page.id);
-    const view = new WebContentsView({
-      webPreferences: {
-        session: session.defaultSession,
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false
-      }
-    });
-    view.setBackgroundColor('#ffffff');
+    const view = createBrowserView({ session: session.defaultSession, background: 'white' });
     const wc = view.webContents;
     wc.on('focus', () => setZoomTarget('sidebar'));
     wc.on('did-finish-load', () => {
@@ -506,22 +505,15 @@ export class SidebarWebManager {
     if (!this.visible || this.win.isDestroyed()) return;
     if (entry.bounds.width === 0 || entry.bounds.height === 0) return;
     if (!entry.attached) {
-      this.win.contentView.addChildView(entry.view);
-      entry.attached = true;
+      entry.attached = attachBrowserView(this.win, entry.view, entry.bounds, true);
     }
-    entry.view.setBounds(entry.bounds);
+    setBrowserViewBounds(entry.view, entry.bounds);
   }
 
   private detach(entry: SidebarWebEntry): void {
     if (!entry.attached) return;
     entry.attached = false;
-    if (!this.win.isDestroyed()) {
-      try {
-        this.win.contentView.removeChildView(entry.view);
-      } catch {
-        // 窗口关闭时忽略
-      }
-    }
+    detachBrowserView(this.win, entry.view);
   }
 
   private scheduleSleep(entry: SidebarWebEntry): void {
@@ -548,10 +540,6 @@ export class SidebarWebManager {
     this.entries.delete(id);
     if (this.activeId === id) this.activeId = null;
     this.detach(entry);
-    try {
-      entry.view.webContents.close();
-    } catch {
-      // ignore
-    }
+    closeBrowserView(entry.view);
   }
 }

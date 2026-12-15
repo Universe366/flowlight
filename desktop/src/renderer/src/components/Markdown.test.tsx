@@ -188,4 +188,17 @@ describe('Markdown 笔记扩展', () => {
     fireEvent.click(file);
     expect(openAsset).toHaveBeenCalledWith('shizi-memo://asset/a.pdf');
   });
+
+  it('内部对象链接渲染成可点击按钮并派发跳转事件', () => {
+    const listener = vi.fn();
+    window.addEventListener('bsub:open-object-link', listener);
+    const { container } = render(<Markdown content={'[查看笔记](shizi://memo/12)'} />);
+    const button = container.querySelector('.md-object-link') as HTMLButtonElement;
+    expect(button).toBeTruthy();
+    expect(button.textContent).toContain('查看笔记');
+    fireEvent.click(button);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect((listener.mock.calls[0][0] as CustomEvent).detail).toBe('shizi://memo/12');
+    window.removeEventListener('bsub:open-object-link', listener);
+  });
 });

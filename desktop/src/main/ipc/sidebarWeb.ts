@@ -6,6 +6,7 @@ import {
   normalizeSidebarPages
 } from '../../shared/sidebarPages';
 import { loadSettings, saveSettings, settingsSnapshot } from '../settings';
+import { saveBookmark } from '../library';
 import type { SidebarWebManager } from '../sidebarWeb';
 import { failure } from './shared';
 import type { IpcContext } from './shared';
@@ -17,6 +18,14 @@ export function registerSidebarWebIpc(ctx: IpcContext, manager: SidebarWebManage
       const settings = loadSettings();
       settings.general.sidebarPages = normalizeSidebarPages(input);
       saveSettings(settings);
+      // 侧栏固定网页同时进入统一书签，主窗口/随身窗口/起始页共享同一份收藏。
+      for (const page of settings.general.sidebarPages) {
+        try {
+          saveBookmark({ url: page.url, title: page.title });
+        } catch {
+          // 书签失败不影响侧栏保存
+        }
+      }
       ctx.send('settings:changed', settingsSnapshot());
       return { ok: true, data: settings.general.sidebarPages };
     } catch (error) {
@@ -46,6 +55,11 @@ export function registerSidebarWebIpc(ctx: IpcContext, manager: SidebarWebManage
       };
       settings.general.sidebarPages = [...settings.general.sidebarPages, page];
       saveSettings(settings);
+      try {
+        saveBookmark({ url: page.url, title: page.title });
+      } catch {
+        // 书签失败不影响侧栏添加
+      }
       ctx.send('settings:changed', settingsSnapshot());
       return { ok: true, data: { page, added: true } };
     } catch (error) {

@@ -994,6 +994,10 @@ const api: BsubApi = {
   companionOpenSettings: () => ipcRenderer.invoke('companion:open-settings') as Promise<Result<boolean>>,
   companionOpenSidebarPage: (pageId: string) =>
     ipcRenderer.invoke('companion:open-sidebar-page', pageId) as Promise<Result<boolean>>,
+  companionOpenObjectLink: (uri: string) =>
+    ipcRenderer.invoke('companion:open-object-link', uri) as Promise<Result<boolean>>,
+  onCompanionObjectLink: (cb: (uri: string) => void) =>
+    on<string>('companion:open-object-link', (uri) => cb(uri)),
   companionMenu: () =>
     ipcRenderer.invoke('companion:menu') as Promise<Result<boolean>>,
   companionRateMenu: () =>

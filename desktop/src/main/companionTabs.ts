@@ -1,4 +1,12 @@
-import { BrowserWindow, Menu, WebContentsView, clipboard, session, shell } from 'electron';
+import { BrowserWindow, Menu, clipboard, shell, type WebContentsView } from 'electron';
+import {
+  attachBrowserView,
+  closeBrowserView,
+  createBrowserView,
+  detachBrowserView,
+  setBrowserViewBounds,
+  setBrowserViewVisible
+} from './browserView';
 import { applyPageDarkMode } from './pageTheme';
 import { loadSettings, saveSettings } from './settings';
 import {
@@ -200,12 +208,8 @@ export function layoutCompanionTabs(): void {
   for (const [id, tab] of tabs) {
     if (!tab.view) continue;
     const visible = !hidden && userWantsWeb && id === activeId;
-    try {
-      tab.view.setVisible(visible);
-      if (visible) tab.view.setBounds(bounds);
-    } catch {
-      // 视图销毁中
-    }
+    setBrowserViewVisible(tab.view, visible);
+    if (visible) setBrowserViewBounds(tab.view, bounds);
   }
 }
 
@@ -307,7 +311,7 @@ function wireView(tab: TabRecord, view: WebContentsView): void {
     emit();
     if (tab.view) {
       try {
-        win?.contentView.removeChildView(tab.view);
+        detachBrowserView(win, tab.view);
       } catch {
         // ignore
       }
@@ -520,16 +524,8 @@ function ensureView(tab: TabRecord, url: string): void {
     void tab.view.webContents.loadURL(url).catch(() => undefined);
     return;
   }
-  const view = new WebContentsView({
-    webPreferences: {
-      // 与主窗口共用登录态：同一站点登录一次，随身窗口不用再登。
-      session: session.defaultSession,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false
-    }
-  });
-  view.setBackgroundColor('#ffffff');
+  // 与主窗口共用登录态：同一站点登录一次，随身窗口不用再登。
+  const view = createBrowserView({ background: 'white' });
   view.webContents.setAudioMuted(tab.muted);
   if (!tab.url) {
     tab.rate = resolveMediaRate(loadSettings().general, url);
@@ -541,9 +537,7 @@ function ensureView(tab: TabRecord, url: string): void {
   tab.suspended = false;
   tab.lastActiveAt = Date.now();
   wireView(tab, view);
-  win?.contentView.addChildView(view);
-  view.setBounds(viewBounds());
-  view.setVisible(false);
+  attachBrowserView(win, view, viewBounds(), false);
   layoutCompanionTabs();
   applyZoom(tab);
   void view.webContents.loadURL(url).catch(() => undefined);
@@ -658,8 +652,8 @@ export function closeCompanionTab(id?: string): boolean {
   }
   if (tab.view) {
     try {
-      win?.contentView.removeChildView(tab.view);
-      tab.view.webContents.close();
+      detachBrowserView(win, tab.view);
+      closeBrowserView(tab.view);
     } catch {
       // ignore
     }
@@ -926,7 +920,7 @@ function destroyTabView(tab: TabRecord): void {
   if (!tab.view) return;
   try {
     win?.contentView.removeChildView(tab.view);
-    tab.view.webContents.close();
+    closeBrowserView(tab.view);
   } catch {
     // ignore
   }

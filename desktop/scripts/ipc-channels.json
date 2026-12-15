@@ -108,6 +108,7 @@
   "companion:open",
   "companion:open-agenda",
   "companion:open-conversation",
+  "companion:open-object-link",
   "companion:open-page",
   "companion:open-settings",
   "companion:open-sidebar-page",

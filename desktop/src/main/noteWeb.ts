@@ -1,4 +1,12 @@
-import { Menu, WebContentsView, clipboard, shell, type MenuItemConstructorOptions, type Rectangle } from 'electron';
+import { Menu, clipboard, shell, type MenuItemConstructorOptions, type Rectangle, type WebContentsView } from 'electron';
+import {
+  attachBrowserView,
+  closeBrowserView,
+  createBrowserView,
+  detachBrowserView,
+  setBrowserViewBounds,
+  setBrowserViewVisible
+} from './browserView';
 import type { NoteWebState } from '../shared/types';
 import { getCompanionWindow } from './companion';
 
@@ -43,11 +51,7 @@ function detach(): void {
     return;
   }
   if (attached && host) {
-    try {
-      host.contentView.removeChildView(view);
-    } catch {
-      // 窗口正在关闭时忽略
-    }
+    detachBrowserView(host, view);
   }
   attached = false;
 }
@@ -57,18 +61,11 @@ function attach(): void {
   if (!host || !view) return;
   if (bounds.width <= 0 || bounds.height <= 0) return;
   if (!attached) {
-    try {
-      host.contentView.addChildView(view);
-      attached = true;
-    } catch {
-      return;
-    }
-  }
-  view.setBounds(bounds);
-  try {
-    view.setVisible(true);
-  } catch {
-    // ignore
+    attached = attachBrowserView(host, view, bounds, true);
+    if (!attached) return;
+  } else {
+    setBrowserViewBounds(view, bounds);
+    setBrowserViewVisible(view, true);
   }
 }
 
@@ -76,13 +73,7 @@ function ensureView(): WebContentsView {
   if (view && !view.webContents.isDestroyed()) return view;
   view = null;
   attached = false;
-  const created = new WebContentsView({
-    webPreferences: {
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false
-    }
-  });
+  const created = createBrowserView({ background: 'white' });
   view = created;
   const wc = created.webContents;
   wc.setWindowOpenHandler(({ url }) => {
@@ -229,13 +220,7 @@ export async function noteWebExternal(): Promise<boolean> {
 
 export function noteWebDispose(): void {
   detach();
-  if (view && !view.webContents.isDestroyed()) {
-    try {
-      view.webContents.close();
-    } catch {
-      // ignore
-    }
-  }
+  if (view) closeBrowserView(view);
   view = null;
   visible = false;
   lastUrl = '';

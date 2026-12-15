@@ -4,11 +4,16 @@ import {
   Menu,
   clipboard,
   dialog,
-  nativeTheme,
   session,
   shell,
-  WebContentsView
+  type WebContentsView
 } from 'electron';
+import {
+  attachBrowserView,
+  closeBrowserView,
+  createBrowserView,
+  detachBrowserView
+} from './browserView';
 import type { MenuItemConstructorOptions, WebContents, WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,6 +42,7 @@ import {
 } from '../shared/shortcuts';
 import { strokeFromEvent } from '../shared/shortcutKeys';
 import { loadSettings, saveSettings } from './settings';
+import { BILIBILI_HOME } from '../shared/bilibili';
 import {
   isPlayableVideoFile,
   localPlayerUrl,
@@ -281,7 +287,7 @@ export class TabManager {
   }
 
   async create(
-    input = 'https://www.bilibili.com/',
+    input = BILIBILI_HOME,
     options: {
       activate?: boolean;
       wait?: boolean;
@@ -353,16 +359,7 @@ export class TabManager {
     if (existing) return existing;
 
     const task = (async () => {
-      const view = new WebContentsView({
-        webPreferences: {
-          session: session.defaultSession,
-          contextIsolation: true,
-          sandbox: true,
-          nodeIntegration: false,
-          backgroundThrottling: false
-        }
-      });
-      view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#15181e' : '#f7f6f3');
+      const view = createBrowserView({ background: 'theme', backgroundThrottling: false });
       // 不要给 WebContentsView 设圆角：圆角裁剪会让整页走遮罩合成，
       // 视频页每帧都要过 mask，1080P 播放时会出现数秒级的合成停顿。
       view.webContents.setZoomFactor(record.zoom || 1);
@@ -382,11 +379,9 @@ export class TabManager {
         }
       }
 
-      this.win.contentView.addChildView(view);
-      view.setBounds(this.bounds);
       // 向导/拖拽期间 activeViewVisible 可能是 false：
       // 新建视图不能无脑显示，否则会把向导遮罩盖住。
-      view.setVisible(this.activeViewVisible);
+      attachBrowserView(this.win, view, this.bounds, this.activeViewVisible);
       this.wire(record);
 
       // prepare 会先导航到 about:blank 来挂 CDP；这里先把目标地址记下来，
@@ -1272,21 +1267,13 @@ export class TabManager {
     const view = record.view;
     record.view = null;
     if (!view) return;
-    try {
-      this.win.contentView.removeChildView(view);
-    } catch {
-      // ignore
-    }
+    detachBrowserView(this.win, view);
     try {
       clearMediaFor(view.webContents.id);
     } catch {
       // ignore
     }
-    try {
-      view.webContents.close();
-    } catch {
-      // ignore
-    }
+    closeBrowserView(view);
   }
 
   // 后台标签闲置后释放渲染进程；正在出声的标签不回收（后台听视频）。
