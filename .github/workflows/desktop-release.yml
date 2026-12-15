@@ -90,6 +90,10 @@ jobs:
         shell: pwsh
         run: npm run build:installer-ui
 
+      - name: Point auto-update at branded installer
+        shell: pwsh
+        run: node scripts/rewrite-latest.mjs
+
       - name: Prepare green package
         shell: pwsh
         run: |

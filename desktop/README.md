@@ -1,6 +1,6 @@
 # 流光 · 桌面端
 
-Windows 桌面端：随身优先的本地 AI 浏览器与笔记工作台（浏览器、字幕/转写、AI 对话、笔记/白板、任务、中转站、小工具）。对外显示名「流光 / Flowlight」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.242.0**。
+Windows 桌面端：随身优先的本地 AI 浏览器与笔记工作台（浏览器、字幕/转写、AI 对话、笔记/白板、任务、中转站、小工具）。对外显示名「流光 / Flowlight」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.242.1**。
 
 能力概览：
 

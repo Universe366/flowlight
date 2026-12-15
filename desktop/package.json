@@ -1,6 +1,6 @@
 {
   "name": "shizi",
-  "version": "0.242.0",
+  "version": "0.242.1",
   "private": true,
   "description": "流光 · 网页、字幕与笔记的随身工作台",
   "author": "bsub",
@@ -30,6 +30,7 @@
     "build:installer-ui": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer-ui.ps1",
     "build:uninstaller-ui": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-uninstaller-ui.ps1",
     "release:notes": "node scripts/release.mjs",
+    "rewrite:latest": "node scripts/rewrite-latest.mjs",
     "clean": "node scripts/clean.mjs"
   },
   "dependencies": {

@@ -16,9 +16,16 @@ namespace FlowlightInstallerUi
 {
     internal static class Program
     {
+        private static bool _updatedMode;
+        private static bool _forceRun;
+
         [STAThread]
         public static int Main(string[] args)
         {
+            // 自动更新会以 --updated / --force-run 调用安装器；
+            // 界面安装完成后需要把这两个参数继续传给内层 NSIS 安装包。
+            _updatedMode = args.Any(a => string.Equals(a, "--updated", StringComparison.OrdinalIgnoreCase));
+            _forceRun = args.Any(a => string.Equals(a, "--force-run", StringComparison.OrdinalIgnoreCase));
             if (args.Any(a => string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)))
             {
                 return SilentInstall(args);
@@ -45,6 +52,11 @@ namespace FlowlightInstallerUi
                 input.CopyTo(output);
             }
             return temp;
+        }
+
+        internal static string UpdateForwardArgs()
+        {
+            return (_updatedMode ? " --updated" : "") + (_forceRun ? " --force-run" : "");
         }
 
         internal static int RunInnerInstaller(string inner, string arguments)
@@ -637,7 +649,7 @@ namespace FlowlightInstallerUi
             try
             {
                 inner = await Task.Run(() => Program.ExtractInnerInstaller());
-                var code = await Task.Run(() => Program.RunInnerInstaller(inner, "/S /D=" + dir));
+                var code = await Task.Run(() => Program.RunInnerInstaller(inner, "/S" + Program.UpdateForwardArgs() + " /D=" + dir));
                 if (code != 0)
                 {
                     throw new InvalidOperationException("安装程序返回错误码 " + code);

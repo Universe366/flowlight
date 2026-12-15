@@ -1,3 +1,13 @@
+## 0.242.1（2026-12-16）
+
+### 修复自动更新安装界面回退为旧式 NSIS 向导
+
+- **原因**：0.242.0 发布时 `latest.yml` 仍指向 `liuguang-setup-*.exe`（内层 NSIS 安装包），应用内自动更新下载并启动它，因此显示旧式安装向导，而不是 `flowlight-installer-*.exe` 的浅色液态玻璃 WPF 界面；
+- **修复**：发布工作流在构建界面安装器后运行 `scripts/rewrite-latest.mjs`，把 `latest.yml` 的 url/path/sha512 指向 `flowlight-installer-<version>.exe`；WPF 安装器在 `--updated` / `--force-run` 自动更新参数下会把这两个参数继续传给内层 NSIS，安装完成后仍可正常更新与启动；
+- **发布说明**：推荐下载 `flowlight-installer-<version>.exe`，并注明 `liuguang-setup-<version>.exe` 是内层安装包；
+- **验证**：本地 `npm run check`、`npm run build`、`npm run smoke`（20/20）、`npm run pack`、`npm run build:installer-ui`、`npm run rewrite:latest`；检查生成的 `latest.yml` 路径与 sha512 指向界面安装器；CI 发布工作流成功；`npm run release:notes` 通过；
+- **未验证**：真实客户端从 0.242.0 自动更新到 0.242.1 的端到端流程（依赖已安装旧版本与网络），WPF 界面安装器在非静默更新模式下的完整点击流程。
+
 ## 0.242.0（2026-12-16）
 
 ### 白板 / 图表工作室 / 独立设置窗口 / 起始页与体验优化

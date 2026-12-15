@@ -124,6 +124,7 @@ npm run dist                      # NSIS + 绿色包 + latest.yml
 - 发布仍用**合并 Release**：一个 `v0.163.x` tag 同时带插件 zip 与桌面 setup/green/latest.yml。
 - **tag 用桌面版本号**（如 `v0.163.23`），不要再用 `v2.18.x`；GitHub 会按 semver 把高版本旧 release 当作 Latest，自动更新会读错。发布后确认 `/releases/latest` 指向当前桌面版本。
 - CI 是 `.github/workflows/desktop-release.yml`；构建必须带 `--publish never`，由 workflow 自己创建 Release，否则 electron-builder 会抢先自动发布。
+- 发布工作流在 `npm run pack` 与 `npm run build:installer-ui` 之后会执行 `node scripts/rewrite-latest.mjs`，把 `latest.yml` 与 `path` 指向带 WPF 界面的 `flowlight-installer-<version>.exe`；不要在发布包里留下指向内层 `liuguang-setup-*.exe` 的 `latest.yml`，否则应用内自动更新会弹出旧式 NSIS 向导。
 - CI 在 smoke 前必须先 `npm run build`。`desktop/out/` 不入库；漏掉构建时 Electron 没有可加载的主进程，smoke 只会报“等待 Electron CDP 超时”。
 - workflow 会校验 tag（去掉 `v`）与 `desktop/package.json` 版本一致，不一致直接失败；发布 workflow 也配置为串行，避免同一 tag 并发构建。
 - 自动更新读取最新 Release 里 `latest.yml` 指向的 **ASCII 文件名**；`artifactName` 和 `latest.yml` 必须一致（当前 `shizi-setup-${version}.exe`）。
