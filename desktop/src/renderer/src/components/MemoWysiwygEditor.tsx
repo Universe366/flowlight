@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react';
 import katex from 'katex';
-import { ArrowDown, ArrowUp, Paperclip, Plus, Trash2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Paperclip, Plus, Trash2 } from 'lucide-react';
 import type {
   MemoBlock, MemoCodeBlock, MemoColumnsBlock, MemoDiagramBlock, MemoFormulaBlock,
   MemoTableBlock, MemoTextBlock, MemoTextBlockType
@@ -270,6 +270,10 @@ function DiagramBlock({ block, onEdit, onFocus }: { block: MemoDiagramBlock; onE
 }
 
 function TableBlock({ block, onChange, onFocus }: { block: MemoTableBlock; onChange: (patch: Partial<MemoTableBlock>) => void; onFocus: () => void }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [focusCell, setFocusCell] = useState<{ row: number; col: number }>({ row: block.rows.length ? 0 : -1, col: 0 });
+  const colCount = block.header.length;
+
   const setCell = (row: number, col: number, text: string) => {
     if (row < 0) {
       const header = block.header.map((cell, index) => (index === col ? text : cell));
@@ -281,22 +285,131 @@ function TableBlock({ block, onChange, onFocus }: { block: MemoTableBlock; onCha
     );
     onChange({ rows });
   };
+
+  const alignAt = (col: number) => block.align?.[col] || 'left';
+  const currentAlign = () => block.header.map((_, index) => block.align?.[index] || 'left');
+
+  const focusCellAt = (row: number, col: number) => {
+    if (col < 0 || col >= colCount) return;
+    const rowIndex = row < 0 ? 0 : row + 1;
+    const cells = wrapRef.current?.querySelectorAll<HTMLElement>('.memo-table-cell');
+    const target = cells?.[rowIndex * colCount + col];
+    if (!target) return;
+    target.focus();
+    setFocusCell({ row, col });
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+  };
+  const focusCellLater = (row: number, col: number) => window.setTimeout(() => focusCellAt(row, col), 0);
+
+  const insertRow = (row: number, above: boolean) => {
+    const empty = block.header.map(() => '');
+    const index = row < 0 ? 0 : Math.max(0, Math.min(block.rows.length, above ? row : row + 1));
+    const rows = [...block.rows.slice(0, index), empty, ...block.rows.slice(index)];
+    onChange({ rows });
+    focusCellLater(index, focusCell.col);
+  };
+  const removeRow = (row: number) => {
+    if (row < 0 || row >= block.rows.length) return;
+    const rows = block.rows.filter((_, index) => index !== row);
+    onChange({ rows });
+    const nextRow = rows.length ? Math.min(row, rows.length - 1) : -1;
+    if (nextRow >= 0) focusCellLater(nextRow, focusCell.col);
+  };
+  const insertCol = (col: number, left: boolean) => {
+    const index = left ? col : col + 1;
+    const align = currentAlign();
+    align.splice(index, 0, 'left');
+    const header = [...block.header.slice(0, index), '新列', ...block.header.slice(index)];
+    const rows = block.rows.map((row) => [...row.slice(0, index), '', ...row.slice(index)]);
+    onChange({ header, rows, align });
+    focusCellLater(focusCell.row, index);
+  };
+  const removeCol = (col: number) => {
+    if (colCount <= 1 || col < 0 || col >= colCount) return;
+    const align = currentAlign().filter((_, index) => index !== col);
+    onChange({
+      header: block.header.filter((_, index) => index !== col),
+      rows: block.rows.map((row) => row.filter((_, index) => index !== col)),
+      align
+    });
+    focusCellLater(focusCell.row, Math.min(col, colCount - 2));
+  };
+  const setAlign = (col: number, value: 'left' | 'center' | 'right') => {
+    const align = currentAlign();
+    align[col] = value;
+    onChange({ align });
+  };
+
+  const onCellKey = (event: ReactKeyboardEvent<HTMLDivElement>, row: number, col: number) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const total = colCount + block.rows.length * colCount;
+      const currentIndex = (row < 0 ? col : (row + 1) * colCount + col);
+      const next = (currentIndex + (event.shiftKey ? -1 : 1) + total) % total;
+      focusCellAt(next < colCount ? -1 : Math.floor(next / colCount) - 1, next % colCount);
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (event.shiftKey) {
+        insertRow(row, false);
+        return;
+      }
+      if (row < block.rows.length - 1) focusCellAt(row + 1, col);
+      else insertRow(row, false);
+    }
+  };
+
+  const cellProps = (row: number, col: number, placeholder: string, text: string) => ({
+    className: 'memo-table-cell',
+    text,
+    placeholder,
+    onFocus: () => {
+      setFocusCell({ row, col });
+      onFocus();
+    },
+    onChange: (next: string) => setCell(row, col, next),
+    onKeyDown: (event: ReactKeyboardEvent<HTMLDivElement>) => onCellKey(event, row, col)
+  });
+
   return (
     <div className="memo-table-block">
-      <div className="memo-table-wrap">
+      <div className="memo-table-tools" role="toolbar" aria-label="表格工具">
+        <div className="memo-table-tool-group">
+          <span className="memo-table-tool-label">行</span>
+          <button type="button" title="在当前行上方插入一行" onMouseDown={(event) => event.preventDefault()} onClick={() => insertRow(focusCell.row, true)}>＋上</button>
+          <button type="button" title="在当前行下方插入一行" onMouseDown={(event) => event.preventDefault()} onClick={() => insertRow(focusCell.row, false)}>＋下</button>
+          <button type="button" title="删除当前行" onMouseDown={(event) => event.preventDefault()} onClick={() => removeRow(focusCell.row)} disabled={focusCell.row < 0 || focusCell.row >= block.rows.length}>－行</button>
+        </div>
+        <div className="memo-table-tool-group">
+          <span className="memo-table-tool-label">列</span>
+          <button type="button" title="在当前列左侧插入一列" onMouseDown={(event) => event.preventDefault()} onClick={() => insertCol(focusCell.col, true)}>＋左</button>
+          <button type="button" title="在当前列右侧插入一列" onMouseDown={(event) => event.preventDefault()} onClick={() => insertCol(focusCell.col, false)}>＋右</button>
+          <button type="button" title="删除当前列" onMouseDown={(event) => event.preventDefault()} onClick={() => removeCol(focusCell.col)} disabled={colCount <= 1}>－列</button>
+        </div>
+        <div className="memo-table-tool-group">
+          <span className="memo-table-tool-label">对齐</span>
+          <button type="button" className={alignAt(focusCell.col) === 'left' ? 'is-active' : ''} title="当前列左对齐" aria-label="左对齐" onMouseDown={(event) => event.preventDefault()} onClick={() => setAlign(focusCell.col, 'left')}><AlignLeft size={11} /></button>
+          <button type="button" className={alignAt(focusCell.col) === 'center' ? 'is-active' : ''} title="当前列居中" aria-label="居中" onMouseDown={(event) => event.preventDefault()} onClick={() => setAlign(focusCell.col, 'center')}><AlignCenter size={11} /></button>
+          <button type="button" className={alignAt(focusCell.col) === 'right' ? 'is-active' : ''} title="当前列右对齐" aria-label="右对齐" onMouseDown={(event) => event.preventDefault()} onClick={() => setAlign(focusCell.col, 'right')}><AlignRight size={11} /></button>
+        </div>
+        <span className="memo-table-tool-hint">Tab 切格 · Enter 下一行</span>
+      </div>
+      <div className="memo-table-wrap" ref={wrapRef}>
         <table>
           <thead>
             <tr>
               {block.header.map((cell, col) => (
-                <th key={col}>
-                  <InlineEditable
-                    className="memo-table-cell"
-                    text={cell}
-                    placeholder="表头"
-                    onFocus={onFocus}
-                    onChange={(text) => setCell(-1, col, text)}
-                    onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
-                  />
+                <th key={col} style={{ textAlign: alignAt(col) }}>
+                  <InlineEditable {...cellProps(-1, col, '表头', cell)} />
                 </th>
               ))}
             </tr>
@@ -305,27 +418,14 @@ function TableBlock({ block, onChange, onFocus }: { block: MemoTableBlock; onCha
             {block.rows.map((row, rowIndex) => (
               <tr key={rowIndex}>
                 {block.header.map((_, col) => (
-                  <td key={col}>
-                    <InlineEditable
-                      className="memo-table-cell"
-                      text={row[col] || ''}
-                      placeholder="…"
-                      onFocus={onFocus}
-                      onChange={(text) => setCell(rowIndex, col, text)}
-                      onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
-                    />
+                  <td key={col} style={{ textAlign: alignAt(col) }}>
+                    <InlineEditable {...cellProps(rowIndex, col, '…', row[col] || '')} />
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="memo-table-actions">
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange({ rows: [...block.rows, block.header.map(() => '')] })}>＋ 行</button>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange({ header: [...block.header, '新列'], rows: block.rows.map((row) => [...row, '']) })}>＋ 列</button>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange({ rows: block.rows.slice(0, -1) })} disabled={!block.rows.length}>－ 行</button>
-        <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => onChange({ header: block.header.slice(0, -1), rows: block.rows.map((row) => row.slice(0, -1)) })} disabled={block.header.length <= 1}>－ 列</button>
       </div>
     </div>
   );
@@ -338,31 +438,64 @@ function ColumnsBlock({ block, onChange, ctx }: { block: MemoColumnsBlock; onCha
       blocks: parseMemoBlocks(column, `${block.id}-c${columnIndex}`)
     }))
   );
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
   const lastEmit = useRef(block.columns);
   useEffect(() => {
     if (block.columns === lastEmit.current) return;
     if (JSON.stringify(block.columns) === JSON.stringify(lastEmit.current)) return;
     lastEmit.current = block.columns;
-    setColumns(block.columns.map((column, columnIndex) => ({
+    const next = block.columns.map((column, columnIndex) => ({
       key: newMemoBlockId(),
       blocks: parseMemoBlocks(column, `${block.id}-c${columnIndex}`)
-    })));
+    }));
+    columnsRef.current = next;
+    setColumns(next);
   }, [block.columns]);
-  const updateColumn = (columnIndex: number, nextBlocks: MemoBlock[]) => {
-    setColumns((current) => {
-      const next = current.map((column, index) =>
-        index === columnIndex ? { ...column, blocks: nextBlocks } : column
-      );
-      const markdown = next.map((column) => serializeMemoBlocks(column.blocks));
-      lastEmit.current = markdown;
-      onChange(markdown);
-      return next;
-    });
+
+  const emit = (next: typeof columns) => {
+    columnsRef.current = next;
+    setColumns(next);
+    const markdown = next.map((column) => serializeMemoBlocks(column.blocks));
+    lastEmit.current = markdown;
+    onChange(markdown);
   };
+  const updateColumn = (columnIndex: number, nextBlocks: MemoBlock[]) => {
+    emit(columnsRef.current.map((column, index) =>
+      index === columnIndex ? { ...column, blocks: nextBlocks } : column
+    ));
+  };
+  const addColumn = (afterIndex: number) => {
+    const created = newTextBlock('paragraph', '新的一栏');
+    const next = [...columnsRef.current];
+    next.splice(afterIndex + 1, 0, { key: newMemoBlockId(), blocks: [created] });
+    emit(next);
+    deferFocus(ctx.rootRef, created.id, 'start');
+  };
+  const removeColumn = (columnIndex: number) => {
+    if (columnsRef.current.length <= 1) return;
+    emit(columnsRef.current.filter((_, index) => index !== columnIndex));
+  };
+  const moveColumn = (columnIndex: number, delta: number) => {
+    const target = columnIndex + delta;
+    const current = columnsRef.current;
+    if (target < 0 || target >= current.length) return;
+    const next = [...current];
+    [next[columnIndex], next[target]] = [next[target], next[columnIndex]];
+    emit(next);
+  };
+
   return (
-    <div className="memo-columns-wysiwyg">
+    <div className="memo-columns-wysiwyg" style={{ '--memo-cols': columns.length } as CSSProperties}>
       {columns.map((column, columnIndex) => (
         <div className="memo-column-wysiwyg" key={column.key}>
+          <div className="memo-column-bar">
+            <span className="memo-column-label">第 {columnIndex + 1} 栏</span>
+            <button type="button" title="左移这一栏" aria-label="左移这一栏" disabled={columnIndex === 0} onMouseDown={(event) => event.preventDefault()} onClick={() => moveColumn(columnIndex, -1)}><ArrowLeft size={11} /></button>
+            <button type="button" title="右移这一栏" aria-label="右移这一栏" disabled={columnIndex === columns.length - 1} onMouseDown={(event) => event.preventDefault()} onClick={() => moveColumn(columnIndex, 1)}><ArrowRight size={11} /></button>
+            <button type="button" title="在右侧添加一栏" aria-label="在右侧添加一栏" onMouseDown={(event) => event.preventDefault()} onClick={() => addColumn(columnIndex)}><Plus size={11} /></button>
+            <button type="button" className="is-danger" title="删除这一栏" aria-label="删除这一栏" disabled={columns.length <= 1} onMouseDown={(event) => event.preventDefault()} onClick={() => removeColumn(columnIndex)}><Trash2 size={11} /></button>
+          </div>
           <BlockList
             blocks={column.blocks}
             onChange={(next) => updateColumn(columnIndex, next)}
@@ -373,6 +506,9 @@ function ColumnsBlock({ block, onChange, ctx }: { block: MemoColumnsBlock; onCha
           />
         </div>
       ))}
+      <button type="button" className="memo-column-add" onMouseDown={(event) => event.preventDefault()} onClick={() => addColumn(columns.length - 1)}>
+        <Plus size={12} /> 添加一栏
+      </button>
     </div>
   );
 }

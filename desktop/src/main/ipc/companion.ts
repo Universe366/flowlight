@@ -44,6 +44,7 @@ import {
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
+import { openWhiteboardWindow } from '../whiteboardWindow';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -170,6 +171,12 @@ export function registerCompanionIpc(): void {
           label: '打开主窗口（资料库 / 设置）',
           click: () => showMainWindow()
         },
+      {
+        label: '打开白板（无限画布）',
+        click: () => {
+          openWhiteboardWindow();
+        }
+      },
       { type: 'separator' },
       {
         label: '快捷键说明',
@@ -243,6 +250,9 @@ export function registerCompanionIpc(): void {
     };
     const menu = Menu.buildFromTemplate([
       { label: '问当前页…', click: () => send('ask') },
+      { label: '复制当前页链接', click: () => send('copy-url') },
+      { label: '在外部浏览器打开', click: () => send('open-external') },
+      { label: '添加到侧栏网页', click: () => send('add-page') },
       { type: 'separator' },
       { label: '播放倍速…', click: () => send('rate') },
       { label: '页面缩放…', click: () => send('zoom') },

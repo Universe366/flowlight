@@ -466,6 +466,28 @@ body,
   opacity: 0.45;
 }
 
+.companion-prompt-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 1px 0;
+}
+.companion-prompt-menu button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.companion-prompt-menu button:hover {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 .companion-previews {
   display: flex;
   gap: 6px;

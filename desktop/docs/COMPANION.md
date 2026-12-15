@@ -1,6 +1,6 @@
 # 随身窗口（Companion）
 
-> 适用版本：桌面 0.231.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
+> 适用版本：桌面 0.232.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
 > 改这一块之前先读本文和 [ARCHITECTURE.md](ARCHITECTURE.md) 第 13.21 / 13.22 节；
 > 任务 / 倒计时 / 专注的数据与提醒细节见 [AGENDA.md](AGENDA.md)。
 
@@ -30,8 +30,9 @@
 | `renderer/src/components/CompanionAgenda.tsx` | 任务 / 倒计时列表、快速添加、筛选、表单、子任务 |
 | `renderer/src/components/CompanionFocus.tsx` + `CompanionAgendaStats.tsx` | 专注视图与统计回顾 |
 | `renderer/src/components/CompanionMemos.tsx` + `MemoWysiwygEditor.tsx` + `MemoAssistantPanel.tsx` + `memo.css` | 笔记列表 / 搜索 / 所见即所得块编辑器 / 侧栏（AI、资料、大纲）/ 颜色 / 置顶 / 自动保存 |
-| `main/island.ts` + `main/ipc/island.ts` + `renderer/src/IslandWindow.tsx` + `island.css` | 随身「灵动岛」：置顶透明独立小窗，显示时间/日期/倒计时/专注/任务，跟随随身窗口定位；`window=island` 入口 |
-| `renderer/src/components/MemoDiagramStudio.tsx` + `lib/memoDiagramModel.ts` | 流程图/思维导图可视化编辑器、思维导图解析与水平树布局 |
+| `main/island.ts` + `main/islandLayout.ts` + `main/ipc/island.ts` + `renderer/src/IslandWindow.tsx` + `island.css` | 随身「灵动岛」：透明液态玻璃独立小窗，显示时间/日期/倒计时/专注/任务；`islandLayout.ts` 负责在屏幕工作区里选择不遮挡随身窗口的位置（上方→右/左/下）；`window=island` 入口 |
+| `renderer/src/components/MemoDiagramStudio.tsx` + `lib/memoDiagramModel.ts` + `lib/diagramExport.ts` | 流程图/思维导图键盘快捷编辑器、思维导图解析与水平树布局、SVG/PNG/Markdown/OPML/JSON/Mermaid 导出 |
+| `main/whiteboardStore.ts` + `main/whiteboardWindow.ts` + `main/ipc/whiteboard.ts` + `renderer/src/WhiteboardWindow.tsx` + `whiteboard.css` + `lib/whiteboardModel.ts` | 白板独立窗口：无限画布（平移/缩放、手绘、图形、箭头、文字、便签、图片拖入/粘贴、选择/移动/缩放、撤销重做、导出）；数据保存在 `userData/whiteboards.json`；`window=whiteboard` 入口 |
 | `renderer/src/components/Markdown.tsx` + `MemoDiagram.tsx` + `lib/memoBlocks.ts` + `lib/memoInline.tsx` + `lib/memo*.ts` | Markdown 扩展、块模型与行内 Markdown↔HTML 转换、分栏/流程图/思维导图/附件卡片/公式 |
 | `main/library/memos.ts` + `main/ipc/memos.ts` + `main/memoAssets.ts` | 笔记 SQLite 读写（migration 15）、附件落盘与只读协议、附件打开 IPC |
 | `main/noteWeb.ts` + `main/ipc/noteWeb.ts` | 笔记侧栏内嵌网页（原生 `WebContentsView`，挂在随身窗口） |
@@ -103,13 +104,18 @@
 
 - 随身窗口的第四个顶层视图，数据仍在 `library.db` 的 `memos` 表（migration 15），随库备份。
 - **界面定位（0.231.0 起）**：列表是文档库样式（「笔记」标题 + 新建按钮 + 搜索 + 置顶筛选 + 置顶/全部笔记分组行），不再使用彩色便签卡片；编辑器是文档画布（面包屑/保存状态 + 大标题 + 时间与字数 + 吸顶工具栏 + 居中正文）。数据层的 `color` 字段继续保留以兼容旧数据，但界面不再露出便签配色/色块，避免“像便签而不是笔记软件”。
-- 列表按「置顶 → 更新时间」排序，支持标题/内容搜索与置顶筛选；输入 700ms 自动保存，切走视图会补一次落盘。
+- 列表按「置顶 → 更新时间」排序，支持标题/内容搜索、置顶筛选与排序方式（最近编辑 / 最近创建 / 按标题 / 按字数，保存在 `localStorage['memo-sort']`）；输入 700ms 自动保存，切走视图会补一次落盘。
+- **笔记级操作**：列表顶部可导入 `.md / .markdown / .txt` 为笔记；编辑器顶栏支持导出 Markdown / 纯文本、复制整篇笔记（副本）与删除；导出走 `file:save-text`，顶部短暂提示结果。
 - **所见即所得块编辑器（0.230.0 起）**：不再有「编辑 / 实时预览 / 纯预览」三种模式和左右/上下分栏。正文直接以渲染后的块显示：标题就是标题样式、列表就是列表、任务就是勾选框、表格就是可编辑单元格、分栏就是左右两栏、流程图/公式直接显示结果；点哪里就在哪里写。正文仍以 Markdown 存在 SQLite，`lib/memoBlocks.ts` 负责 Markdown ↔ 块（包括分栏子块、表格、代码块、公式、流程图），`lib/memoInline.tsx` 负责行内 Markdown ↔ 可编辑 HTML。
 - 工具栏：段落样式下拉（正文 / 标题 1–3 / 无序列表 / 有序列表 / 待办 / 引用 / 代码块），粗体、斜体、高亮、删除线、行内代码、链接、公式、图片、文件、表格、分栏、图表；工具栏在窄窗口横向滚动，不占第二行。
+- **表格增强**：表格上方有常驻工具栏，可相对当前单元格上/下插行、删行、左/右插列、删列，并按列设置左/中/右对齐（对齐写回 Markdown 分隔行）；单元格内 `Tab` / `Shift+Tab` 切换，`Enter` 跳到下一行（末行自动新增），`Shift+Enter` 在下方插行。
+- **多栏分栏**：`::: columns` 支持任意多栏；每个栏顶部有「第 N 栏」工具条，可左移/右移/在右侧添加一栏/删除该栏，底部还有「添加一栏」；栏数写入 `--memo-cols`，窄容器下仍按多列排布（极窄时折为单列）。
 - 块交互：Enter 在当前光标处拆出新块（标题后拆出正文、列表/待办后拆出同类块）；空块 Backspace 删除，段首 Backspace 合并到上一个文本块；每个块悬停/聚焦时右侧显示上移、下移、删除；底部有「添加内容」。
 - 行内格式：粗体、斜体、`==高亮==`、`~~删除线~~`、行内代码、链接、行内公式都由工具栏直接作用于选区；链接/公式对话框打开前先记住选区，应用后替换回原位置。
 - 块级语法：`==高亮==`、`~~删除线~~`、任务清单、代码块（语言输入框 + Tab 两格缩进）、表格（单元格直接编辑，支持加减行列）、KaTeX 公式（点「编辑公式」改 LaTeX）、`::: columns` 分栏（内部用 `|||` 分隔各栏；编辑器内按容器宽度自动左右或上下排）、` ```mermaid ` 流程图与思维导图（点「编辑图表」打开可视化编辑器）、`[[笔记标题]]` 点击跳转到其他笔记。
-- **图表工作室（0.231.0 起）**：工具栏「图表」按钮打开 `MemoDiagramStudio`。流程图按方向（LR/RL/TB/BT）+ 节点（文字、矩形/圆角/菱形/圆形）+ 连线（起止节点、标签、实线/虚线/粗线、是否有箭头）编辑并实时预览；「添加步骤」会自动从上一个节点连箭头。思维导图按「中心主题 + 缩进树」编辑，每个节点可加「子项」「同级」或删除，实时预览为水平树；存储为 ` ```mermaid ` 内的 `mindmap` 文本，`lib/memoDiagramModel.ts` 负责解析/布局，`MemoDiagram.tsx` 同时渲染 flowchart 与 mindmap。已插入的图表块右上角「编辑图表」可重新打开工作室继续修改，保存后只更新该块。
+- **图表工作室**：工具栏「图表」按钮打开 `MemoDiagramStudio`。流程图按方向（LR/RL/TB/BT）+ 节点（文字、矩形/圆角/菱形/圆形）+ 连线（起止节点、标签、实线/虚线/粗线、是否有箭头）编辑并实时预览；思维导图按「中心主题 + 缩进树」编辑，实时预览为水平树；存储为 Mermaid 的 `mindmap` / `flowchart` 文本，`lib/memoDiagramModel.ts` 负责解析/布局，`MemoDiagram.tsx` 同时渲染 flowchart 与 mindmap。已插入的图表块右上角「编辑图表」可重新打开工作室继续修改，保存后只更新该块。
+  - **键盘快捷编辑**：思维导图节点内 `Tab` 加子项、`Enter` 加同级、`↑/↓` 切换节点、清空文字后 `Backspace` 删除；流程图节点内 `Enter` 直接连出下一步、`Tab` 添加分支、`↑/↓` 切换、清空后 `Backspace` 删除。`Ctrl+Enter` 保存并插入，`Esc` 关闭。
+  - **多格式导出**：头部「导出」菜单支持 PNG、SVG、Mermaid 源码、Markdown（思维导图为大纲，流程图为 mermaid 代码块）、OPML（思维导图）、JSON（结构化数据）与复制源码；PNG 由 `lib/diagramExport.ts` 通过 SVG→Canvas 栅格化，导出统一走 `file:save-text`（支持 base64 与自定义 filters）。
 - 代码块：编辑时是等宽 textarea（不再额外叠加语法颜色，减少小窗口干扰）；非编辑场景（AI 对话、资料卡片等）的 Markdown 仍使用轻量高亮与复制按钮。
 - 图片：粘贴、拖入或工具栏选图；单张 ≤ 15MB，只接受 png/jpeg/gif/webp/bmp/avif/svg，主进程按文件头校验后写到 `userData/memo-assets/<uuid>.<ext>`，通过 `shizi-memo://asset/<file>` 只读协议加载（CSP `img-src` 已放行）。
 - 文件：工具栏「文件」、拖入或粘贴任意文件，单文件 ≤ 25MB；`memo:add-file` 只收 base64 + 展示名，主进程生成 UUID 文件名并清理展示名。正文用 `[文件名](shizi-memo://asset/...)` 引用，编辑器与预览都渲染为附件卡片，点击经 `memo:open-asset` 调用系统默认程序打开。出于安全考虑，可执行/脚本类附件（exe/bat/cmd/ps1/vbs/js 等）不允许从笔记直接拉起。
@@ -121,7 +127,7 @@
 ### 6.1.1 笔记侧栏（AI 助手 / 资料 / 大纲）
 
 - **大纲独立入口（0.231.0 起）**：编辑器顶栏有独立的「助手」和「大纲」两个按钮；点「大纲」直接打开侧栏的大纲 tab，不必先打开助手再切 tab。大纲 tab 仍保留在侧栏 tabs 里，两个入口共用同一个受控 tab 状态（`sideTab`）。
-- **响应式与可拖动分栏（重要）**：窗口 ≥860px 时侧栏与正文并排、默认展开；两者之间有 `.memo-resizer`（`role=separator`）可拖动调整宽度，宽度保存在 `localStorage['memo-side-width']`（默认 360px，范围 280–760px，且正文至少保留 300px；双击恢复默认，聚焦后 ←/→ 每次 16px，Home/End 到极限）。≤859px 时 resizer 隐藏，侧栏整页替换正文（`.memo-workbench.has-side > .memo-editor { display:none }`，侧栏占满整宽，顶部 tabs 右侧显示「返回笔记」）。这样 320/420px 小窗口打开助手时不会出现正文被压成一条、面板内容被裁切或双滚动条的问题。
+- **响应式与可拖动分栏（重要）**：侧栏与正文在**任何窗口宽度下都并排显示**，不再整页替换正文；两者之间的 `.memo-resizer`（`role=separator`）始终可见、可拖动调整宽度，宽度保存在 `localStorage['memo-side-width']`（默认 360px，最大 760px；宽窗口下侧栏至少 170px、正文至少 240px，窄窗口按比例约束，例如 420px 时侧栏最大约 286px、正文至少约 134px；双击恢复默认，聚焦后 ←/→ 每次 16px，Home/End 到极限）。组件用 `ResizeObserver` 监听工作区宽度，窗口缩放后自动重新约束侧栏，不会把正文挤没。
 - **配色一致**：`.memo`、`.memo-editor`、`.memo-bar`、`.memo-side` 全部使用同一个 `--surface` 背景；助手不再是另一种底色，只有气泡/输入框/卡片用细边框和轻微底色区分层次。
 - **AI 助手**：每个笔记独立保存最近 24 条对话（`localStorage` 的 `memo-ai:<id>`）。请求沿用 `chat:send`，传入 `systemPrompt`（当前笔记、选区、引用的其他笔记、资料页当前网页）替代默认主窗口提示词。
   - 上下文芯片：`当前笔记` 始终带入；有选区时显示 `选区` 并出现「润色选区 / 解释选区 / 精简选区 / 译成英文」快捷动作；`引用笔记` 可从其他笔记里最多选 5 篇作为参考资料；资料页打开网页时显示 `资料页`。
@@ -133,19 +139,32 @@
 - **大纲**：从编辑器内部块实时生成（使用块 id，保证点击能定位；分栏里的标题也包含），跳过代码块内假标题，并剥掉行内 Markdown 标记；点击条目把焦点移到对应块。
 - 相关 IPC：`memo:add-file`、`memo:open-asset`；`note-web:open / bounds / visible / hide / back / forward / reload / stop / external / state` 与事件 `note-web:state`；`chat:send` 请求体新增可选 `systemPrompt`。
 
+### 6.2 白板（whiteboard）
+
+- 随身窗口顶栏新增铅笔按钮打开**白板独立窗口**（也出现在「更多」菜单）；`window=whiteboard` 入口，无边框自绘标题栏。
+- 画布是无限画布：滚轮以鼠标为中心缩放（20%–400%），空格拖动 / 抓手工具 / 中键拖动画布，右下角显示操作提示与元素数。
+- 工具：选择/移动/拉伸（右下角手柄）、画笔（自由曲线平滑）、橡皮（点击删除元素）、矩形、椭圆、直线、箭头、文字、便签、图片；颜色与线宽可调。
+- 文字/便签点击后直接输入，点击画布空白处结束编辑；空白文字会自动移除。
+- 图片支持工具栏选择、直接拖入画布或粘贴；大图会压缩到最长边 1800px，数据随白板保存。粘贴纯文本会生成文字元素。
+- 快捷键：`V` 选择、`H` 抓手、`P` 画笔、`E` 橡皮、`R` 矩形、`O` 椭圆、`L` 直线、`A` 箭头、`T` 文字、`N` 便签；`Delete/Backspace` 删除选中，`Ctrl+D` 复制，`Ctrl+Z` 撤销，`Ctrl+Shift+Z / Ctrl+Y` 重做，`Esc` 取消选中。
+- 多白板：标题栏可切换、新建、复制（生成当前白板副本）、改名、删除；自动保存 550ms 防抖，数据在 `userData/whiteboards.json`（`whiteboardStore.ts`），不写入 `AppSettings`。
+- 导出：PNG、SVG、JSON；导出 SVG 使用 `lib/whiteboardModel.ts` 的 `boardToSvg`（内联样式、白色背景、包含全部元素）。
+- IPC：`whiteboard:open / list / load / save / delete / minimize / maximize-toggle / close / focus-main`；preload 暴露对应的 `window.bsub.whiteboard*` 与 `openWhiteboardWindow`、`onWhiteboardMaximized`。
+
 ## 7. 任务 / 倒计时 / 专注
 
 - 随身窗口的第三个顶层视图，不是独立 BrowserWindow；内含「任务 / 倒计时 / 专注」三个分段。标题栏「任务」、随身窗口「更多」菜单、托盘「任务与倒计时」和桌宠「任务与倒计时」都能进入。
-- **随身「灵动岛」（0.231.0 起）**：`main/island.ts` 在随身窗口创建时挂载一个独立的 `BrowserWindow`（`?window=island`，透明/无边框/`focusable:false`/`skipTaskbar`/`alwaysOnTop('screen-saver')`），跟随随身窗口 `move/resize/show/hide/minimize/restore/closed` 更新位置与显隐；贴边收起/展开通过 `setCompanionIslandHidden` 同步隐藏/显示。位置在随身窗口上方居中（窗口贴屏幕顶部时退回贴窗口顶边），不抢输入焦点。
+- **随身「灵动岛」（0.231.0 起）**：`main/island.ts` 在随身窗口创建时挂载一个独立的 `BrowserWindow`（`?window=island`，透明/无边框/`focusable:false`/`skipTaskbar`/`alwaysOnTop('screen-saver')`），跟随随身窗口 `move/resize/show/hide/minimize/restore/closed` 更新位置与显隐；贴边收起/展开通过 `setCompanionIslandHidden` 同步隐藏/显示。位置由 `islandLayout.ts` 的 `placeIsland` 计算：依次尝试正上方居中、右侧、左侧、正下方，优先选择完全在工作区内且不遮挡随身窗口的位置；当随身窗口贴顶或占满工作区导致无处可放时，取与随身窗口重叠面积最小的位置，避免展开面板盖住随身窗口。外观为半透明液态玻璃（高光/描边/内阴影 + `backdrop-filter`），Windows 11 22H2+ 额外启用系统 `acrylic` 背景材质；不抢输入焦点。
   - 折叠（312×46）：显示当前时间、日期周几、最近一个未完成倒计时（标题 + 剩余秒数）或「暂无倒计时」；点击展开/收起。
   - 展开（398×350）：显示大号时间/日期、最多 4 个未完成倒计时（标题、目标时间、剩余）、运行中的专注、进行中/下一项任务；点击任意条目会调用 `islandOpenView` 展开并聚焦随身窗口，切到任务视图对应分段（倒计时/任务/专注）后自动收起。
   - 数据每 2 秒轮询 `agendaList` / `focusState`，时间每秒本地更新；没有事项时折叠态仍显示时间/日期。
+  - 快捷操作：倒计时条目可直接 +5 分钟或标记完成；专注条目可暂停/继续；进行中任务可标记完成；展开后 20 秒无鼠标操作自动收起，鼠标在岛内移动会重置计时。
   - IPC：`island:set-expanded`、`island:open-view`；`companion:show-agenda` 事件可携带 `task | countdown` 模式。
 - 数据：`agenda_items`（migration 11–14）存任务与倒计时；`agenda_subtasks` 存可多层嵌套的勾选清单；`focus_state`（单行）存计时器/番茄钟状态与自定义时长；`focus_sessions` 存已完成的专注时段。全部随 `library.db` 备份。
 - 任务字段：`start_at` + `end_at`（可跨天）、`lead_minutes`、`repeat_kind` / `repeat_interval` / `repeat_unit` / `repeat_mode`、`group_name`、`tags`、`completed_at`。倒计时只有 `end_at`。
 - 重复：每天 / 工作日 / 每周 / 每月 / 每 N 天·周·月；`repeat_mode = complete` 完成时生成下一段，`= schedule` 到点自动生成下一段。下一段保留墙钟时间与跨天时长，并自动滚到未来；完成/取消/再完成有去重保护。每月按日历推进并夹到目标月最后一天。
 - 自然语言快速添加：`shared/agendaParse.ts` 先解析「明天 9:00-10:00 写周报」「25分钟后 泡茶」「每天 9:00 喝水」「工作日 9:00-10:00 站会」「每 2 天 9:00 浇花」，支持 `#标签`、`@分组`；规则解析失败时用程序已配置的 AI 模型，把一句话解析成 JSON 再校验（`agendaAi.ts` + `agendaAiParse.ts`）。没有配置 AI 时会提示手动新建。
-- 分组 / 标签 / 搜索：任务表单可填分组与逗号分隔标签；列表顶部按标题/标签/分组搜索，分组下拉筛选，点卡片标签可只看该标签。
+- 分组 / 标签 / 搜索：任务表单可填分组与逗号分隔标签；列表顶部按标题/标签/分组搜索，分组下拉筛选，点卡片标签可只看该标签；还可按完成状态（全部/未完成/已完成）筛选，并按默认/时间/标题排序。
 - 子任务：任务卡片可展开多层子任务，每层都能继续加子任务、勾选/删除；删除父级会级联删除；父任务完成时所有层级一并勾选。最多 8 个标签，子任务不单独提醒。
 - 提前提醒：任务作用于开始（开始前 N 分钟），倒计时作用于目标时间；选项 0 / 5 / 10 / 15 / 30 / 60 分钟。提前窗口已经过去时仍会在下一次扫描补发。
 - 专注：只保留番茄钟（工作/短休/长休均可自定义，默认 25/5/15，每 4 轮长休）。原来的「计时器」已并入倒计时：倒计时视图顶部有一键「快速计时 5/10/25/45/60 分钟」，到点仍由系统通知提醒。旧版 `focus_mode = timer` 且未运行时会在首次打开自动切回番茄钟。
@@ -153,9 +172,12 @@
 - 统计与回顾：`agenda:stats` 汇总最近 7 天的任务/倒计时完成数、专注秒数、未完成与累计完成；专注面板另显示今日/近 7 天专注分钟。
 - 编辑：卡片右侧铅笔可改标题、时间、提醒、重复、重复方式、分组与标签；改时间会重置提醒标记，只改标题不会。删除是行内二次确认；「清除已完成」只清当前类型。
 - 对话历史：每条可删除；当前对话可用「清空当前对话」保留标题只删消息；历史面板可「清空全部」随身对话。
+- 对话输入区新增「提示词模板」按钮（星光图标）：总结要点、翻译成英文、润色表达、列一个计划、解释概念、解释代码，点击即把模板插入输入框并聚焦。
 - 新建任务表单有「今天 / 明天 / 下周」和「30 分钟 / 1 小时 / 2 小时」快捷按钮。
 - 桌宠旧待办在启动时由 `agendaMigration.ts` 一次性导入：有截止时间的保留，无截止/已过期的归到今天 23:59，导入时抑制补发通知；导入后清空 `settings.general.petTodos`，桌宠面板改为「任务与倒计时」入口。
 - 起始页本地待办一次性导入任务，起始页待办小部件读写 agenda；起始页番茄钟小部件已移除（在起始页不方便操作），专注统一在随身窗口。
+- 网页起始页新增「最近访问」：读取 `browse-history:list` 最近 10 条，点击在新标签打开，可一键清空浏览历史；网页「更多」菜单新增复制当前页链接、外部浏览器打开、添加到侧栏网页。
+- 随身窗口会记住最后停留的视图（`localStorage['companion-last-view']`），重新打开时回到上次的对话/网页/任务/笔记/中转站/工具。
 - 完全退出：`quitReminders.ts` 在 `before-quit` 收集未来 30 天的提醒，派生一个无窗口 Electron 助手进程；助手按时间弹系统通知，最后一个提醒结束后退出。重新打开应用会先停掉旧助手，交给应用内提醒。
 - IPC：`agenda:list / create / update / remove / clear-completed / stats / subtask-add / subtask-update / subtask-remove / ai-parse`，`focus:state / start / pause / reset / skip / set-mode / set-timer / set-phases / check`。
 - `main/agendaNotifier.ts` 每 15 秒扫一次：任务开始 / 结束、倒计时到点、专注阶段结束发系统通知；提醒标记与专注状态落库，重启不重复提醒。
@@ -180,7 +202,8 @@ npm run build
 网页 / 对话探针：打开网页 → 地址栏在加载中显示停止、后退前进按历史禁用；点工具栏「对话」按钮把当前页（或选中文字）带进对话；点星标收藏后资料库出现书签；开启网页后恢复的标签默认静音。
 笔记/状态条探针（本地脚本在 `tools/`，不进仓库）：
 
-- `tools/memo-redesign-probe.mjs`：文档库列表（无彩色便签卡片/色块）、宽窗口并排分栏与配色一致、图表工作室（流程图加步骤、思维导图加分支、插入与再次编辑）、320px 侧栏整页替换与「返回笔记」、工具栏横向滚动、无横向溢出。
+- `tools/memo-redesign-probe.mjs`：文档库列表（无彩色便签卡片/色块）、宽窗口并排分栏与配色一致、图表工作室（流程图加步骤、思维导图加分支、插入与再次编辑）、工具栏横向滚动、无横向溢出。
+- `tools/new-features-probe.mjs`：420px 窄窗口笔记与助手并排（正文 `display:flex`、分栏线可见、无横向溢出）、表格工具栏、三栏分栏、图表工作室 Enter 快捷加节点与导出菜单、白板窗口打开/手绘/便签输入/自动保存落盘。
 - `tools/island-probe.mjs`：灵动岛窗口存在且不占随身窗口布局（无 `.companion-nowbar`）、初始只显示时间/日期、创建倒计时后折叠显示标题与剩余、倒计时每秒变化、展开显示倒计时/专注/任务、点击条目跳转并收起、随身窗口隐藏后岛也隐藏。
 - `tools/memo-resizer-probe.mjs`：顶栏「助手 / 大纲」独立按钮、点头部大纲直接进入大纲、拖动分栏（鼠标 -80px / 键盘 -16px / 双击复位）、宽度持久化、≤859px resizer 隐藏且侧栏整页。
 - `tools/nowbar-probe.mjs` 与 `CompanionNowBar` 已随灵动岛方案移除。

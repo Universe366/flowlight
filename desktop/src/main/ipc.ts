@@ -42,6 +42,7 @@ import { registerToolboxIpc } from './ipc/toolbox';
 import { registerMemoIpc } from './ipc/memos';
 import { registerNoteWebIpc } from './ipc/noteWeb';
 import { registerIslandHandlers } from './ipc/island';
+import { registerWhiteboardIpc } from './ipc/whiteboard';
 import { abortControllers } from './ipc/shared';
 import type { IpcContext } from './ipc/shared';
 
@@ -79,6 +80,7 @@ export function registerIpc(win: BrowserWindow, tabs: TabManager): void {
   registerMemoIpc();
   registerNoteWebIpc();
   registerIslandHandlers();
+  registerWhiteboardIpc();
   registerLocalVideoIpc(ctx);
   registerJobsIpc(ctx);
 

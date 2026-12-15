@@ -81,6 +81,8 @@ import type {
   SubtitleStyle,
   SaveTextPayload,
   SaveTextResult,
+  WhiteboardMeta,
+  WhiteboardRecord,
   LibraryIngestPayload,
   LibraryIngestResult,
   LibraryList,
@@ -1176,6 +1178,17 @@ export interface BsubApi extends TransferApi {
   onSynthesizeDone?(cb: (event: SynthesizeDoneEvent) => void): () => void;
   onSynthesizeError?(cb: (event: { requestId: string; error: string }) => void): () => void;
   saveTextFile(payload: SaveTextPayload): Promise<Result<SaveTextResult>>;
+
+  /** 打开白板独立窗口（无限画布） */
+  openWhiteboardWindow?(): Promise<Result<boolean>>;
+  whiteboardList(): Promise<Result<WhiteboardMeta[]>>;
+  whiteboardLoad(id: string): Promise<Result<WhiteboardRecord | null>>;
+  whiteboardSave(record: Partial<WhiteboardRecord> & { data: string }): Promise<Result<WhiteboardMeta>>;
+  whiteboardDelete(id: string): Promise<Result<boolean>>;
+  whiteboardMinimize(): Promise<Result<boolean>>;
+  whiteboardMaximizeToggle(): Promise<Result<boolean>>;
+  whiteboardClose(): Promise<Result<boolean>>;
+  onWhiteboardMaximized(cb: (maximized: boolean) => void): () => void;
 
   zoomIn(): Promise<void>;
   zoomOut(): Promise<void>;

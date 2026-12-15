@@ -1,4 +1,4 @@
-/* 随身灵动岛：透明无边框小窗，深色胶囊样式（与随身窗口主题无关，保持“悬浮岛”观感）。 */
+/* 随身灵动岛：透明无边框小窗，液态玻璃胶囊（半透明 + 高光 + 系统亚克力模糊）。 */
 
 html.is-island-window,
 html.is-island-window body,
@@ -12,8 +12,9 @@ html.is-island-window #root {
 }
 
 html.is-island-window body {
-  color: #f5f7fb;
+  color: #ffffff;
   user-select: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .island-root {
@@ -24,16 +25,40 @@ html.is-island-window body {
   font-family: 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
 }
 
+/* 玻璃主体：底色只留很低的暗度，叠加左上高光与边缘反光。 */
 .island-shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 22px;
-  background: rgba(16, 18, 25, 0.96);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 24px;
+  background:
+    radial-gradient(130% 150% at 8% -10%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.12) 32%, rgba(255, 255, 255, 0) 58%),
+    radial-gradient(90% 120% at 100% 110%, rgba(125, 211, 252, 0.18) 0%, rgba(125, 211, 252, 0) 55%),
+    linear-gradient(150deg, rgba(52, 58, 78, 0.42) 0%, rgba(28, 33, 50, 0.28) 52%, rgba(20, 25, 40, 0.38) 100%);
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.28),
+    0 2px 8px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(30px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(30px) saturate(180%) brightness(1.06);
   overflow: hidden;
+}
+
+/* 顶部一道流动的玻璃高光。 */
+.island-shell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  pointer-events: none;
 }
 
 .island-pill {
@@ -47,14 +72,15 @@ html.is-island-window body {
   border: 0;
   outline: none;
   background: transparent;
-  color: #f5f7fb;
+  color: #ffffff;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  -webkit-app-region: no-drag;
 }
 
 .island-pill:hover .island-chevron {
-  color: #f5f7fb;
+  color: #ffffff;
 }
 
 .island-dot {
@@ -63,12 +89,12 @@ html.is-island-window body {
   height: 8px;
   border-radius: 50%;
   background: #5eead4;
-  box-shadow: 0 0 9px rgba(94, 234, 212, 0.75);
+  box-shadow: 0 0 10px rgba(94, 234, 212, 0.9);
 }
 
 .island-time {
   flex: none;
-  color: #f8fafc;
+  color: #ffffff;
   font-size: 17px;
   font-weight: 720;
   font-variant-numeric: tabular-nums;
@@ -78,7 +104,7 @@ html.is-island-window body {
 
 .island-date {
   flex: none;
-  color: rgba(255, 255, 255, 0.58);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 10.5px;
   white-space: nowrap;
 }
@@ -87,7 +113,7 @@ html.is-island-window body {
   flex: none;
   width: 1px;
   height: 15px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.26);
 }
 
 .island-countdown {
@@ -95,14 +121,14 @@ html.is-island-window body {
   align-items: center;
   gap: 4px;
   min-width: 0;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.82);
   font-size: 10.5px;
   white-space: nowrap;
 }
 
 .island-countdown svg {
   flex: none;
-  color: #7dd3fc;
+  color: #bae6fd;
 }
 
 .island-countdown-title {
@@ -114,14 +140,14 @@ html.is-island-window body {
 
 .island-countdown strong {
   flex: none;
-  color: #7dd3fc;
+  color: #e0f2fe;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .island-idle {
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.62);
   font-size: 10.5px;
   white-space: nowrap;
 }
@@ -129,7 +155,7 @@ html.is-island-window body {
 .island-chevron {
   flex: none;
   margin-left: auto;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .island-panel {
@@ -141,7 +167,7 @@ html.is-island-window body {
   padding: 2px 12px 12px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
 }
 
 .island-hero {
@@ -153,7 +179,7 @@ html.is-island-window body {
 }
 
 .island-hero-time {
-  color: #f8fafc;
+  color: #ffffff;
   font-size: 27px;
   font-weight: 740;
   line-height: 1.1;
@@ -161,7 +187,7 @@ html.is-island-window body {
 }
 
 .island-hero-date {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.78);
   font-size: 11px;
   white-space: nowrap;
 }
@@ -177,7 +203,7 @@ html.is-island-window body {
   align-items: center;
   justify-content: space-between;
   padding: 0 2px;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 9.5px;
   font-weight: 650;
   letter-spacing: 0.04em;
@@ -189,19 +215,44 @@ html.is-island-window body {
   gap: 8px;
   width: 100%;
   padding: 8px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.045);
-  color: #f5f7fb;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
 .island-item:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.18);
 }
+.island-item-row { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
+.island-item-row > .island-item { flex: 1; min-width: 0; width: auto; }
+.island-item-actions { display: flex; flex: none; gap: 3px; }
+.island-item-actions button {
+  display: inline-grid;
+  width: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  place-items: center;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.island-item-actions button:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+.island-item-actions button:disabled { opacity: 0.4; cursor: default; }
 
 .island-item-icon {
   display: grid;
@@ -209,19 +260,19 @@ html.is-island-window body {
   width: 24px;
   height: 24px;
   border-radius: 8px;
-  background: rgba(125, 211, 252, 0.15);
-  color: #7dd3fc;
+  background: rgba(125, 211, 252, 0.24);
+  color: #e0f2fe;
   place-items: center;
 }
 
 .island-item.is-focus .island-item-icon {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.24);
+  color: #fef3c7;
 }
 
 .island-item.is-task .island-item-icon {
-  background: rgba(94, 234, 212, 0.14);
-  color: #5eead4;
+  background: rgba(94, 234, 212, 0.22);
+  color: #ccfbf1;
 }
 
 .island-item-main {
@@ -234,7 +285,7 @@ html.is-island-window body {
 
 .island-item-title {
   overflow: hidden;
-  color: #f8fafc;
+  color: #ffffff;
   font-size: 11.5px;
   font-weight: 600;
   line-height: 1.4;
@@ -244,7 +295,7 @@ html.is-island-window body {
 
 .island-item-sub {
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.46);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 9.5px;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -253,7 +304,7 @@ html.is-island-window body {
 
 .island-item-value {
   flex: none;
-  color: #7dd3fc;
+  color: #e0f2fe;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -261,17 +312,18 @@ html.is-island-window body {
 }
 
 .island-item.is-focus .island-item-value {
-  color: #fbbf24;
+  color: #fef3c7;
 }
 
 .island-item.is-task .island-item-value {
-  color: #5eead4;
+  color: #ccfbf1;
 }
 
 .island-empty {
   padding: 9px 10px;
-  border: 1px dashed rgba(255, 255, 255, 0.14);
-  border-radius: 10px;
-  color: rgba(255, 255, 255, 0.42);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.68);
   font-size: 10.5px;
 }

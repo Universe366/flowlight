@@ -1235,3 +1235,145 @@ body,
     font-size: var(--fs-sm);
   }
 }
+
+/* ---------------- 文本工具 / 二维码 ---------------- */
+.toolbox-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.toolbox-segmented button {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.toolbox-segmented button:hover { color: var(--text); }
+.toolbox-segmented button.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.toolbox-text-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.toolbox-text-area {
+  min-height: 220px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 12px;
+}
+.toolbox-text-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.toolbox-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.toolbox-stat-card strong {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.toolbox-stat-card span { color: var(--muted); font-size: var(--fs-xs); }
+
+.toolbox-qr-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+.toolbox-qr-preview {
+  position: relative;
+  display: grid;
+  flex: none;
+  min-width: 220px;
+  min-height: 220px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  place-items: center;
+}
+.toolbox-qr-canvas { display: block; max-width: 100%; height: auto; background: #ffffff; }
+.toolbox-qr-preview > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 16px;
+  color: #64748b;
+  font-size: var(--fs-xs);
+  text-align: center;
+  place-items: center;
+}
+.toolbox-qr-side { display: flex; flex: 1 1 240px; flex-direction: column; gap: 10px; min-width: 0; }
+.toolbox-qr-input { min-height: 116px; }
+
+@media (max-width: 620px) {
+  .toolbox-text-grid { grid-template-columns: 1fr; }
+  .toolbox-text-area { min-height: 150px; }
+  .toolbox-qr-preview { width: 100%; }
+}
+
+
+/* ---------------- 时间工具 ---------------- */
+.toolbox-time-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.toolbox-time-now > div:first-child { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.toolbox-time-now strong { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.toolbox-time-now small { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.toolbox-time-now-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.toolbox-time-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.toolbox-time-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.toolbox-time-panel h3 { margin: 0; color: var(--text); font-size: var(--fs-sm); font-weight: 650; }
+.toolbox-time-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.toolbox-time-result { display: flex; flex-direction: column; gap: 6px; }
+.toolbox-time-result > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.toolbox-time-result span { color: var(--muted); font-size: var(--fs-xs); }
+.toolbox-time-result strong { font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.toolbox-time-result-actions { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+@media (max-width: 620px) {
+  .toolbox-time-grid { grid-template-columns: 1fr; }
+}

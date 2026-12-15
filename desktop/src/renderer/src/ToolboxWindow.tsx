@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import QRCode from "qrcode";
 import {
   Calculator,
   Check,
+  Clock,
   Coins,
   Code2,
   Copy,
   Dices,
   Eye,
   EyeOff,
+  FileText,
   GripVertical,
   Hash,
   KeyRound,
   Palette,
   Pencil,
   Plus,
+  QrCode,
   RotateCw,
   Shuffle,
   Sparkles,
@@ -38,8 +42,8 @@ const HIDDEN_KEY = "toolbox-hidden";
 const TAU = Math.PI * 2;
 const MAX_RANDOM_RANGE = 0x100000000;
 
-type ToolKind = "calculator" | "color" | "wheel" | "random" | "dice" | "coin" | "password";
-type CustomKind = Exclude<ToolKind, "calculator" | "color">;
+type ToolKind = "calculator" | "color" | "wheel" | "random" | "dice" | "coin" | "password" | "text" | "qr" | "time";
+type CustomKind = Exclude<ToolKind, "calculator" | "color" | "text" | "qr" | "time">;
 type CoinSide = "正" | "反";
 
 interface CustomTool {
@@ -60,7 +64,7 @@ interface CustomTool {
   excludeAmbiguous?: boolean;
 }
 
-const BUILTIN_KINDS: ToolKind[] = ["calculator", "color", "wheel", "random", "dice", "coin", "password"];
+const BUILTIN_KINDS: ToolKind[] = ["calculator", "color", "wheel", "random", "dice", "coin", "password", "text", "qr", "time"];
 const CUSTOM_KINDS: CustomKind[] = ["wheel", "random", "dice", "coin", "password"];
 
 function loadStringList(key: string): string[] {
@@ -100,6 +104,18 @@ const TOOL_META: Record<ToolKind, { name: string; hint: string }> = {
   password: {
     name: "密码生成器",
     hint: "8 到 64 位，可组合大小写、数字、符号，并可排除易混淆字符。"
+  },
+  text: {
+    name: "文本工具",
+    hint: "字数统计、大小写转换、JSON 格式化/压缩、Base64 与 URL 编解码，全部本地离线处理。"
+  },
+  qr: {
+    name: "二维码",
+    hint: "把文字、网址或联系方式生成二维码，可调尺寸与容错等级，复制图片或保存 PNG。"
+  },
+  time: {
+    name: "时间工具",
+    hint: "Unix 时间戳与本地/UTC 时间互转，实时显示当前时间戳，支持秒与毫秒。"
   }
 };
 
@@ -581,6 +597,12 @@ function ToolIcon({ kind, size = 15 }: { kind: ToolKind; size?: number }) {
       return <Coins size={size} aria-hidden />;
     case "password":
       return <KeyRound size={size} aria-hidden />;
+    case "text":
+      return <FileText size={size} aria-hidden />;
+    case "qr":
+      return <QrCode size={size} aria-hidden />;
+    case "time":
+      return <Clock size={size} aria-hidden />;
     default:
       return <Wrench size={size} aria-hidden />;
   }
@@ -1384,6 +1406,542 @@ function PasswordTool({ preset }: { preset?: CustomTool }) {
   );
 }
 
+/* ---------------- 文本工具 ---------------- */
+
+type TextMode = "count" | "case" | "json" | "base64" | "url";
+
+const TEXT_MODES: Array<{ id: TextMode; label: string; hint: string }> = [
+  { id: "count", label: "字数统计", hint: "实时统计字符、中文、英文单词、行与段落。" },
+  { id: "case", label: "大小写", hint: "整段转大写、小写或单词首字母大写。" },
+  { id: "json", label: "JSON", hint: "校验并格式化或压缩 JSON 文本。" },
+  { id: "base64", label: "Base64", hint: "UTF-8 文本与 Base64 互转。" },
+  { id: "url", label: "URL 编解码", hint: "对 URL 或查询参数做百分号编码/解码。" }
+];
+
+function textStats(value: string) {
+  const chars = [...value].length;
+  const noSpace = value.replace(/\s/g, "").length;
+  const cjk = (value.match(/[\u3400-\u9fff]/g) || []).length;
+  const latinWords = (value.match(/[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*/g) || []).length;
+  const lines = value ? value.split(/\r?\n/).length : 0;
+  const paragraphs = value.trim() ? value.trim().split(/\n\s*\n/).length : 0;
+  return [
+    { label: "字符数", value: chars },
+    { label: "不含空白", value: noSpace },
+    { label: "中文字符", value: cjk },
+    { label: "英文单词/数字", value: latinWords },
+    { label: "行数", value: lines },
+    { label: "段落数", value: paragraphs }
+  ];
+}
+
+function base64Encode(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64Decode(value: string): string {
+  const binary = atob(value.replace(/\s+/g, ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new TextDecoder().decode(bytes);
+}
+
+function TextTool() {
+  const [mode, setMode] = useState<TextMode>("count");
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<number | null>(null);
+  const stats = useMemo(() => textStats(input), [input]);
+  const current = TEXT_MODES.find((item) => item.id === mode) || TEXT_MODES[0];
+
+  useEffect(
+    () => () => {
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+    },
+    []
+  );
+
+  const apply = (action: string) => {
+    setError("");
+    setCopied(false);
+    try {
+      if (action === "upper") setOutput(input.toUpperCase());
+      else if (action === "lower") setOutput(input.toLowerCase());
+      else if (action === "title") setOutput(input.replace(/\b([a-z])/g, (_match, letter: string) => letter.toUpperCase()));
+      else if (action === "pretty") setOutput(JSON.stringify(JSON.parse(input), null, 2));
+      else if (action === "minify") setOutput(JSON.stringify(JSON.parse(input)));
+      else if (action === "encode64") setOutput(base64Encode(input));
+      else if (action === "decode64") setOutput(base64Decode(input));
+      else if (action === "encodeUrl") setOutput(encodeURIComponent(input));
+      else if (action === "decodeUrl") setOutput(decodeURIComponent(input));
+      else if (action === "swap") {
+        setInput(output);
+        setOutput(input);
+      }
+    } catch (err) {
+      setOutput("");
+      setError((err as Error)?.message || "转换失败，请检查输入内容");
+    }
+  };
+
+  const copy = async () => {
+    if (!output) return;
+    try {
+      await navigator.clipboard.writeText(output);
+      setCopied(true);
+      if (copiedTimer.current !== null) window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError("复制失败，请手动选中结果复制");
+    }
+  };
+
+  const actions =
+    mode === "case"
+      ? [
+          { id: "upper", label: "全部大写" },
+          { id: "lower", label: "全部小写" },
+          { id: "title", label: "首字母大写" }
+        ]
+      : mode === "json"
+        ? [
+            { id: "pretty", label: "格式化" },
+            { id: "minify", label: "压缩" }
+          ]
+        : mode === "base64"
+          ? [
+              { id: "encode64", label: "编码为 Base64" },
+              { id: "decode64", label: "Base64 解码" }
+            ]
+          : mode === "url"
+            ? [
+                { id: "encodeUrl", label: "URL 编码" },
+                { id: "decodeUrl", label: "URL 解码" }
+              ]
+            : [];
+
+  return (
+    <div className="toolbox-card toolbox-text-tool">
+      <div className="toolbox-segmented" role="tablist" aria-label="文本工具模式">
+        {TEXT_MODES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={mode === item.id}
+            className={mode === item.id ? "is-active" : ""}
+            onClick={() => {
+              setMode(item.id);
+              setOutput("");
+              setError("");
+              setCopied(false);
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="toolbox-text-grid">
+        <div className="toolbox-field">
+          <label htmlFor="toolbox-text-input">输入文本</label>
+          <textarea
+            id="toolbox-text-input"
+            className="toolbox-textarea toolbox-text-area"
+            value={input}
+            spellCheck={false}
+            placeholder={mode === "json" ? "粘贴 JSON 文本…" : mode === "base64" ? "输入要编码/解码的文本…" : "在这里输入或粘贴文本…"}
+            onChange={(event) => {
+              setInput(event.target.value);
+              setError("");
+              setCopied(false);
+              if (mode !== "count") setOutput("");
+            }}
+          />
+        </div>
+        {mode === "count" ? (
+          <div className="toolbox-text-stats" aria-live="polite">
+            {stats.map((item) => (
+              <div key={item.label} className="toolbox-stat-card">
+                <strong>{item.value}</strong>
+                <span>{item.label}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-text-output">结果</label>
+            <textarea
+              id="toolbox-text-output"
+              className="toolbox-textarea toolbox-text-area"
+              value={output}
+              readOnly
+              spellCheck={false}
+              placeholder="点击下方按钮生成结果"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="toolbox-actions">
+        {actions.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            className={"toolbox-btn" + (action.id === actions[0]?.id ? " primary" : "")}
+            disabled={!input}
+            onClick={() => apply(action.id)}
+          >
+            {action.label}
+          </button>
+        ))}
+        {mode !== "count" ? (
+          <>
+            <button type="button" className="toolbox-btn" disabled={!output} onClick={() => apply("swap")}>
+              结果 ↔ 输入
+            </button>
+            <button type="button" className="toolbox-btn" disabled={!output} onClick={() => void copy()}>
+              {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "已复制" : "复制结果"}
+            </button>
+          </>
+        ) : null}
+        <button
+          type="button"
+          className="toolbox-btn"
+          disabled={!input && !output}
+          onClick={() => {
+            setInput("");
+            setOutput("");
+            setError("");
+            setCopied(false);
+          }}
+        >
+          清空
+        </button>
+      </div>
+      {error ? <p className="toolbox-error">{error}</p> : null}
+      <p className="toolbox-hint">{current.hint} 所有处理都在本机完成，不会上传到网络。</p>
+    </div>
+  );
+}
+
+/* ---------------- 二维码 ---------------- */
+
+function QrTool() {
+  const [text, setText] = useState("https://");
+  const [size, setSize] = useState("280");
+  const [level, setLevel] = useState<"L" | "M" | "Q" | "H">("M");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const noticeTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    },
+    []
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const value = text.trim();
+    if (!canvas) return;
+    if (!value) {
+      const ctx = canvas.getContext("2d");
+      ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      setError("");
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const pixels = Number(size);
+      QRCode.toCanvas(canvas, value, {
+        width: pixels,
+        margin: 2,
+        errorCorrectionLevel: level,
+        color: { dark: "#0f172a", light: "#ffffff" }
+      })
+        .then(() => {
+          if (!cancelled) setError("");
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) setError((err as Error)?.message || "二维码生成失败，内容可能过长");
+        });
+    }, 160);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [text, size, level]);
+
+  const flash = (message: string) => {
+    setNotice(message);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 1800);
+  };
+
+  const dataUrl = () => canvasRef.current?.toDataURL("image/png") || "";
+
+  const copyImage = async () => {
+    const url = dataUrl();
+    if (!url || !text.trim()) return;
+    const res = await window.bsub.writeClipboardImage?.(url);
+    if (res?.ok) flash("已复制二维码图片");
+    else setError(res?.error || "复制图片失败");
+  };
+
+  const savePng = async () => {
+    const url = dataUrl();
+    if (!url || !text.trim()) return;
+    const res = await window.bsub.saveTextFile?.({
+      content: url.split(",")[1] || "",
+      filename: "二维码.png",
+      encoding: "base64",
+      filters: [{ name: "PNG 图片", extensions: ["png"] }]
+    });
+    if (res?.ok && res.data && "path" in res.data) flash("已保存 PNG");
+    else if (res && !res.ok) setError(res.error || "保存失败");
+  };
+
+  return (
+    <div className="toolbox-card toolbox-qr-tool">
+      <div className="toolbox-qr-layout">
+        <div className="toolbox-qr-preview">
+          <canvas ref={canvasRef} className="toolbox-qr-canvas" aria-label="二维码预览" />
+          {!text.trim() ? <span>输入内容后生成二维码</span> : null}
+        </div>
+        <div className="toolbox-qr-side">
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-qr-text">内容（网址 / 文字 / 联系方式）</label>
+            <textarea
+              id="toolbox-qr-text"
+              className="toolbox-textarea toolbox-qr-input"
+              value={text}
+              spellCheck={false}
+              placeholder="https://example.com"
+              onChange={(event) => {
+                setText(event.target.value);
+                setError("");
+              }}
+            />
+          </div>
+          <div className="toolbox-row">
+            <div className="toolbox-field">
+              <label htmlFor="toolbox-qr-size">图片尺寸</label>
+              <select id="toolbox-qr-size" className="toolbox-select" value={size} onChange={(event) => setSize(event.target.value)}>
+                <option value="200">200 px</option>
+                <option value="280">280 px</option>
+                <option value="360">360 px</option>
+                <option value="480">480 px</option>
+              </select>
+            </div>
+            <div className="toolbox-field">
+              <label htmlFor="toolbox-qr-level">容错等级</label>
+              <select id="toolbox-qr-level" className="toolbox-select" value={level} onChange={(event) => setLevel(event.target.value as "L" | "M" | "Q" | "H")}>
+                <option value="L">L（7%）</option>
+                <option value="M">M（15%）</option>
+                <option value="Q">Q（25%）</option>
+                <option value="H">H（30%，更抗污损）</option>
+              </select>
+            </div>
+          </div>
+          <div className="toolbox-actions">
+            <button type="button" className="toolbox-btn primary" disabled={!text.trim()} onClick={() => void copyImage()}>
+              <Copy size={14} /> 复制图片
+            </button>
+            <button type="button" className="toolbox-btn" disabled={!text.trim()} onClick={() => void savePng()}>
+              保存 PNG
+            </button>
+            {notice ? <span className="toolbox-ok">{notice}</span> : null}
+          </div>
+        </div>
+      </div>
+      {error ? <p className="toolbox-error">{error}</p> : null}
+      <p className="toolbox-hint">二维码完全在本机生成，不上传任何内容；内容过长时会提示并保持上一次有效结果。</p>
+    </div>
+  );
+}
+
+/* ---------------- 时间工具 ---------------- */
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function formatLocalDateTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
+function formatUtcDateTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}:${pad2(date.getUTCSeconds())} UTC`;
+}
+
+function toLocalInputValue(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+}
+
+function TimeTool() {
+  const [now, setNow] = useState(() => Date.now());
+  const [stampInput, setStampInput] = useState("");
+  const [dateInput, setDateInput] = useState(() => toLocalInputValue(new Date()));
+  const [notice, setNotice] = useState("");
+  const noticeTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    },
+    []
+  );
+
+  const flash = (message: string) => {
+    setNotice(message);
+    if (noticeTimer.current !== null) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(""), 1600);
+  };
+
+  const copy = async (value: string, label: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      flash("已复制" + label);
+    } catch {
+      flash("复制失败");
+    }
+  };
+
+  const parsedStamp = useMemo(() => {
+    const raw = stampInput.trim();
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) return null;
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return null;
+    // 10 位按秒，13 位按毫秒；其余按数值大小猜测，兼容负时间戳（1970 前）。
+    const abs = Math.abs(value);
+    const milliseconds = abs >= 1e11 ? value : value * 1000;
+    const date = new Date(milliseconds);
+    return Number.isNaN(date.getTime()) ? null : { milliseconds, date };
+  }, [stampInput]);
+
+  const parsedDate = useMemo(() => {
+    if (!dateInput) return null;
+    const timestamp = new Date(dateInput).getTime();
+    return Number.isFinite(timestamp) ? timestamp : null;
+  }, [dateInput]);
+
+  return (
+    <div className="toolbox-card toolbox-time-tool">
+      <div className="toolbox-time-now">
+        <div>
+          <span className="toolbox-label">当前时间</span>
+          <strong>{formatLocalDateTime(now)}</strong>
+          <small>{formatUtcDateTime(now)}</small>
+        </div>
+        <div className="toolbox-time-now-actions">
+          <button type="button" className="toolbox-btn" onClick={() => void copy(String(Math.floor(now / 1000)), "秒级时间戳")}>
+            复制秒级
+          </button>
+          <button type="button" className="toolbox-btn" onClick={() => void copy(String(now), "毫秒时间戳")}>
+            复制毫秒
+          </button>
+        </div>
+      </div>
+
+      <div className="toolbox-time-grid">
+        <div className="toolbox-time-panel">
+          <h3>时间戳 → 日期</h3>
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-time-stamp">Unix 时间戳（秒或毫秒）</label>
+            <input
+              id="toolbox-time-stamp"
+              className="toolbox-input"
+              value={stampInput}
+              inputMode="numeric"
+              spellCheck={false}
+              placeholder="例如 1765790000 或 1765790000000"
+              onChange={(event) => setStampInput(event.target.value)}
+            />
+          </div>
+          <div className="toolbox-time-actions">
+            <button type="button" className="toolbox-btn" onClick={() => setStampInput(String(Math.floor(now / 1000)))}>
+              填入当前秒级
+            </button>
+            <button type="button" className="toolbox-btn" onClick={() => setStampInput(String(now))}>
+              填入当前毫秒
+            </button>
+          </div>
+          {parsedStamp ? (
+            <div className="toolbox-time-result">
+              <div><span>本地时间</span><strong>{formatLocalDateTime(parsedStamp.milliseconds)}</strong></div>
+              <div><span>UTC 时间</span><strong>{formatUtcDateTime(parsedStamp.milliseconds)}</strong></div>
+              <div><span>ISO 8601</span><strong>{parsedStamp.date.toISOString()}</strong></div>
+              <div className="toolbox-time-result-actions">
+                <button type="button" className="toolbox-btn" onClick={() => void copy(formatLocalDateTime(parsedStamp.milliseconds), "本地时间")}>复制本地</button>
+                <button type="button" className="toolbox-btn" onClick={() => void copy(parsedStamp.date.toISOString(), "ISO 时间")}>复制 ISO</button>
+              </div>
+            </div>
+          ) : stampInput.trim() ? (
+            <p className="toolbox-error">请输入数字时间戳（秒或毫秒）。</p>
+          ) : null}
+        </div>
+
+        <div className="toolbox-time-panel">
+          <h3>日期 → 时间戳</h3>
+          <div className="toolbox-field">
+            <label htmlFor="toolbox-time-date">本地日期时间</label>
+            <input
+              id="toolbox-time-date"
+              className="toolbox-input"
+              type="datetime-local"
+              step={1}
+              value={dateInput}
+              onChange={(event) => setDateInput(event.target.value)}
+            />
+          </div>
+          <div className="toolbox-time-actions">
+            <button type="button" className="toolbox-btn" onClick={() => setDateInput(toLocalInputValue(new Date()))}>
+              现在
+            </button>
+            <button type="button" className="toolbox-btn" onClick={() => setDateInput(toLocalInputValue(new Date(Date.now() + 24 * 3600 * 1000)))}>
+              明天此刻
+            </button>
+          </div>
+          {parsedDate !== null ? (
+            <div className="toolbox-time-result">
+              <div><span>秒级时间戳</span><strong>{Math.floor(parsedDate / 1000)}</strong></div>
+              <div><span>毫秒时间戳</span><strong>{parsedDate}</strong></div>
+              <div><span>UTC 时间</span><strong>{formatUtcDateTime(parsedDate)}</strong></div>
+              <div className="toolbox-time-result-actions">
+                <button type="button" className="toolbox-btn" onClick={() => void copy(String(Math.floor(parsedDate / 1000)), "秒级时间戳")}>复制秒级</button>
+                <button type="button" className="toolbox-btn" onClick={() => void copy(String(parsedDate), "毫秒时间戳")}>复制毫秒</button>
+              </div>
+            </div>
+          ) : (
+            <p className="toolbox-hint">请选择日期时间。</p>
+          )}
+        </div>
+      </div>
+      {notice ? <p className="toolbox-ok">{notice}</p> : null}
+      <p className="toolbox-hint">时间换算按本机时区显示本地时间，同时提供 UTC 与 ISO 8601；不联网校时。</p>
+    </div>
+  );
+}
+
 /* ---------------- 自定义工具表单 ---------------- */
 
 interface CustomDraft {
@@ -2117,6 +2675,12 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
         return <CoinTool key={activeId} preset={activeCustom ?? undefined} />;
       case "password":
         return <PasswordTool key={activeId} preset={activeCustom ?? undefined} />;
+      case "text":
+        return <TextTool key={activeId} />;
+      case "qr":
+        return <QrTool key={activeId} />;
+      case "time":
+        return <TimeTool key={activeId} />;
       default:
         return null;
     }

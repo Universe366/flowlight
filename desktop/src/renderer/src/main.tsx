@@ -24,6 +24,9 @@ const ToolboxWindow = lazy(() =>
 const IslandWindow = lazy(() =>
   import('./IslandWindow').then((module) => ({ default: module.IslandWindow }))
 );
+const WhiteboardWindow = lazy(() =>
+  import('./WhiteboardWindow').then((module) => ({ default: module.WhiteboardWindow }))
+);
 const root = document.getElementById('root');
 if (!root) throw new Error('找不到 #root');
 
@@ -38,6 +41,7 @@ if (windowKind === 'shot') document.documentElement.classList.add('is-shot-windo
 if (windowKind === 'transfer') document.documentElement.classList.add('is-transfer-window');
 if (windowKind === 'toolbox') document.documentElement.classList.add('is-toolbox-window');
 if (windowKind === 'island') document.documentElement.classList.add('is-island-window');
+if (windowKind === 'whiteboard') document.documentElement.classList.add('is-whiteboard-window');
 
 createRoot(root).render(
   <React.StrictMode>
@@ -75,6 +79,12 @@ createRoot(root).render(
       <ErrorBoundary label="随身灵动岛">
         <Suspense fallback={null}>
           <IslandWindow />
+        </Suspense>
+      </ErrorBoundary>
+    ) : windowKind === 'whiteboard' ? (
+      <ErrorBoundary label="白板">
+        <Suspense fallback={null}>
+          <WhiteboardWindow />
         </Suspense>
       </ErrorBoundary>
     ) : (

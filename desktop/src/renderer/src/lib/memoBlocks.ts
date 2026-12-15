@@ -21,7 +21,16 @@ export interface MemoFormulaBlock { id: string; type: 'formula'; latex: string }
 export interface MemoDiagramBlock { id: string; type: 'diagram'; source: string }
 export interface MemoImageBlock { id: string; type: 'image'; alt: string; url: string }
 export interface MemoFileBlock { id: string; type: 'file'; name: string; url: string }
-export interface MemoTableBlock { id: string; type: 'table'; header: string[]; rows: string[][] }
+export type MemoTableAlign = 'left' | 'center' | 'right';
+
+export interface MemoTableBlock {
+  id: string;
+  type: 'table';
+  header: string[];
+  rows: string[][];
+  /** 每列对齐方式；缺省按 left 处理，兼容旧数据。 */
+  align?: MemoTableAlign[];
+}
 export interface MemoColumnsBlock { id: string; type: 'columns'; columns: string[] }
 export interface MemoHrBlock { id: string; type: 'hr' }
 
@@ -194,6 +203,13 @@ export function parseMemoBlocks(markdown: string, idPrefix = ''): MemoBlock[] {
 
     if (line.includes('|') && isTableSeparator(lines[index + 1] || '')) {
       const header = splitTableRow(line);
+      const align = splitTableRow(lines[index + 1] || '').map((cell): MemoTableAlign => {
+        const left = cell.startsWith(':');
+        const right = cell.endsWith(':');
+        if (left && right) return 'center';
+        if (right) return 'right';
+        return 'left';
+      });
       const rows: string[][] = [];
       let cursor = index + 2;
       while (cursor < lines.length && lines[cursor].includes('|') && lines[cursor].trim()) {
@@ -201,7 +217,13 @@ export function parseMemoBlocks(markdown: string, idPrefix = ''): MemoBlock[] {
         rows.push(header.map((_, cellIndex) => row[cellIndex] || ''));
         cursor += 1;
       }
-      blocks.push({ id: nextId(), type: 'table', header, rows });
+      blocks.push({
+        id: nextId(),
+        type: 'table',
+        header,
+        rows,
+        ...(align.some((item) => item !== 'left') ? { align: header.map((_, i) => align[i] || 'left') } : {})
+      });
       index = cursor;
       continue;
     }
@@ -290,7 +312,12 @@ function memoBlockToMarkdown(block: MemoBlock): string {
       return `[${block.name}](${block.url})`;
     case 'table': {
       const header = '| ' + block.header.join(' | ') + ' |';
-      const separator = '| ' + block.header.map(() => '---').join(' | ') + ' |';
+      const separator = '| ' + block.header.map((_, i) => {
+        const align = block.align?.[i] || 'left';
+        if (align === 'center') return ':---:';
+        if (align === 'right') return '---:';
+        return '---';
+      }).join(' | ') + ' |';
       const rows = block.rows.map((row) => '| ' + block.header.map((_, i) => row[i] || '').join(' | ') + ' |');
       return [header, separator, ...rows].join('\n');
     }

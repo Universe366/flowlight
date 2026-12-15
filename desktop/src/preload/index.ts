@@ -78,6 +78,8 @@ import type {
   SynthesizeProgressEvent,
   SaveTextPayload,
   SaveTextResult,
+  WhiteboardMeta,
+  WhiteboardRecord,
   LayoutRect,
   SidebarPage,
   PageInfo,
@@ -1590,6 +1592,23 @@ const api: BsubApi = {
     on<{ requestId: string; error: string }>('synthesize:error', cb),
   saveTextFile: (payload: SaveTextPayload) =>
     ipcRenderer.invoke('file:save-text', payload) as Promise<Result<SaveTextResult>>,
+
+  openWhiteboardWindow: () => ipcRenderer.invoke('whiteboard:open') as Promise<Result<boolean>>,
+  whiteboardList: () => ipcRenderer.invoke('whiteboard:list') as Promise<Result<WhiteboardMeta[]>>,
+  whiteboardLoad: (id: string) =>
+    ipcRenderer.invoke('whiteboard:load', id) as Promise<Result<WhiteboardRecord | null>>,
+  whiteboardSave: (record: Partial<WhiteboardRecord> & { data: string }) =>
+    ipcRenderer.invoke('whiteboard:save', record) as Promise<Result<WhiteboardMeta>>,
+  whiteboardDelete: (id: string) =>
+    ipcRenderer.invoke('whiteboard:delete', id) as Promise<Result<boolean>>,
+  whiteboardMinimize: () => ipcRenderer.invoke('whiteboard:minimize') as Promise<Result<boolean>>,
+  whiteboardMaximizeToggle: () => ipcRenderer.invoke('whiteboard:maximize-toggle') as Promise<Result<boolean>>,
+  whiteboardClose: () => ipcRenderer.invoke('whiteboard:close') as Promise<Result<boolean>>,
+  onWhiteboardMaximized: (cb: (maximized: boolean) => void) => {
+    const listener = (_event: IpcRendererEvent, maximized: boolean) => cb(maximized === true);
+    ipcRenderer.on('whiteboard:maximized', listener);
+    return () => ipcRenderer.removeListener('whiteboard:maximized', listener);
+  },
   transferList: () =>
     ipcRenderer.invoke('transfer:list') as Promise<Result<TransferItem[]>>,
   transferAdd: (paths: string[], options?: { batchId?: string; allowDuplicate?: boolean }) =>

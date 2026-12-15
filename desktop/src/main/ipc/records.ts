@@ -227,25 +227,38 @@ export function registerRecordsIpc(ctx: IpcContext): void {
     'file:save-text',
     async (
       _event,
-      payload: { content: string; filename?: string; savePath?: string }
+      payload: {
+        content: string;
+        filename?: string;
+        savePath?: string;
+        encoding?: 'utf8' | 'base64';
+        filters?: Array<{ name: string; extensions: string[] }>;
+        title?: string;
+      }
     ): Promise<Result<{ path: string } | { canceled: true }>> => {
       try {
         const content = String(payload?.content || '');
         if (!content.trim()) throw new Error('导出内容为空');
-        if (content.length > 50 * 1024 * 1024) throw new Error('导出内容过大');
+        if (content.length > 80 * 1024 * 1024) throw new Error('导出内容过大');
+        const binary = payload?.encoding === 'base64';
         let target = String(payload?.savePath || '');
         if (!target) {
+          const filters = Array.isArray(payload?.filters) && payload.filters.length
+            ? payload.filters
+                .filter((item) => item && typeof item.name === 'string' && Array.isArray(item.extensions))
+                .map((item) => ({ name: item.name, extensions: item.extensions.map((ext) => String(ext)) }))
+            : [
+                { name: 'Markdown', extensions: ['md'] },
+                { name: '文本', extensions: ['txt'] },
+                { name: '所有文件', extensions: ['*'] }
+              ];
           const picked = await dialog.showSaveDialog(ctx.win, {
-            title: '导出',
+            title: String(payload?.title || '导出'),
             defaultPath: path.join(
               app.getPath('documents'),
               String(payload?.filename || 'export.md')
             ),
-            filters: [
-              { name: 'Markdown', extensions: ['md'] },
-              { name: '文本', extensions: ['txt'] },
-              { name: '所有文件', extensions: ['*'] }
-            ]
+            filters
           });
           if (picked.canceled || !picked.filePath) {
             return { ok: true, data: { canceled: true } };
@@ -253,9 +266,10 @@ export function registerRecordsIpc(ctx: IpcContext): void {
           target = picked.filePath;
         }
         fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.writeFileSync(target, content, 'utf8');
-        addExportRecord(target, '文本', String(payload?.filename || path.basename(target)));
-        console.log('[export] text saved', target, `chars=${content.length}`);
+        if (binary) fs.writeFileSync(target, Buffer.from(content, 'base64'));
+        else fs.writeFileSync(target, content, 'utf8');
+        addExportRecord(target, binary ? '文件' : '文本', String(payload?.filename || path.basename(target)));
+        console.log('[export] text saved', target, `chars=${content.length}`, binary ? 'binary' : 'utf8');
         return { ok: true, data: { path: target } };
       } catch (error) {
         return failure<{ path: string } | { canceled: true }>(error);

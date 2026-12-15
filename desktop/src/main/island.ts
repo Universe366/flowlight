@@ -1,6 +1,8 @@
 import { BrowserWindow, screen } from 'electron';
+import os from 'node:os';
 import path from 'node:path';
 import { getCompanionWindow, showCompanionAgenda, showCompanionFocus } from './companion';
+import { placeIsland } from './islandLayout';
 
 /**
  * 随身窗口顶部的「灵动岛」：无边框、透明、置顶、不抢焦点的小窗口。
@@ -27,15 +29,18 @@ function layoutIsland(): void {
   const bounds = host.getBounds();
   const area = screen.getDisplayMatching(bounds).workArea;
   const size = islandSize();
-  const width = Math.max(260, Math.min(size.width, area.width - EDGE * 2));
-  const height = Math.min(size.height, area.height - EDGE * 2);
-  let x = Math.round(bounds.x + (bounds.width - width) / 2);
-  x = Math.max(area.x + EDGE, Math.min(x, area.x + area.width - width - EDGE));
-  // 优先悬在随身窗口上方；如果窗口贴到屏幕顶部，就贴着窗口顶边悬浮，保证不跑出工作区。
-  let y = bounds.y - height - GAP;
-  if (y < area.y + EDGE) y = Math.min(bounds.y + 2, area.y + area.height - height - EDGE);
-  y = Math.max(area.y + EDGE, y);
-  island.setBounds({ x, y, width, height });
+  const placed = placeIsland(bounds, area, size, GAP, EDGE);
+  if (island.getBounds().x !== placed.x || island.getBounds().y !== placed.y || island.getBounds().width !== placed.width || island.getBounds().height !== placed.height) {
+    island.setBounds({ x: placed.x, y: placed.y, width: placed.width, height: placed.height });
+  }
+}
+
+/** Windows 11 22H2+ 支持系统亚克力背景，让透明玻璃后面真正透出桌面模糊。 */
+function supportsAcrylic(): boolean {
+  if (process.platform !== 'win32') return false;
+  const parts = os.release().split('.').map((part) => Number(part));
+  const build = Number.isFinite(parts[2]) ? parts[2] : 0;
+  return build >= 22621;
 }
 
 function syncIslandVisibility(): void {
@@ -55,6 +60,7 @@ function ensureIsland(): BrowserWindow {
     ...COLLAPSED,
     transparent: true,
     backgroundColor: '#00000000',
+    ...(supportsAcrylic() ? { backgroundMaterial: 'acrylic' as const } : {}),
     frame: false,
     hasShadow: false,
     roundedCorners: false,

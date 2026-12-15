@@ -1424,6 +1424,18 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
     [copyItemPath, showToast]
   );
 
+  const copySelectedPaths = useCallback(async () => {
+    const paths = selectedEntries
+      .map((entry) => entry.path || entry.item?.storedPath || '')
+      .filter(Boolean);
+    if (!paths.length) {
+      showToast('error', '选中的条目没有可复制的路径');
+      return;
+    }
+    const copied = await copyText(paths.join('\n'));
+    showToast(copied ? 'ok' : 'error', copied ? `已复制 ${paths.length} 条路径` : '复制失败');
+  }, [selectedEntries, showToast]);
+
   // 键盘操作对齐资源管理器：F2 重命名、Delete 删除、Enter 打开、Backspace 上一级、Ctrl+A 全选。
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -2203,6 +2215,14 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                   </button>
                   <button
                     type="button"
+                    className="transfer-btn"
+                    title="复制选中条目的路径（每行一条）"
+                    onClick={() => void copySelectedPaths()}
+                  >
+                    <Copy size={13} /> 复制路径
+                  </button>
+                  <button
+                    type="button"
                     className="transfer-btn danger"
                     onClick={() => setRemovingPaths(selectedEntries)}
                   >
@@ -2231,6 +2251,14 @@ export function TransferWindow({ embedded = false }: { embedded?: boolean }) {
                 onClick={() => selectedEntries[0] && startRename(selectedEntries[0])}
               >
                 重命名
+              </button>
+              <button
+                type="button"
+                className="transfer-btn"
+                title="复制选中条目的暂存路径（每行一条）"
+                onClick={() => void copySelectedPaths()}
+              >
+                <Copy size={13} /> 复制路径
               </button>
               <button
                 type="button"

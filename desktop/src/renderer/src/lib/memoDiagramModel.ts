@@ -293,8 +293,8 @@ export function updateMindLabel(root: MindNode, id: string, label: string): Mind
   return { ...root, children: root.children.map((child) => updateMindLabel(child, id, label)) };
 }
 
-export function addMindChild(root: MindNode, parentId: string): MindNode {
-  const child: MindNode = { id: newMindId(), label: '新分支', children: [] };
+export function addMindChild(root: MindNode, parentId: string, label = '新分支', id = newMindId()): MindNode {
+  const child: MindNode = { id, label, children: [] };
   const walk = (node: MindNode): MindNode => {
     if (node.id === parentId) return { ...node, children: [...node.children, child] };
     return { ...node, children: node.children.map(walk) };
@@ -303,9 +303,9 @@ export function addMindChild(root: MindNode, parentId: string): MindNode {
 }
 
 /** 在目标节点后面添加同级节点；目标为根时退化为添加子节点。 */
-export function addMindSibling(root: MindNode, targetId: string): MindNode {
-  if (root.id === targetId) return addMindChild(root, root.id);
-  const sibling: MindNode = { id: newMindId(), label: '新分支', children: [] };
+export function addMindSibling(root: MindNode, targetId: string, label = '新分支', id = newMindId()): MindNode {
+  if (root.id === targetId) return addMindChild(root, root.id, label, id);
+  const sibling: MindNode = { id, label, children: [] };
   const walk = (node: MindNode): MindNode => {
     const index = node.children.findIndex((child) => child.id === targetId);
     if (index >= 0) {

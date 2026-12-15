@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import katex from 'katex';
 import {
-  ArrowLeft, Bold, Check, ChevronRight, Code, Columns2, GitBranch, Highlighter, ImagePlus, Italic,
+  ArrowLeft, Bold, Check, ChevronRight, Code, Columns2, Copy, Download, GitBranch, Highlighter, ImagePlus, Italic,
   Link as LinkIcon, ListTree, NotebookPen, Paperclip, Pin, PinOff, Plus, Search, Sigma, Sparkles, Strikethrough,
-  Table, Trash2, X
+  Table, Trash2, Upload, X
 } from 'lucide-react';
 import type { MemoColor, MemoItem, MemoPatch } from '../../../shared/types';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -19,14 +19,25 @@ import '../memo.css';
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const SIDE_BREAKPOINT = 860;
-const SIDE_MIN_WIDTH = 280;
+const SIDE_MIN_WIDTH = 170;
 const SIDE_MAX_WIDTH = 760;
 const SIDE_DEFAULT_WIDTH = 360;
-const SIDE_MIN_EDITOR_WIDTH = 300;
+const SIDE_MIN_EDITOR_WIDTH = 240;
 
+/**
+ * 侧栏宽度约束：任何窗口宽度下都保留正文与侧栏并排。
+ * 窄窗口下按比例收紧两侧最小宽度（例如 320px 时侧栏最多约 200px、正文至少约 120px），
+ * 不再把正文整页替换掉。
+ */
 function clampSideWidth(value: number, workbenchWidth = 1200): number {
-  const max = Math.max(SIDE_MIN_WIDTH, Math.min(SIDE_MAX_WIDTH, workbenchWidth - SIDE_MIN_EDITOR_WIDTH));
-  return Math.round(Math.min(max, Math.max(SIDE_MIN_WIDTH, value)));
+  const width = Math.max(240, workbenchWidth);
+  const compact = width < 560;
+  const minSide = compact ? 150 : Math.min(SIDE_MIN_WIDTH, Math.round(width * 0.38));
+  const minEditor = compact
+    ? Math.max(120, Math.round(width * 0.32))
+    : Math.min(SIDE_MIN_EDITOR_WIDTH, Math.round(width * 0.45));
+  const max = Math.max(minSide, Math.min(SIDE_MAX_WIDTH, width - minEditor));
+  return Math.round(Math.min(max, Math.max(minSide, value)));
 }
 
 const BLOCK_OPTIONS: Array<{ value: MemoTextBlockType; label: string }> = [
@@ -104,6 +115,10 @@ export function CompanionMemos() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<'updated' | 'created' | 'title' | 'length'>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('memo-sort') : '';
+    return saved === 'created' || saved === 'title' || saved === 'length' ? saved : 'updated';
+  });
   const [activeId, setActiveId] = useState<number | null>(null);
   const [draft, setDraft] = useState<Draft>({ title: '', content: '', color: 'yellow', pinned: false });
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
@@ -115,6 +130,7 @@ export function CompanionMemos() {
     const saved = typeof window !== 'undefined' ? Number(localStorage.getItem('memo-side-width')) : NaN;
     return Number.isFinite(saved) && saved > 0 ? clampSideWidth(saved) : SIDE_DEFAULT_WIDTH;
   });
+  const [workbenchWidth, setWorkbenchWidth] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1200));
   const [selectedText, setSelectedText] = useState('');
   const [activeKind, setActiveKind] = useState<MemoTextBlockType | ''>('paragraph');
   const [outline, setOutline] = useState<MemoOutlineItem[]>([]);
@@ -126,6 +142,8 @@ export function CompanionMemos() {
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState('');
   const [diagramStudio, setDiagramStudio] = useState<DiagramStudioState | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [notice, setNotice] = useState('');
   const activeIdRef = useRef<number | null>(null);
   const draftRef = useRef(draft);
   const skipSave = useRef(true);
@@ -133,6 +151,7 @@ export function CompanionMemos() {
   const editorRef = useRef<MemoWysiwygHandle | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const workbenchRef = useRef<HTMLDivElement | null>(null);
   const lastAssistTabRef = useRef<'ai' | 'research'>('ai');
   const sideDragRef = useRef<{ startX: number; startWidth: number; workbenchWidth: number } | null>(null);
@@ -155,6 +174,29 @@ export function CompanionMemos() {
   }, [sideWidth]);
 
   useEffect(() => () => document.body.classList.remove('is-resizing-memo-side'), []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('memo-sort', sortBy);
+    } catch {
+      // 忽略本地存储限制
+    }
+  }, [sortBy]);
+
+  // 工作区宽度变化时重新约束侧栏宽度，避免窄窗口下正文被挤没。
+  useEffect(() => {
+    const el = workbenchRef.current;
+    if (!el) return;
+    const update = () => setWorkbenchWidth(el.getBoundingClientRect().width);
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -239,6 +281,7 @@ export function CompanionMemos() {
     setActiveKind('paragraph');
     setOutline([]);
     setDiagramStudio(null);
+    setExportOpen(false);
     setSideTab('ai');
   };
 
@@ -280,6 +323,81 @@ export function CompanionMemos() {
   const patch = useCallback((next: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...next }));
   }, []);
+
+  const showNotice = useCallback((message: string) => {
+    setNotice(message);
+    window.setTimeout(() => setNotice((current) => (current === message ? '' : current)), 1800);
+  }, []);
+
+  const duplicateNote = useCallback(async () => {
+    await save();
+    const current = draftRef.current;
+    const res = await window.bsub.memoCreate?.({
+      title: (current.title.trim() || '未命名笔记') + ' 副本',
+      content: current.content,
+      color: current.color
+    });
+    if (!res?.ok) {
+      if (res && !res.ok) setError(res.error);
+      return;
+    }
+    setMemos((list) => sortMemos([res.data, ...list]));
+    skipSave.current = true;
+    activeIdRef.current = res.data.id;
+    setActiveId(res.data.id);
+    setDraft(draftOf(res.data));
+    resetTransient();
+    showNotice('已创建副本');
+  }, [save, showNotice]);
+
+  const exportNote = useCallback(async (format: 'md' | 'txt') => {
+    await save();
+    const current = draftRef.current;
+    const title = (current.title.trim() || '未命名笔记').replace(/[\\/:*?"<>|]/g, '_');
+    const content = format === 'md'
+      ? '# ' + (current.title.trim() || '未命名笔记') + '\n\n' + current.content
+      : current.content;
+    setExportOpen(false);
+    const res = await window.bsub.saveTextFile?.({
+      content,
+      filename: title + '.' + format,
+      filters: format === 'md'
+        ? [{ name: 'Markdown', extensions: ['md'] }, { name: '所有文件', extensions: ['*'] }]
+        : [{ name: '文本', extensions: ['txt'] }, { name: '所有文件', extensions: ['*'] }]
+    });
+    if (res?.ok && !('canceled' in res.data)) showNotice('已导出');
+    else if (res && !res.ok) setError(res.error);
+  }, [save, showNotice]);
+
+  const importNotes = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    let failed = '';
+    let last: MemoItem | null = null;
+    for (const file of files) {
+      try {
+        const text = await file.text();
+        const title = (file.name || '导入的笔记').replace(/\.[^.]+$/, '').trim() || '导入的笔记';
+        const res = await window.bsub.memoCreate?.({ title, content: text, color: 'yellow' });
+        if (res?.ok) last = res.data;
+        else failed = res && !res.ok ? res.error : '导入失败';
+      } catch (err) {
+        failed = (err as Error)?.message || '导入失败';
+      }
+    }
+    if (last) {
+      const imported = last;
+      setMemos((list) => sortMemos([imported, ...list]));
+      skipSave.current = true;
+      activeIdRef.current = imported.id;
+      setActiveId(imported.id);
+      setDraft(draftOf(imported));
+      resetTransient();
+      showNotice('已导入笔记');
+    }
+    if (failed) setError(failed);
+  }, [showNotice]);
 
   const insertFiles = useCallback(async (files: File[]) => {
     if (!files.length) return;
@@ -467,8 +585,21 @@ export function CompanionMemos() {
     });
   }, [memos, pinnedOnly, query]);
 
-  const pinnedMemos = useMemo(() => filtered.filter((memo) => memo.pinned), [filtered]);
-  const otherMemos = useMemo(() => filtered.filter((memo) => !memo.pinned), [filtered]);
+  const sortedFiltered = useMemo(() => {
+    const list = [...filtered];
+    if (sortBy === 'title') {
+      list.sort((left, right) => (left.title.trim() || '未命名笔记').localeCompare(right.title.trim() || '未命名笔记', 'zh-CN'));
+    } else if (sortBy === 'created') {
+      list.sort((left, right) => right.createdAt - left.createdAt || right.id - left.id);
+    } else if (sortBy === 'length') {
+      list.sort((left, right) => memoCharCount(right.content) - memoCharCount(left.content) || right.updatedAt - left.updatedAt);
+    } else {
+      list.sort((left, right) => right.updatedAt - left.updatedAt || right.id - left.id);
+    }
+    return list;
+  }, [filtered, sortBy]);
+  const pinnedMemos = useMemo(() => sortedFiltered.filter((memo) => memo.pinned), [sortedFiltered]);
+  const otherMemos = useMemo(() => sortedFiltered.filter((memo) => !memo.pinned), [sortedFiltered]);
   const pinnedCount = useMemo(() => memos.filter((memo) => memo.pinned).length, [memos]);
 
   const changeSideTab = useCallback((next: PanelTab) => {
@@ -495,6 +626,8 @@ export function CompanionMemos() {
     setSideOpen(true);
   }, [sideOpen, sideTab]);
 
+  const effectiveSideWidth = clampSideWidth(sideWidth, workbenchWidth);
+
   const beginSideResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const workbench = workbenchRef.current;
@@ -502,12 +635,12 @@ export function CompanionMemos() {
     event.preventDefault();
     sideDragRef.current = {
       startX: event.clientX,
-      startWidth: sideWidth,
+      startWidth: effectiveSideWidth,
       workbenchWidth: workbench.getBoundingClientRect().width
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     document.body.classList.add('is-resizing-memo-side');
-  }, [sideWidth]);
+  }, [effectiveSideWidth]);
 
   const moveSideResize = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = sideDragRef.current;
@@ -528,9 +661,8 @@ export function CompanionMemos() {
   }, []);
 
   const nudgeSideWidth = useCallback((delta: number) => {
-    const workbench = workbenchRef.current;
-    setSideWidth((current) => clampSideWidth(current + delta, workbench?.getBoundingClientRect().width || 1200));
-  }, []);
+    setSideWidth((current) => clampSideWidth(clampSideWidth(current, workbenchWidth) + delta, workbenchWidth));
+  }, [workbenchWidth]);
 
   if (activeId && active) {
     const hasSide = sideOpen;
@@ -571,6 +703,20 @@ export function CompanionMemos() {
             <ListTree size={14} />
             <span className="memo-side-toggle-label">大纲</span>
           </button>
+          <div className="memo-export-wrap">
+            <button type="button" className={'memo-icon' + (exportOpen ? ' is-active' : '')} title="导出这篇笔记" aria-label="导出这篇笔记" aria-expanded={exportOpen} onClick={() => setExportOpen((value) => !value)}>
+              <Download size={15} />
+            </button>
+            {exportOpen ? (
+              <div className="memo-export-menu" role="menu">
+                <button type="button" role="menuitem" onClick={() => void exportNote('md')}>导出 Markdown（.md）</button>
+                <button type="button" role="menuitem" onClick={() => void exportNote('txt')}>导出纯文本（.txt）</button>
+              </div>
+            ) : null}
+          </div>
+          <button type="button" className="memo-icon" title="复制这篇笔记" aria-label="复制这篇笔记" onClick={() => void duplicateNote()}>
+            <Copy size={15} />
+          </button>
           <button type="button" className={'memo-icon' + (draft.pinned ? ' is-active' : '')} title={draft.pinned ? '取消置顶' : '置顶'} aria-label={draft.pinned ? '取消置顶' : '置顶'} onClick={() => void togglePin()}>
             {draft.pinned ? <PinOff size={15} /> : <Pin size={15} />}
           </button>
@@ -578,11 +724,12 @@ export function CompanionMemos() {
             <Trash2 size={15} />
           </button>
         </header>
+        {notice ? <div className="memo-notice">{notice}</div> : null}
 
         <div
           className={'memo-workbench' + (hasSide ? ' has-side' : '')}
           ref={workbenchRef}
-          style={{ '--memo-side-width': `${sideWidth}px` } as CSSProperties}
+          style={{ '--memo-side-width': `${effectiveSideWidth}px` } as CSSProperties}
         >
           <div
             className={'memo-editor' + (dragging ? ' is-dragging' : '')}
@@ -740,9 +887,9 @@ export function CompanionMemos() {
               role="separator"
               aria-orientation="vertical"
               aria-label="拖动调整笔记与侧栏宽度"
-              aria-valuemin={SIDE_MIN_WIDTH}
-              aria-valuemax={SIDE_MAX_WIDTH}
-              aria-valuenow={sideWidth}
+              aria-valuemin={clampSideWidth(0, workbenchWidth)}
+              aria-valuemax={clampSideWidth(SIDE_MAX_WIDTH, workbenchWidth)}
+              aria-valuenow={effectiveSideWidth}
               tabIndex={0}
               title="拖动调整宽度；双击恢复默认"
               onPointerDown={beginSideResize}
@@ -750,12 +897,12 @@ export function CompanionMemos() {
               onPointerUp={endSideResize}
               onPointerCancel={endSideResize}
               onLostPointerCapture={endSideResize}
-              onDoubleClick={() => setSideWidth(SIDE_DEFAULT_WIDTH)}
+              onDoubleClick={() => setSideWidth(clampSideWidth(SIDE_DEFAULT_WIDTH, workbenchWidth))}
               onKeyDown={(event) => {
                 if (event.key === 'ArrowLeft') { event.preventDefault(); nudgeSideWidth(16); }
                 else if (event.key === 'ArrowRight') { event.preventDefault(); nudgeSideWidth(-16); }
-                else if (event.key === 'Home') { event.preventDefault(); setSideWidth(SIDE_MIN_WIDTH); }
-                else if (event.key === 'End') { event.preventDefault(); setSideWidth(SIDE_MAX_WIDTH); }
+                else if (event.key === 'Home') { event.preventDefault(); setSideWidth(clampSideWidth(0, workbenchWidth)); }
+                else if (event.key === 'End') { event.preventDefault(); setSideWidth(clampSideWidth(SIDE_MAX_WIDTH, workbenchWidth)); }
               }}
             />
           ) : null}
@@ -828,9 +975,22 @@ export function CompanionMemos() {
             <small>{memos.length} 篇笔记</small>
           </div>
         </div>
-        <button type="button" className="memo-primary-btn" onClick={() => void create()}>
-          <Plus size={15} /> 新建笔记
-        </button>
+        <div className="memo-library-actions">
+          <button type="button" className="memo-icon" title="导入 Markdown / 文本为笔记" aria-label="导入笔记" onClick={() => importInputRef.current?.click()}>
+            <Upload size={15} />
+          </button>
+          <button type="button" className="memo-primary-btn" onClick={() => void create()}>
+            <Plus size={15} /> 新建笔记
+          </button>
+        </div>
+        <input
+          ref={importInputRef}
+          className="memo-file"
+          type="file"
+          accept=".md,.markdown,.txt,text/markdown,text/plain"
+          multiple
+          onChange={(event) => void importNotes(event)}
+        />
       </header>
       <div className="memo-library-tools">
         <label className="memo-search">
@@ -853,6 +1013,18 @@ export function CompanionMemos() {
         >
           <Pin size={12} /> 置顶 {pinnedCount > 0 ? pinnedCount : ''}
         </button>
+        <select
+          className="memo-sort-select"
+          aria-label="笔记排序方式"
+          title="笔记排序方式"
+          value={sortBy}
+          onChange={(event) => setSortBy(event.target.value as 'updated' | 'created' | 'title' | 'length')}
+        >
+          <option value="updated">最近编辑</option>
+          <option value="created">最近创建</option>
+          <option value="title">按标题</option>
+          <option value="length">按字数</option>
+        </select>
       </div>
       <div className="memo-library-scroll">
         {loading ? <p className="memo-placeholder">正在读取…</p> : null}

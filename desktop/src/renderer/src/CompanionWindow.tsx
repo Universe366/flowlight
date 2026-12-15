@@ -18,12 +18,14 @@ import {
   MessageSquare,
   Minus,
   MoreHorizontal,
+  Pencil,
   Pin,
   PinOff,
   Plus,
   RotateCw,
   Search,
   Send,
+  Sparkles,
   Square,
   StickyNote,
   Volume2,
@@ -61,6 +63,14 @@ const VIEW_META: Record<CompanionViewId, { label: string; icon: typeof MessageSq
   transfer: { label: '中转站', icon: FolderArchive },
   toolbox: { label: '工具', icon: Wrench }
 };
+const PROMPT_TEMPLATES: Array<{ label: string; text: string }> = [
+  { label: '总结要点', text: '请用要点总结下面的内容：\n' },
+  { label: '翻译成英文', text: '请把下面的内容翻译成自然、准确的英文：\n' },
+  { label: '润色表达', text: '请润色下面这段文字，使其更通顺、简洁，并说明修改理由：\n' },
+  { label: '列一个计划', text: '请帮我把目标拆成可执行的步骤计划：\n' },
+  { label: '解释概念', text: '请用通俗易懂的方式解释这个概念，并给一个例子：\n' },
+  { label: '解释代码', text: '请解释下面代码的作用，并指出潜在问题：\n' }
+];
 const SHOT_PROMPT = '这张截图里是什么？用 3 条说清楚重点；如果有文字、数字或报错，原样摘出来。';
 const OCR_PROMPT = '只输出这张图里识别到的文字本身，不要任何说明或前后缀；保留原有换行。';
 
@@ -95,7 +105,10 @@ function CompanionLinkIcon({ url, label }: { url: string; label: string }) {
 }
 
 export function CompanionWindow() {
-  const [tab, setTab] = useState<CompanionViewId>('chat');
+  const [tab, setTab] = useState<CompanionViewId>(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('companion-last-view') : '';
+    return saved && (DEFAULT_VIEW_ORDER as string[]).includes(saved) ? (saved as CompanionViewId) : 'chat';
+  });
   const [agendaRequest, setAgendaRequest] = useState<{ mode: 'task' | 'countdown' | 'focus'; at: number }>({
     mode: 'task',
     at: 0
@@ -134,6 +147,8 @@ export function CompanionWindow() {
   );
   const [shortcuts, setShortcuts] = useState<StartShortcut[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [recentHistory, setRecentHistory] = useState<Array<{ id: number; url: string; title: string; visitedAt: number }>>([]);
+  const [promptOpen, setPromptOpen] = useState(false);
   const [fontScale, setFontScale] = useState(1);
   const [viewOrder, setViewOrder] = useState<CompanionViewId[]>(DEFAULT_VIEW_ORDER);
   const [hiddenViews, setHiddenViews] = useState<CompanionViewId[]>([]);
@@ -293,11 +308,29 @@ export function CompanionWindow() {
 
   useEffect(() => {
     window.bsub.companionTabVisible?.(tab === 'web');
+    try {
+      localStorage.setItem('companion-last-view', tab);
+    } catch {
+      // 忽略本地存储限制
+    }
   }, [tab]);
+
 
   const activeTab = tabs.find((item) => item.id === activeTabId) || null;
   const zoom = activeTab?.zoom ?? 1;
   const rate = activeTab?.rate ?? 1;
+
+  // 起始页显示最近访问记录，方便回到刚才看过的页面。
+  useEffect(() => {
+    if (tab !== 'web' || (activeTab && activeTab.url)) return;
+    let alive = true;
+    void window.bsub.listBrowseHistory?.(undefined, 10).then((result) => {
+      if (alive && result?.ok) setRecentHistory(result.data);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [tab, activeTab?.url, activeTabId]);
   const visibleViews = viewOrder.filter((view) => !hiddenViews.includes(view));
   const topViews = visibleViews.length ? visibleViews : DEFAULT_VIEW_ORDER;
 
@@ -806,7 +839,20 @@ export function CompanionWindow() {
 
   webActionRef.current = (action: string) => {
     if (action === 'ask') void askCurrentPage();
-    else if (action === 'rate') void window.bsub.companionRateMenu?.();
+    else if (action === 'copy-url') {
+      const url = activeTab?.url;
+      if (!url) { flash('当前没有打开的网页'); return; }
+      void navigator.clipboard?.writeText(url).then(() => flash('已复制链接'), () => flash('复制失败'));
+    } else if (action === 'open-external') {
+      void window.bsub.companionWebExternal?.();
+    } else if (action === 'add-page') {
+      const url = activeTab?.url;
+      if (!url) { flash('当前没有打开的网页'); return; }
+      void window.bsub.addSidebarPage?.({ title: activeTab?.title || hostOf(url), url }).then((res) => {
+        if (res?.ok) flash(res.data.added ? '已添加到侧栏网页' : '这个网页已在侧栏里');
+        else if (res && !res.ok) flash(res.error || '添加失败');
+      });
+    } else if (action === 'rate') void window.bsub.companionRateMenu?.();
     else if (action === 'zoom') void window.bsub.companionZoomMenu?.();
     else if (action === 'find') setFindOpen(true);
     else if (action === 'new-tab') void window.bsub.companionTabNew?.();
@@ -920,6 +966,15 @@ export function CompanionWindow() {
             );
           })}
         </div>
+          <button
+            type="button"
+            className="companion-action"
+            title="打开白板（无限画布）"
+            aria-label="打开白板"
+            onClick={() => void window.bsub.openWhiteboardWindow?.()}
+          >
+            <Pencil size={14} />
+          </button>
           <button
             type="button"
             className="companion-font-btn"
@@ -1085,7 +1140,7 @@ export function CompanionWindow() {
               <button type="button" title="历史对话" aria-label="历史对话" onClick={() => setHistoryOpen((value) => !value)}>
                 <History size={14} />
               </button>
-              <button type="button" title="新对话" aria-label="新对话" onClick={() => void newChat()}>
+              <button type="button" title="新对话" aria-label="新对话" onClick={() => { setPromptOpen(false); void newChat(); }}>
                 <Plus size={14} />
               </button>
               <button
@@ -1155,8 +1210,36 @@ export function CompanionWindow() {
               <button type="button" title="联网搜索" aria-label="联网搜索" className={webOn ? 'is-active' : ''} onClick={() => setWebOn((value) => !value)}>
                 <Globe2 size={14} />
               </button>
+              <button
+                type="button"
+                title="提示词模板"
+                aria-label="提示词模板"
+                aria-expanded={promptOpen}
+                className={promptOpen ? 'is-active' : ''}
+                onClick={() => setPromptOpen((value) => !value)}
+              >
+                <Sparkles size={14} />
+              </button>
 
             </div>
+            {promptOpen ? (
+              <div className="companion-prompt-menu" role="menu" aria-label="提示词模板">
+                {PROMPT_TEMPLATES.map((template) => (
+                  <button
+                    key={template.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setInput((value) => template.text + value);
+                      setPromptOpen(false);
+                      window.setTimeout(() => inputRef.current?.focus(), 30);
+                    }}
+                  >
+                    {template.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {images.length ? (
               <div className="companion-previews">
                 {images.map((src, index) => (
@@ -1678,6 +1761,42 @@ export function CompanionWindow() {
                 </div>
               </section>
             )}
+
+            {recentHistory.length > 0 ? (
+              <section className="companion-start-section">
+                <div className="companion-start-section-head">
+                  <div className="companion-start-label">最近访问</div>
+                  <button
+                    type="button"
+                    className="companion-add-page"
+                    title="清空浏览历史"
+                    onClick={() => {
+                      if (!window.confirm('确定清空浏览历史吗？书签不受影响。')) return;
+                      void window.bsub.clearBrowseHistory?.().then(() => setRecentHistory([]));
+                    }}
+                  >
+                    清空
+                  </button>
+                </div>
+                <div className="companion-link-grid">
+                  {recentHistory.slice(0, 8).map((item) => (
+                    <button
+                      key={item.id}
+                      className="companion-link"
+                      type="button"
+                      title={item.url}
+                      onClick={() => void window.bsub.companionTabNew?.(item.url)}
+                    >
+                      <CompanionLinkIcon url={item.url} label={item.title || item.url} />
+                      <span className="companion-link-copy">
+                        <strong>{item.title || hostOf(item.url)}</strong>
+                        <small>{hostOf(item.url)}</small>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
 
           </div>}
         </div>

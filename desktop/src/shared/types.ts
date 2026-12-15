@@ -1999,11 +1999,27 @@ export interface ExportPayload {
   estimateTimestamps?: boolean;
 }
 
+export interface WhiteboardMeta {
+  id: string;
+  name: string;
+  updatedAt: number;
+}
+
+export interface WhiteboardRecord extends WhiteboardMeta {
+  /** JSON 序列化后的白板元素与视图信息 */
+  data: string;
+}
+
 export interface SaveTextPayload {
   content: string;
   filename?: string;
   /** 指定路径时跳过保存对话框（测试/自动化用） */
   savePath?: string;
+  /** base64 用于导出 PNG 等二进制内容；默认按 UTF-8 文本写入 */
+  encoding?: 'utf8' | 'base64';
+  /** 保存对话框里的文件类型过滤，未传时使用 Markdown/文本/所有文件 */
+  filters?: Array<{ name: string; extensions: string[] }>;
+  title?: string;
 }
 
 export type SaveTextResult = { path: string } | { canceled: true };

@@ -190,6 +190,8 @@ export function CompanionAgenda({
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'done'>('all');
+  const [sortBy, setSortBy] = useState<'default' | 'time' | 'title'>('default');
   const [statsOpen, setStatsOpen] = useState(false);
   const [subtaskOpen, setSubtaskOpen] = useState<Set<number>>(() => new Set());
   const [subtaskDraft, setSubtaskDraft] = useState<Record<number, string>>({});
@@ -236,14 +238,25 @@ export function CompanionAgenda({
     () => items.filter((item) => item.kind === mode),
     [items, mode]
   );
-  const visible = useMemo(
-    () =>
-      orderAgenda(
-        modeItems.filter((item) => matchesFilters(item, query, groupFilter, tagFilter)),
-        now
-      ),
-    [modeItems, query, groupFilter, tagFilter, now]
-  );
+  const visible = useMemo(() => {
+    const filtered = modeItems.filter((item) => {
+      if (statusFilter === 'open' && item.done) return false;
+      if (statusFilter === 'done' && !item.done) return false;
+      return matchesFilters(item, query, groupFilter, tagFilter);
+    });
+    if (sortBy === 'default') return orderAgenda(filtered, now);
+    const sorted = [...filtered];
+    if (sortBy === 'title') {
+      sorted.sort((left, right) => (left.title || '').localeCompare(right.title || '', 'zh-CN'));
+    } else {
+      sorted.sort((left, right) => {
+        const leftAt = left.kind === 'task' ? (left.startAt ?? left.endAt) : left.endAt;
+        const rightAt = right.kind === 'task' ? (right.startAt ?? right.endAt) : right.endAt;
+        return leftAt - rightAt;
+      });
+    }
+    return sorted;
+  }, [modeItems, query, groupFilter, tagFilter, now, statusFilter, sortBy]);
   const groups = useMemo(
     () => [...new Set(modeItems.map((item) => item.group).filter(Boolean))].sort(),
     [modeItems]
@@ -589,6 +602,7 @@ export function CompanionAgenda({
                 setQuery('');
                 setGroupFilter('');
                 setTagFilter('');
+                setStatusFilter('all');
               }}
             >
               {view.id === 'task' ? <CalendarClock size={12} /> : view.id === 'countdown' ? <Timer size={12} /> : <Flame size={12} />}
@@ -696,6 +710,26 @@ export function CompanionAgenda({
                 #{tagFilter} ×
               </button>
             ) : null}
+            <select
+              className="companion-agenda-status-filter"
+              aria-label="按完成状态筛选"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as 'all' | 'open' | 'done')}
+            >
+              <option value="all">全部状态</option>
+              <option value="open">未完成</option>
+              <option value="done">已完成</option>
+            </select>
+            <select
+              className="companion-agenda-sort"
+              aria-label="排序方式"
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value as 'default' | 'time' | 'title')}
+            >
+              <option value="default">默认排序</option>
+              <option value="time">按时间</option>
+              <option value="title">按标题</option>
+            </select>
           </div>
 
           {composerOpen ? (
@@ -926,21 +960,21 @@ export function CompanionAgenda({
               <div className="companion-agenda-empty">
                 <AlarmClock size={20} />
                 <strong>
-                  {query || groupFilter || tagFilter
+                  {query || groupFilter || tagFilter || statusFilter !== 'all'
                     ? '没有匹配的条目'
                     : mode === 'task'
                       ? '还没有任务'
                       : '还没有倒计时'}
                 </strong>
                 <p>
-                  {query || groupFilter || tagFilter
+                  {query || groupFilter || tagFilter || statusFilter !== 'all'
                     ? '换个关键词，或清空筛选。'
                     : mode === 'task'
                       ? '安排一个时间段：可以只填今天几点到几点，也可以跨天、重复或添加子任务。'
                       : '设一个时间点，到点用系统通知提醒你，窗口收起来也不会漏。'}
                 </p>
-                {query || groupFilter || tagFilter ? (
-                  <button type="button" onClick={() => { setQuery(''); setGroupFilter(''); setTagFilter(''); }}>
+                {query || groupFilter || tagFilter || statusFilter !== 'all' ? (
+                  <button type="button" onClick={() => { setQuery(''); setGroupFilter(''); setTagFilter(''); setStatusFilter('all'); }}>
                     清空筛选
                   </button>
                 ) : (
