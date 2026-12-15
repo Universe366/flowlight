@@ -8,7 +8,9 @@ import {
   isBlockedMemoOpenTarget,
   memoAssetPathFromUrl,
   saveMemoFile,
-  saveMemoImage
+  saveMemoFileFromPath,
+  saveMemoImage,
+  saveMemoImageFromPath
 } from '../memoAssets';
 
 const ok = <T>(data: T): Result<T> => ({ ok: true, data });
@@ -58,6 +60,28 @@ export function registerMemoIpc(): void {
       return failure(error);
     }
   });
+
+  // 从桌面端选中的本地文件直接落盘（路径由 preload 的 webUtils 提供），避免大文件走 base64。
+  ipcMain.handle('memo:add-image-path', (_event, filePath: unknown): Result<{ url: string }> => {
+    try {
+      if (typeof filePath !== 'string') throw new Error('文件路径不正确');
+      return ok(saveMemoImageFromPath(filePath));
+    } catch (error) {
+      return failure(error);
+    }
+  });
+
+  ipcMain.handle(
+    'memo:add-file-path',
+    (_event, filePath: unknown, name: unknown): Result<MemoFileResult> => {
+      try {
+        if (typeof filePath !== 'string') throw new Error('文件路径不正确');
+        return ok(saveMemoFileFromPath(filePath, String(name || '附件')));
+      } catch (error) {
+        return failure(error);
+      }
+    }
+  );
 
   // 附件也只接受 base64 + 展示名：真实文件名/路径由主进程生成，避免任意路径写入与读取。
   ipcMain.handle(

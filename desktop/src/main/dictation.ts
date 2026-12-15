@@ -1,4 +1,5 @@
-import { BrowserWindow, Notification, clipboard, globalShortcut } from 'electron';
+import { BrowserWindow, clipboard, globalShortcut } from 'electron';
+import { showSystemNotification } from './notify';
 import { spawn } from 'node:child_process';
 import type { AppSettings } from '../shared/types';
 import { loadSettings } from './settings';
@@ -20,12 +21,7 @@ export function setDictationWindow(win: BrowserWindow | null): void {
 }
 
 function notify(title: string, body: string): void {
-  try {
-    if (!Notification.isSupported()) return;
-    new Notification({ title, body: body.slice(0, 160) }).show();
-  } catch {
-    // 通知失败不影响听写
-  }
+  showSystemNotification({ title, body: body.slice(0, 160) });
 }
 
 function sendRenderer(channel: string): void {

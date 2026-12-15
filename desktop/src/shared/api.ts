@@ -808,6 +808,8 @@ export interface BsubApi extends TransferApi {
   memoAddImage(dataBase64: string): Promise<Result<MemoImageResult>>;
   /** 把任意文件保存到 memo-assets；name 只用于展示与扩展名，路径由主进程生成。 */
   memoAddFile(dataBase64: string, name: string): Promise<Result<MemoFileResult>>;
+  memoAddImageFile(file: File): Promise<Result<MemoImageResult>>;
+  memoAddFileFile(file: File, name: string): Promise<Result<MemoFileResult>>;
   /** 用系统默认程序打开笔记附件（只允许 memo-assets 内的文件）。 */
   memoOpenAsset(url: string): Promise<Result<boolean>>;
   /** 笔记侧栏内嵌网页：复用一个原生 WebContentsView，视图位置由渲染层上报。 */

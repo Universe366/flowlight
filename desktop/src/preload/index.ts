@@ -1091,6 +1091,28 @@ const api: BsubApi = {
     ipcRenderer.invoke('memo:add-image', dataBase64) as Promise<Result<MemoImageResult>>,
   memoAddFile: (dataBase64: string, name: string) =>
     ipcRenderer.invoke('memo:add-file', dataBase64, name) as Promise<Result<MemoFileResult>>,
+  memoAddImageFile: (file: File) => {
+    const path = (() => {
+      try {
+        return webUtils.getPathForFile(file);
+      } catch {
+        return '';
+      }
+    })();
+    if (!path) return Promise.resolve({ ok: false, error: '无法读取本地文件路径' } as Result<MemoImageResult>);
+    return ipcRenderer.invoke('memo:add-image-path', path) as Promise<Result<MemoImageResult>>;
+  },
+  memoAddFileFile: (file: File, name: string) => {
+    const path = (() => {
+      try {
+        return webUtils.getPathForFile(file);
+      } catch {
+        return '';
+      }
+    })();
+    if (!path) return Promise.resolve({ ok: false, error: '无法读取本地文件路径' } as Result<MemoFileResult>);
+    return ipcRenderer.invoke('memo:add-file-path', path, name) as Promise<Result<MemoFileResult>>;
+  },
   memoOpenAsset: (url: string) =>
     ipcRenderer.invoke('memo:open-asset', url) as Promise<Result<boolean>>,
   noteWebOpen: (url: string) =>

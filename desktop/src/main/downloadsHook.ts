@@ -1,4 +1,5 @@
-import { app, Notification, session, shell } from 'electron';
+import { app, session, shell } from 'electron';
+import { showSystemNotification } from './notify';
 import type { BrowserWindow, DownloadItem } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -91,20 +92,15 @@ export function installDownloadHook(getWindow: () => BrowserWindow | null): void
       if (state === 'completed') {
         sync('completed', true);
         // 下载完成弹系统通知；点击通知在文件夹中显示。
-        try {
-          if (loadSettings().general.downloadNotify !== false) {
-            const savedPath = item.getSavePath();
-            const notification = new Notification({
-              title: '下载完成',
-              body: item.getFilename()
-            });
-            notification.on('click', () => {
+        if (loadSettings().general.downloadNotify !== false) {
+          const savedPath = item.getSavePath();
+          showSystemNotification({
+            title: '下载完成',
+            body: item.getFilename(),
+            onClick: () => {
               if (savedPath) shell.showItemInFolder(savedPath);
-            });
-            notification.show();
-          }
-        } catch (error) {
-          console.warn('[download] 通知失败:', (error as Error).message);
+            }
+          });
         }
       } else if (state === 'cancelled') sync('cancelled', true);
       else sync('interrupted', true);

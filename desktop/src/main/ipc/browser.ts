@@ -400,8 +400,19 @@ export function registerBrowserIpc(ctx: IpcContext): void {
 
   ipcMain.handle('bookmarks:remove', (_event, url: string): Result<{ removed: boolean }> => {
     try {
-      const removed = removeBookmark(String(url || ''));
-      if (removed) ctx.send('bookmarks:changed', null);
+      const target = String(url || '');
+      const removed = removeBookmark(target);
+      if (removed) {
+        // 固定到侧栏的网页也是书签：移除书签时同步从侧栏网页移走，避免两处状态不一致。
+        const settings = loadSettings();
+        const nextPages = settings.general.sidebarPages.filter((page) => page.url !== target);
+        if (nextPages.length !== settings.general.sidebarPages.length) {
+          settings.general.sidebarPages = nextPages;
+          saveSettings(settings);
+          ctx.send('settings:changed', settingsSnapshot());
+        }
+        ctx.send('bookmarks:changed', null);
+      }
       return { ok: true, data: { removed } };
     } catch (error) {
       return failure<{ removed: boolean }>(error);
@@ -417,6 +428,18 @@ export function registerBrowserIpc(ctx: IpcContext): void {
     ): Result<Bookmark> => {
       try {
         const saved = saveBookmark(payload || { url: '' });
+        // 同一 URL 的侧栏固定网页跟随书签标题更新（不强制把普通书签加入侧栏）。
+        const settings = loadSettings();
+        let sidebarChanged = false;
+        settings.general.sidebarPages = settings.general.sidebarPages.map((page) => {
+          if (page.url !== saved.url || page.title === saved.title) return page;
+          sidebarChanged = true;
+          return { ...page, title: saved.title };
+        });
+        if (sidebarChanged) {
+          saveSettings(settings);
+          ctx.send('settings:changed', settingsSnapshot());
+        }
         ctx.send('bookmarks:changed', null);
         return { ok: true, data: saved };
       } catch (error) {
@@ -430,7 +453,23 @@ export function registerBrowserIpc(ctx: IpcContext): void {
     (_event, payload: { url: string; title?: string; folder?: string }): Result<{ updated: boolean }> => {
       try {
         const updated = updateBookmark(payload || { url: '' });
-        if (updated) ctx.send('bookmarks:changed', null);
+        if (updated) {
+          if (payload?.title !== undefined) {
+            const target = String(payload.url || '');
+            const settings = loadSettings();
+            let sidebarChanged = false;
+            settings.general.sidebarPages = settings.general.sidebarPages.map((page) => {
+              if (page.url !== target || page.title === payload.title) return page;
+              sidebarChanged = true;
+              return { ...page, title: String(payload.title || page.title) };
+            });
+            if (sidebarChanged) {
+              saveSettings(settings);
+              ctx.send('settings:changed', settingsSnapshot());
+            }
+          }
+          ctx.send('bookmarks:changed', null);
+        }
         return { ok: true, data: { updated } };
       } catch (error) {
         return failure<{ updated: boolean }>(error);

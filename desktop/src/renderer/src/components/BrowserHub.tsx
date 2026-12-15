@@ -31,6 +31,7 @@ import { formatDateTime } from '../lib/format';
 import { buildBookmarksHtml } from '../lib/bookmarksHtml';
 import { askConfirm } from './ui/confirm';
 import { parseBookmarksHtml } from './start/bookmarks';
+import { CopyObjectLinkButton } from './CopyObjectLinkButton';
 
 export type HubSection = 'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs';
 
@@ -572,6 +573,13 @@ export function BrowserHub({
                     {item.folder || '书签栏'} · {item.url}
                   </span>
                 </button>
+                <CopyObjectLinkButton
+                  kind="web"
+                  id={item.url}
+                  className="icon-btn"
+                  size={13}
+                  title="复制网页内部链接"
+                />
                 {onEditBookmark && (
                   <button className="icon-btn" title="编辑书签" onClick={() => onEditBookmark(item)}>
                     <Pencil size={13} />

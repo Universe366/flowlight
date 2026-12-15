@@ -1,5 +1,6 @@
 /** 任务 / 倒计时的到点提醒：主进程每 15 秒扫一次，窗口收起时也能收到系统通知。 */
-import { Notification, shell } from 'electron';
+import { shell } from 'electron';
+import { showSystemNotification } from './notify';
 import { agendaNotifications, formatClock } from '../shared/agenda';
 import type { AgendaItem } from '../shared/types';
 import { getCompanionWindow, showCompanionAgenda, showCompanionFocus } from './companion';
@@ -34,7 +35,6 @@ function playReminderSound(): void {
 }
 
 function notify(item: AgendaItem, reason: 'start' | 'end'): boolean {
-  if (!Notification.isSupported()) return false;
   const isCountdown = item.kind === 'countdown';
   const atTarget = Date.now() >= item.endAt;
   const started = item.startAt !== null && Date.now() >= item.startAt;
@@ -52,16 +52,14 @@ function notify(item: AgendaItem, reason: 'start' | 'end'): boolean {
     item.kind === 'task' && reason === 'start'
       ? `${item.title}（${formatClock(item.endAt)} 结束）`
       : item.title;
-  try {
-      const notification = new Notification({ title, body: body.slice(0, 160) });
-      notification.on('click', () => showCompanionAgenda());
-      notification.show();
-      playReminderSound();
-      return true;
-  } catch (error) {
-    console.warn('[agenda] 通知失败:', (error as Error).message);
-    return false;
-  }
+  const shown = showSystemNotification({
+    title,
+    body: body.slice(0, 160),
+    onClick: () => showCompanionAgenda()
+  });
+  if (!shown) return false;
+  playReminderSound();
+  return true;
 }
 
 /** 扫描一次到点条目；返回本次实际发出的提醒数量（测试与诊断用）。 */
@@ -83,7 +81,6 @@ export function checkAgenda(now = Date.now()): number {
 }
 
 function notifyFocus(finish: FocusFinish): void {
-  if (!Notification.isSupported()) return;
   const title =
     finish.mode === 'timer'
       ? '计时结束'
@@ -99,14 +96,12 @@ function notifyFocus(finish: FocusFinish): void {
           : '短休 5 分钟'
         : '继续专注 25 分钟';
   const suffix = finish.autoStarted ? '' : '（已暂停）';
-  try {
-      const notification = new Notification({ title, body: `${body}${suffix}`.slice(0, 160) });
-      notification.on('click', () => showCompanionFocus());
-      notification.show();
-      playReminderSound();
-  } catch (error) {
-    console.warn('[focus] 通知失败:', (error as Error).message);
-  }
+  const shown = showSystemNotification({
+    title,
+    body: `${body}${suffix}`.slice(0, 160),
+    onClick: () => showCompanionFocus()
+  });
+  if (shown) playReminderSound();
 }
 
 export function startAgendaNotifier(): NodeJS.Timeout {

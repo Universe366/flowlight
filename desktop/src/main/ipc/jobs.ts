@@ -1,4 +1,5 @@
-import { ipcMain, Notification } from 'electron';
+import { ipcMain } from 'electron';
+import { showSystemNotification } from '../notify';
 import type { JobRecord, Result } from '../../shared/types';
 import { clearFinishedJobs, getJob, listJobs, setJobsListener, updateJob } from '../library';
 import { startBatchSummary, startUrlBatch } from './media';
@@ -11,25 +12,19 @@ export function registerJobsIpc(ctx: IpcContext): void {
   let trackedRunning = new Map<string, { title: string; createdAt: number }>();
 
   const showJobNotification = (job: JobRecord) => {
-    try {
-      if (!Notification.isSupported() || ctx.win.isFocused()) return;
-      if (Date.now() - job.createdAt < 5000) return;
-      const status =
-        job.status === 'done' ? '完成' : job.status === 'cancelled' ? '已停止' : '失败';
-      const body = [job.message, job.error].filter(Boolean).join(' · ').slice(0, 180);
-      const notification = new Notification({
-        title: `任务${status}：${job.title}`,
-        body: body || '点击查看任务中心',
-        silent: false
-      });
-      notification.on('click', () => {
+    if (ctx.win.isFocused()) return;
+    if (Date.now() - job.createdAt < 5000) return;
+    const status =
+      job.status === 'done' ? '完成' : job.status === 'cancelled' ? '已停止' : '失败';
+    const body = [job.message, job.error].filter(Boolean).join(' · ').slice(0, 180);
+    const shown = showSystemNotification({
+      title: `任务${status}：${job.title}`,
+      body: body || '点击查看任务中心',
+      onClick: () => {
         showMainWindow(() => ctx.send('app:tasks', null));
-      });
-      notification.show();
-      console.log('[jobs] notified', job.id, job.status);
-    } catch (error) {
-      console.warn('[jobs] 通知失败:', (error as Error).message);
-    }
+      }
+    });
+    if (shown) console.log('[jobs] notified', job.id, job.status);
   };
 
   setJobsListener(() => {

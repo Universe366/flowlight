@@ -423,8 +423,21 @@ export function CompanionMemos({ request }: { request?: { at: number; create?: b
       const file = files[index];
       setUploading(`正在插入 ${index + 1}/${total} 个文件…`);
       try {
-        const base64 = await fileToBase64(file);
         const asImage = Boolean(file.type && file.type.startsWith('image/')) && file.size <= MAX_IMAGE_BYTES;
+        // 桌面端优先走文件路径直存，避免大图片/附件在 renderer 里转 base64；剪贴板等无路径文件回退 base64。
+        if (asImage && window.bsub.memoAddImageFile) {
+          const res = await window.bsub.memoAddImageFile(file);
+          if (!res?.ok) { failure = res && !res.ok ? res.error : '图片保存失败'; continue; }
+          editorRef.current?.insertImage(res.data.url, imageAltOf(file));
+          continue;
+        }
+        if (!asImage && window.bsub.memoAddFileFile) {
+          const res = await window.bsub.memoAddFileFile(file, file.name || '附件');
+          if (!res?.ok) { failure = res && !res.ok ? res.error : '附件保存失败'; continue; }
+          editorRef.current?.insertFile(res.data.url, res.data.name);
+          continue;
+        }
+        const base64 = await fileToBase64(file);
         if (asImage) {
           const res = await window.bsub.memoAddImage?.(base64);
           if (!res || !res.ok) { failure = res && !res.ok ? res.error : '图片保存失败'; continue; }

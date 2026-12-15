@@ -1,5 +1,6 @@
 /** 完全退出后的提醒助手：主进程退出前派生一个无窗口 Electron 进程，按时间弹系统通知。 */
-import { app, Notification, shell } from 'electron';
+import { app, shell } from 'electron';
+import { showSystemNotification } from './notify';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -151,22 +152,17 @@ export function prepareQuitReminders(now = Date.now()): number {
 }
 
 function show(reminder: QuitReminder): void {
-  if (!Notification.isSupported()) return;
-  try {
-    new Notification({ title: reminder.title, body: reminder.body }).show();
-    [0, 450, 900].forEach((delay) => {
-      const timer = setTimeout(() => {
-        try {
-          shell.beep();
-        } catch {
-          // 忽略：系统不支持提示音
-        }
-      }, delay);
-      timer.unref?.();
-    });
-  } catch (error) {
-    console.warn('[quit-reminder] 通知失败:', (error as Error).message);
-  }
+  if (!showSystemNotification({ title: reminder.title, body: reminder.body })) return;
+  [0, 450, 900].forEach((delay) => {
+    const timer = setTimeout(() => {
+      try {
+        shell.beep();
+      } catch {
+        // 忽略：系统不支持提示音
+      }
+    }, delay);
+    timer.unref?.();
+  });
 }
 
 /** 无窗口助手：只负责在退出后按时间弹通知，最后一个提醒结束后自己退出。 */

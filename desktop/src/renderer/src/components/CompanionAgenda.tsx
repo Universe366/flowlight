@@ -14,6 +14,7 @@ import {
   Trash2,
   X
 } from 'lucide-react';
+import { CopyObjectLinkButton } from './CopyObjectLinkButton';
 import type {
   AgendaInput,
   AgendaItem,
@@ -1128,6 +1129,7 @@ export function CompanionAgenda({
                               <Check size={11} />
                             </button>
                           ) : null}
+                          <CopyObjectLinkButton kind="agenda" id={item.id} size={11} title="复制任务内部链接" />
                           <button type="button" title="编辑" onClick={() => openEditor(item)}>
                             <Pencil size={11} />
                           </button>

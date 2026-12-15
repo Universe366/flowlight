@@ -140,6 +140,22 @@ export function saveMemoImage(base64: string): MemoImageResult {
   return { url: memoAssetUrl(fileName) };
 }
 
+/** 从用户选择的本地图片路径直接读取并落盘（避免 renderer 把大图转成 base64）。 */
+export function saveMemoImageFromPath(filePath: string): MemoImageResult {
+  const target = path.resolve(String(filePath || ''));
+  const stat = fs.statSync(target);
+  if (!stat.isFile()) throw new Error('只能选择本地文件');
+  if (stat.size > MAX_MEMO_IMAGE_BYTES) throw new Error('图片超过 15MB，无法保存');
+  const buffer = fs.readFileSync(target);
+  const type = detectMemoImageType(buffer);
+  if (!type) throw new Error('不支持的图片格式，仅支持 PNG/JPEG/GIF/WebP/BMP/AVIF/SVG');
+  const dir = memoAssetsDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const fileName = `${randomUUID()}.${type.ext}`;
+  fs.writeFileSync(path.join(dir, fileName), buffer, { flag: 'wx' });
+  return { url: memoAssetUrl(fileName) };
+}
+
 /** 附件展示名：只保留文件名本身，去掉路径分隔符、控制字符与方括号（避免破坏 Markdown 链接）。 */
 export function sanitizeMemoFileName(name: string): string {
   const base = String(name || '')
@@ -165,6 +181,22 @@ export function saveMemoFile(base64: string, name: string): MemoFileResult {
   const fileName = `${randomUUID()}.${ext}`;
   fs.writeFileSync(path.join(dir, fileName), buffer, { flag: 'wx' });
   return { url: memoAssetUrl(fileName), name: displayName, size: buffer.length };
+}
+
+/** 从用户选择的本地附件路径直接落盘（避免 renderer 把大文件转成 base64）。 */
+export function saveMemoFileFromPath(filePath: string, name: string): MemoFileResult {
+  const target = path.resolve(String(filePath || ''));
+  const stat = fs.statSync(target);
+  if (!stat.isFile()) throw new Error('只能选择本地文件');
+  if (stat.size > MAX_MEMO_FILE_BYTES) throw new Error('文件超过 25MB，无法保存');
+  const displayName = sanitizeMemoFileName(name || path.basename(target));
+  const rawExt = path.extname(displayName).replace(/^\./, '').toLowerCase();
+  const ext = /^[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : 'bin';
+  const dir = memoAssetsDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const fileName = `${randomUUID()}.${ext}`;
+  fs.writeFileSync(path.join(dir, fileName), fs.readFileSync(target), { flag: 'wx' });
+  return { url: memoAssetUrl(fileName), name: displayName, size: stat.size };
 }
 
 /** 把 shizi-memo://asset/<file> 解析回磁盘路径；非法 URL 返回 null。 */

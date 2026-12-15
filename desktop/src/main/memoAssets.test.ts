@@ -25,7 +25,9 @@ import {
   resolveMemoAssetPath,
   sanitizeMemoFileName,
   saveMemoFile,
-  saveMemoImage
+  saveMemoFileFromPath,
+  saveMemoImage,
+  saveMemoImageFromPath
 } from './memoAssets';
 
 const PNG_BASE64 =
@@ -53,6 +55,19 @@ describe('便签图片资源', () => {
     expect(saved.url).toMatch(/^shizi-memo:\/\/asset\/[0-9a-f-]{36}\.png$/);
     const fileName = decodeURIComponent(saved.url.split('/').pop() || '');
     expect(fs.existsSync(path.join(dataDir, 'memo-assets', fileName))).toBe(true);
+  });
+
+  it('从本地文件路径保存图片/附件（避免 base64）', () => {
+    const imagePath = path.join(dataDir, 'local-image.png');
+    fs.writeFileSync(imagePath, Buffer.from(PNG_BASE64, 'base64'));
+    const image = saveMemoImageFromPath(imagePath);
+    expect(image.url).toMatch(/^shizi-memo:\/\/asset\/[0-9a-f-]{36}\.png$/);
+    const filePath = path.join(dataDir, 'local-file.txt');
+    fs.writeFileSync(filePath, 'hello attachment');
+    const file = saveMemoFileFromPath(filePath, '测试.txt');
+    expect(file.url).toMatch(/^shizi-memo:\/\/asset\/[0-9a-f-]{36}\.txt$/);
+    expect(file.name).toBe('测试.txt');
+    expect(() => saveMemoFileFromPath(path.join(dataDir, 'missing.txt'), 'missing.txt')).toThrow();
   });
 
   it('拒绝非图片数据与超过 15MB 的数据', () => {

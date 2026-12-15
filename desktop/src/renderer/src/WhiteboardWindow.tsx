@@ -11,6 +11,7 @@ import {
 } from './lib/whiteboardModel';
 import type { WbElement, WbImage, WbLine, WbPoint, WbShape, WbSticky, WbStroke, WbText, WbView } from './lib/whiteboardModel';
 import { svgToPngBase64 } from './lib/diagramExport';
+import { CopyObjectLinkButton } from './components/CopyObjectLinkButton';
 import './whiteboard.css';
 
 type Tool = 'select' | 'hand' | 'pen' | 'eraser' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'text' | 'sticky';
@@ -424,12 +425,17 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
   const addImageFile = useCallback(async (file: File, point?: WbPoint) => {
     if (!file.type.startsWith('image/')) return;
     try {
-      const raw = await readFileAsDataUrl(file);
-      const compressed = await compressImageDataUrl(raw);
-      const saved = await window.bsub.memoAddImage?.(compressed);
+      let saved: Awaited<ReturnType<NonNullable<typeof window.bsub.memoAddImage>>> | undefined;
+      if (window.bsub.memoAddImageFile) {
+        saved = await window.bsub.memoAddImageFile(file);
+      } else {
+        const raw = await readFileAsDataUrl(file);
+        const compressed = await compressImageDataUrl(raw);
+        saved = await window.bsub.memoAddImage?.(compressed);
+      }
       if (!saved?.ok) throw new Error(saved && !saved.ok ? saved.error : '图片保存失败');
       const url = saved.data.url;
-      const size = await imageSize(raw);
+      const size = await imageSize(url);
       const rect = containerRef.current?.getBoundingClientRect();
       const center = point || screenToWorld(
         (rect?.left || 0) + (rect?.width || 800) / 2,
@@ -1025,6 +1031,7 @@ export function WhiteboardWindow({ embedded = false, request }: { embedded?: boo
         />
         <button type="button" className="wb-title-btn" title="新建白板" aria-label="新建白板" onClick={() => void createBoard()}><Plus size={14} /></button>
         <button type="button" className="wb-title-btn" title="复制当前白板" aria-label="复制当前白板" onClick={() => void duplicateBoard()}><Copy size={13} /></button>
+        <CopyObjectLinkButton kind="whiteboard" id={boardId} className="wb-title-btn" size={13} title="复制白板内部链接" />
         <button type="button" className="wb-title-btn" title="导入白板 JSON" aria-label="导入白板 JSON" onClick={() => importInputRef.current?.click()}><Upload size={13} /></button>
         <input ref={importInputRef} className="wb-file" type="file" accept=".json,application/json" onChange={(event) => void importBoardJson(event)} />
         <button type="button" className="wb-title-btn danger" title="删除当前白板" aria-label="删除当前白板" onClick={() => void removeBoard()}><Trash2 size={14} /></button>
