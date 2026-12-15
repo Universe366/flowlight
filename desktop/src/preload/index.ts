@@ -15,6 +15,8 @@ import type {
   MemoItem,
   MemoPatch,
   MemoImageResult,
+  MemoFileResult,
+  NoteWebState,
   AiDeltaEvent,
   AiDoneEvent,
   AiErrorEvent,
@@ -1067,6 +1069,23 @@ const api: BsubApi = {
     ipcRenderer.invoke('memo:remove', id) as Promise<Result<boolean>>,
   memoAddImage: (dataBase64: string) =>
     ipcRenderer.invoke('memo:add-image', dataBase64) as Promise<Result<MemoImageResult>>,
+  memoAddFile: (dataBase64: string, name: string) =>
+    ipcRenderer.invoke('memo:add-file', dataBase64, name) as Promise<Result<MemoFileResult>>,
+  memoOpenAsset: (url: string) =>
+    ipcRenderer.invoke('memo:open-asset', url) as Promise<Result<boolean>>,
+  noteWebOpen: (url: string) =>
+    ipcRenderer.invoke('note-web:open', url) as Promise<Result<NoteWebState>>,
+  noteWebBounds: (rect: LayoutRect) => ipcRenderer.send('note-web:bounds', rect),
+  noteWebVisible: (visible: boolean) => ipcRenderer.send('note-web:visible', visible),
+  noteWebHide: () => ipcRenderer.send('note-web:hide'),
+  noteWebBack: () => ipcRenderer.invoke('note-web:back') as Promise<Result<boolean>>,
+  noteWebForward: () => ipcRenderer.invoke('note-web:forward') as Promise<Result<boolean>>,
+  noteWebReload: () => ipcRenderer.invoke('note-web:reload') as Promise<Result<boolean>>,
+  noteWebStop: () => ipcRenderer.invoke('note-web:stop') as Promise<Result<boolean>>,
+  noteWebExternal: () => ipcRenderer.invoke('note-web:external') as Promise<Result<boolean>>,
+  noteWebState: () => ipcRenderer.invoke('note-web:state') as Promise<Result<NoteWebState>>,
+  onNoteWebState: (cb: (state: NoteWebState) => void) =>
+    on<NoteWebState>('note-web:state', (state) => cb(state)),
   focusState: () => ipcRenderer.invoke('focus:state') as Promise<Result<FocusState>>,
   focusStart: () => ipcRenderer.invoke('focus:start') as Promise<Result<FocusState>>,
   focusPause: () => ipcRenderer.invoke('focus:pause') as Promise<Result<FocusState>>,

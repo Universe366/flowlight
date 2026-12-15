@@ -1,16 +1,16 @@
 # HANDOFF —— 当前状态与交接说明
 
-> 更新日期：2026-12-14
-> 最新发布：0.228.5（窄窗口单行头部、自定义倒计时、统计倒计时时长）
-> 适用版本：桌面 **0.228.5** / 插件 **2.20.16**
-> 当前发布基线：tag `v0.228.5`
-> 最新 Release：`v0.228.5`
+> 更新日期：2026-12-15
+> 最新发布：0.229.0（随身笔记升级：实时预览 / AI 助手 / 内嵌网页）
+> 适用版本：桌面 **0.229.0** / 插件 **2.20.16**
+> 当前发布基线：tag `v0.229.0`
+> 最新 Release：`v0.229.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.228.5 发布提交
+> 工作区：0.229.0 发布提交（随身便签 → 笔记 / 实时预览 / 侧栏 AI 与内嵌网页）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
-[COMPANION.md](desktop/docs/COMPANION.md) 的便签章节、[TOOLBOX.md](desktop/docs/TOOLBOX.md)。
+[COMPANION.md](desktop/docs/COMPANION.md) 的笔记章节（原便签）、[TOOLBOX.md](desktop/docs/TOOLBOX.md)。
 
 这份文件回答三个问题：
 
@@ -26,14 +26,14 @@
 |---|---|
 | 桌面 `typecheck` | 通过 |
 | 桌面 `lint` | **0 error / 0 warning** |
-| 桌面单测 | 217 个文件 / 1184 个用例（1 跳过）；新增中转站回收站/复制/ZIP/移动、便签 CRUD、Markdown/图片资源、取色卡色盲/OKLCH、工具排序与代码工具测试 |
+| 桌面单测 | 219 个文件 / 1203 个用例（1 跳过）；新增中转站回收站/复制/ZIP/移动、便签 CRUD、Markdown/图片/附件资源、分栏/流程图/代码块、取色卡色盲/OKLCH、工具排序与代码工具测试 |
 | 桌面冒烟 | `SMOKE OK ...` + `E2E OK 20/20`（含诊断/权限/更新/桥状态只读通道、标签增强、垂直栏交互、设置页/起始页、桌宠窗口与布局、框选截图、隐藏落设置、关闭确认弹窗） |
 | 插件 `panel-test` | 478 项，0 失败 |
 | 桌面 CI | `master`/PR 通过 |
 | 插件 CI | `master`/PR 通过 |
-| 发布 CI | `v0.228.5`（tag 触发） |
+| 发布 CI | `v0.229.0`（tag 触发） |
 | 安装包 | 109 MB（`win-unpacked` 354 MB）；未签名，SmartScreen 会提示；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载 |
-| 自动更新 | `latest.yml` 指向 0.228.5 |
+| 自动更新 | `latest.yml` 指向 0.229.0 |
 
 ### 0.163 平台化维护提示
 
@@ -60,6 +60,16 @@
 仓库体积：约 30MB（FFmpeg.wasm 28.7MB）；安装包 109MB（`win-unpacked` 354MB，FFmpeg / onnxruntime / yt-dlp 首次使用按需下载）；本地工作区约 1GB，主要是 `node_modules`。`out/`、`release/` 与 `verify/build/` 是可重新生成的构建产物，已从本地清理；需要时分别运行 `npm run build`、`npm run pack`、`node verify/bundle.js`。
 
 历史验收记录已归档到 `docs/archive/`，根目录不再放一次性清单。
+
+### 0.229.0（2026-12-15，随身笔记升级 / 实时预览 / 侧栏 AI 与内嵌网页）
+
+- 随身窗口「便签」升级为「笔记」，复用原 `memos` 表、颜色/置顶/搜索/自动保存与旧数据；
+- 默认实时预览（编辑 + 渲染同屏、滚动同步）；新增高亮、删除线、任务清单、带语言标签/复制/轻量高亮的代码块、表格、分栏、Mermaid 流程图、`[[笔记标题]]` 跳转与附件卡片；
+- 图片与任意文件支持点选、拖入、粘贴插入（图片 ≤15MB、其他文件 ≤25MB），附件经 `shizi-memo://` 只读协议保存与打开，可执行/脚本类附件禁止从笔记直接拉起；
+- 编辑器侧栏新增 AI 助手（当前笔记/选区上下文、联网开关、流式回答、插入正文）、资料（复用联网搜索与主窗口侧栏网页、内嵌网页）与大纲；
+- 新增 `memo:add-file`、`memo:open-asset`、`note-web:*` IPC；`chat:send` 支持可选 `systemPrompt`；
+- 验证：check 219 文件 / 1203 用例（1 跳过）、build、smoke E2E 20/20；真实 Electron/CDP 探针验证新语法预览、附件落盘、mock 模型流式回答与插入、联网搜索 8 条结果、侧栏内嵌 example.com 实际渲染、420px 窄窗口无横向溢出；
+- 未验证：真实商用模型回答质量、全部站点的内嵌兼容性、安装包人工安装与多显示器 DPI；
 
 ### 0.228.5（2026-12-14，窄窗口单行头部 / 自定义倒计时 / 统计倒计时时长）
 

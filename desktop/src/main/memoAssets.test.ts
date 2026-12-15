@@ -19,8 +19,12 @@ vi.mock('electron', () => ({
 import {
   detectMemoImageType,
   installMemoProtocol,
+  isBlockedMemoOpenTarget,
   MAX_MEMO_IMAGE_BYTES,
+  memoAssetPathFromUrl,
   resolveMemoAssetPath,
+  sanitizeMemoFileName,
+  saveMemoFile,
   saveMemoImage
 } from './memoAssets';
 
@@ -71,5 +75,32 @@ describe('便签图片资源', () => {
 
     const wrongHost = await handler(new Request('shizi-memo://other/abc.png'));
     expect(wrongHost.status).toBe(404);
+  });
+
+  it('保存任意附件、清理展示名并解析回本地路径', async () => {
+    const saved = saveMemoFile(Buffer.from('hello memo').toString('base64'), '../../说明 [终稿].txt');
+    expect(saved.name).toBe('说明 终稿.txt');
+    expect(saved.size).toBe(10);
+    expect(saved.url).toMatch(/^shizi-memo:\/\/asset\/[0-9a-f-]{36}\.txt$/);
+    const target = memoAssetPathFromUrl(saved.url);
+    expect(target && fs.existsSync(target)).toBe(true);
+    expect(memoAssetPathFromUrl('shizi-memo://other/a.txt')).toBeNull();
+    expect(memoAssetPathFromUrl('file:///C:/Windows/win.ini')).toBeNull();
+    expect(memoAssetPathFromUrl('not a url')).toBeNull();
+    expect(sanitizeMemoFileName('  ')).toBe('附件');
+    expect(sanitizeMemoFileName('a\\b\\c.pdf')).toBe('c.pdf');
+    expect(isBlockedMemoOpenTarget('C:/x/a.exe')).toBe(true);
+    expect(isBlockedMemoOpenTarget('C:/x/a.PDF')).toBe(false);
+
+    installMemoProtocol();
+    const handler = handlers[handlers.length - 1];
+    const response = await handler(new Request(saved.url));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/plain');
+  });
+
+  it('附件超过 25MB 或数据非法时拒绝', () => {
+    expect(() => saveMemoFile('', 'a.txt')).toThrow('文件数据为空');
+    expect(() => saveMemoFile('not base64 !!!', 'a.txt')).toThrow('文件数据格式不正确');
   });
 });

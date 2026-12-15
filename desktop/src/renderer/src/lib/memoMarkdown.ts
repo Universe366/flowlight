@@ -88,6 +88,22 @@ export function insertMemoLink(value: string, start: number, end: number): MemoE
   return { value: next, start: urlStart, end: urlStart + url.length };
 }
 
+/** 对话框插入链接：空选区时插入完整链接，覆盖选区时替换为链接文字。 */
+export function insertMemoLinkText(
+  value: string,
+  start: number,
+  end: number,
+  text: string,
+  url: string
+): MemoEdit {
+  const [from, to] = clampRange(value, start, end);
+  const label = String(text || '').trim() || '链接';
+  const href = String(url || '').trim() || 'https://';
+  const snippet = `[${label.replace(/[[\]]/g, '')}](${href})`;
+  const next = value.slice(0, from) + snippet + value.slice(to);
+  return { value: next, start: from + snippet.length, end: from + snippet.length };
+}
+
 function blockInsert(value: string, start: number, end: number, snippet: string): MemoEdit {
   const [from, to] = clampRange(value, start, end);
   const needsLead = from > 0 && value[from - 1] !== '\n';
@@ -110,6 +126,60 @@ export function insertMemoImage(
   return blockInsert(value, start, end, `![${alt}](${url})`);
 }
 
+/** 附件用普通 Markdown 链接表示；预览层会把 shizi-memo 链接渲染成文件卡片。 */
+export function insertMemoFile(
+  value: string,
+  start: number,
+  end: number,
+  url: string,
+  name: string
+): MemoEdit {
+  const label = String(name || '附件').replace(/[[\]\r\n]/g, '').slice(0, 80) || '附件';
+  return blockInsert(value, start, end, `[${label}](${url})`);
+}
+
+/** 代码块：没有选区时插入带语言标记的占位代码。 */
+export function insertMemoCodeBlock(
+  value: string,
+  start: number,
+  end: number,
+  language = 'text'
+): MemoEdit {
+  const [from, to] = clampRange(value, start, end);
+  const selected = value.slice(from, to) || '在这里写代码';
+  return blockInsert(value, from, to, `\`\`\`${language}\n${selected}\n\`\`\``);
+}
+
+/** 三列表格模板；表头后光标停在第一行第一列。 */
+export function insertMemoTable(value: string, start: number, end: number): MemoEdit {
+  const snippet = '| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |';
+  return blockInsert(value, start, end, snippet);
+}
+
+/** 两栏容器；用 ||| 分隔左右栏，渲染层会并排显示。 */
+export function insertMemoColumns(value: string, start: number, end: number): MemoEdit {
+  const snippet = '::: columns\n左侧内容\n\n|||\n\n右侧内容\n:::';
+  return blockInsert(value, start, end, snippet);
+}
+
+/** Mermaid 流程图模板：预览层内置轻量流程图渲染器。 */
+export function insertMemoDiagram(value: string, start: number, end: number): MemoEdit {
+  const snippet = '```mermaid\nflowchart LR\n  A[开始] --> B{要做吗？}\n  B -->|是| C[行动]\n  B -->|否| D[结束]\n```';
+  return blockInsert(value, start, end, snippet);
+}
+
+/** AI 回答/引用等文本作为独立块插入，避免和正文粘在同一行。 */
+export function insertMemoText(
+  value: string,
+  start: number,
+  end: number,
+  text: string
+): MemoEdit {
+  const body = String(text || '').trim();
+  if (!body) return { value, start, end };
+  return blockInsert(value, start, end, body);
+}
+
 /** 独立公式用 $$ 包成块；行内公式保持在同一行。 */
 export function insertMemoFormula(
   value: string,
@@ -128,7 +198,9 @@ export function insertMemoFormula(
 export function stripMemoMarkdown(source: string, placeholders = true): string {
   const image = placeholders ? '[图片]' : '';
   const formula = placeholders ? '[公式]' : '';
+  const diagram = placeholders ? '[流程图]' : '';
   const text = source
+    .replace(/```mermaid[^\n]*\n[\s\S]*?```/g, diagram)
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, image)
     .replace(/\$\$([\s\S]*?)\$\$/g, formula)
     // 和 Markdown 组件保持一致：中文句子里的 $5 不当公式。
@@ -138,12 +210,19 @@ export function stripMemoMarkdown(source: string, placeholders = true): string {
     .replace(/\\\(([^)]*)\\\)/g, formula)
     .replace(/```[^\n]*\n?/g, '')
     .replace(/`([^`]*)`/g, '$1')
+    .replace(/^\s*:::.*$/gm, '')
+    .replace(/^\s*\|\|\|\s*$/gm, ' ')
+    .replace(/^\s*\|?\s*:?-{3,}:?\s*\|.*$/gm, '')
+    .replace(/^\s*\|(.*)\|\s*$/gm, '$1')
+    .replace(/\|/g, ' ')
+    .replace(/^\s{0,3}[-*+]\s+\[[ xX]\]\s+/gm, '')
     .replace(/^\s{0,3}#{1,6}\s+/gm, '')
     .replace(/^\s{0,3}>\s?/gm, '')
     .replace(/^\s{0,3}[-*+]\s+/gm, '')
     .replace(/^\s{0,3}\d+[.)]\s+/gm, '')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/gm, '')
+    .replace(/==([^=\n]+)==/g, '$1')
     .replace(/(\*\*|__)(.*?)\1/g, '$2')
     .replace(/(\*|_)(.*?)\1/g, '$2')
     .replace(/~~(.*?)~~/g, '$1');
@@ -158,4 +237,39 @@ export function memoPreviewText(content: string): string {
 /** 字数：按可见字符算，Markdown 标记与图片/公式占位不计数。 */
 export function memoCharCount(content: string): number {
   return stripMemoMarkdown(content, false).length;
+}
+
+export interface MemoHeading {
+  level: number;
+  text: string;
+  /** 标题所在行（从 0 开始），用于大致定位。 */
+  line: number;
+}
+
+/** 提纲：只收集代码块之外的 Markdown 标题，跳过 ::: 容器里的内容仍正常收集。 */
+export function memoHeadings(content: string): MemoHeading[] {
+  const lines = String(content || '').replace(/\r\n?/g, '\n').split('\n');
+  const headings: MemoHeading[] = [];
+  let inFence = false;
+  lines.forEach((line, index) => {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence) return;
+    const match = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (!match) return;
+    headings.push({ level: match[1].length, text: match[2].trim(), line: index });
+  });
+  return headings;
+}
+
+/** 去掉标题行，返回内容；用于提纲点击后的大致行号定位。 */
+export function memoLineOffset(content: string, line: number): number {
+  const lines = String(content || '').split('\n');
+  let offset = 0;
+  for (let index = 0; index < Math.min(line, lines.length); index += 1) {
+    offset += lines[index].length + 1;
+  }
+  return offset;
 }

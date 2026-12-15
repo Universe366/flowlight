@@ -119,3 +119,63 @@ describe('Markdown 引用', () => {
   });
 
 });
+
+describe('Markdown 笔记扩展', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('高亮、删除线与任务清单', () => {
+    const { container } = render(
+      <Markdown content={'==重点== 和 ~~旧内容~~\n\n- [x] 完成\n- [ ] 待办'} />
+    );
+    expect(container.querySelector('mark')?.textContent).toBe('重点');
+    expect(container.querySelector('del')?.textContent).toBe('旧内容');
+    const boxes = Array.from(container.querySelectorAll('.md-task input')) as HTMLInputElement[];
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0].checked).toBe(true);
+    expect(boxes[1].checked).toBe(false);
+  });
+
+  it('代码块带语言标签、复制按钮与高亮 token', () => {
+    const { container } = render(<Markdown content={'```js\nconst answer = 42; // 注释\n```'} />);
+    expect(container.querySelector('.md-code-head')?.textContent).toContain('JavaScript');
+    expect(container.querySelector('.md-code-copy')?.textContent).toContain('复制');
+    expect(container.querySelector('.md-code .tok-keyword')?.textContent).toBe('const');
+    expect(container.querySelector('.md-code .tok-number')?.textContent).toBe('42');
+    expect(container.querySelector('.md-code .tok-comment')?.textContent).toContain('注释');
+  });
+
+  it('::: columns 用 ||| 分栏，内部仍渲染 Markdown', () => {
+    const { container } = render(
+      <Markdown content={'::: columns\n左侧 **粗体**\n\n|||\n\n右侧 ==高亮==\n:::'} />
+    );
+    const columns = container.querySelectorAll('.md-column');
+    expect(columns).toHaveLength(2);
+    expect(columns[0].querySelector('strong')?.textContent).toBe('粗体');
+    expect(columns[1].querySelector('mark')?.textContent).toBe('高亮');
+  });
+
+  it('mermaid 流程图渲染成 SVG，解析失败时退回代码块', () => {
+    const { container } = render(
+      <Markdown content={'```mermaid\nflowchart LR\n  A[开始] --> B{要做吗?}\n  B -->|是| C[行动]\n```'} />
+    );
+    expect(container.querySelectorAll('.md-diagram-node')).toHaveLength(3);
+    expect(container.querySelector('.md-diagram-edge-label')?.textContent).toContain('是');
+    cleanup();
+    const fallback = render(<Markdown content={'```mermaid\nnot a diagram\n```'} />);
+    expect(fallback.container.querySelector('.md-diagram')).toBeNull();
+    expect(fallback.container.querySelector('.md-diagram-fallback')?.textContent).toContain('not a diagram');
+  });
+
+  it('笔记附件链接渲染成文件卡片，点击调用打开附件', () => {
+    const openAsset = vi.fn(() => Promise.resolve({ ok: true, data: true }));
+    Object.defineProperty(window, 'bsub', { configurable: true, value: { memoOpenAsset: openAsset } });
+    const { container } = render(<Markdown content={'[说明.pdf](shizi-memo://asset/a.pdf)'} />);
+    const file = container.querySelector('.md-file') as HTMLButtonElement;
+    expect(file.textContent).toContain('说明.pdf');
+    fireEvent.click(file);
+    expect(openAsset).toHaveBeenCalledWith('shizi-memo://asset/a.pdf');
+  });
+});

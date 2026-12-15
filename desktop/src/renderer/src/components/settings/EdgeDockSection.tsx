@@ -22,7 +22,7 @@ const VIEW_LABELS: Record<CompanionViewId, string> = {
   chat: '对话',
   web: '网页',
   tasks: '任务',
-  memo: '便签',
+  memo: '笔记',
   transfer: '中转站',
   toolbox: '小工具'
 };

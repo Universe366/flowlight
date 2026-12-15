@@ -426,7 +426,7 @@ export type CompanionViewId = 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | '
 
 export type MemoColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'gray';
 
-/** 随身窗口的便签/速记。 */
+/** 随身窗口的笔记（沿用 memo 命名以兼容旧数据与 IPC）。 */
 export interface MemoItem {
   id: number;
   title: string;
@@ -455,6 +455,23 @@ export interface MemoPatch {
 export interface MemoImageResult {
   /** shizi-memo://asset/<file>，可直接写进 Markdown 图片语法。 */
   url: string;
+}
+
+/** 笔记附件上传结果：文件落到 userData/memo-assets，Markdown 里用普通链接引用。 */
+export interface MemoFileResult {
+  url: string;
+  name: string;
+  size: number;
+}
+
+/** 笔记侧栏内嵌网页的状态；由主进程的 NoteWebManager 推送。 */
+export interface NoteWebState {
+  url: string;
+  title: string;
+  loading: boolean;
+  canBack: boolean;
+  canForward: boolean;
+  error: string;
 }
 
 export interface CompanionTabsState {
@@ -2075,6 +2092,8 @@ export interface ChatRequest {
   searchPlatformId?: string;
   /** 任务槽位：OCR 等场景可用单独的视觉模型 */
   task?: AiTask;
+  /** 笔记助手等场景的专用系统提示词；提供后替代主窗口默认系统提示词。 */
+  systemPrompt?: string;
 }
 
 export interface ChatToolEvent {

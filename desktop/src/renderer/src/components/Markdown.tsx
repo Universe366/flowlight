@@ -1,12 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { Check, Copy } from 'lucide-react';
 import type { WebReference } from '../../../shared/types';
 import { openCitation } from '../lib/openCitation';
+import { languageLabel, tokenizeCode } from '../lib/memoCode';
+import { MemoDiagram } from './MemoDiagram';
 
 interface InlineOptions {
   citations?: WebReference[];
   citePrefix?: string;
+  onOpenNote?: (title: string) => void;
+}
+
+interface MarkdownProps extends InlineOptions {
+  content: string;
 }
 
 /** Markdown 图片只允许这些来源，避免 javascript:/file: 进入 <img>。 */
@@ -20,10 +28,22 @@ export function isSafeImageUrl(url: string): boolean {
   return false;
 }
 
+function safeLinkUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url) || /^mailto:/i.test(url) || /^shizi-memo:\/\/asset\/[^\s]+$/i.test(url);
+}
+
+function fileLabelFromUrl(url: string): string {
+  try {
+    return decodeURIComponent(url.split('/').pop() || '附件');
+  } catch {
+    return '附件';
+  }
+}
+
 function inline(text: string, keyPrefix: string, options: InlineOptions = {}): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   const pattern =
-    /(!\[[^\]]*\]\([^)\s]+\)|\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\[\d{1,2}\])/g;
+    /(!\[[^\]]*\]\([^)\s]+\)|\$\$[^$]+\$\$|\$[^$\n]+\$|\\\([^)]+\\\)|`[^`\n]+`|\[\[[^\]\n]+\]\]|\[[^\]\n]+\]\([^)\s]+\)|\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|==[^=\n]+==|\*[^*\n]+\*|_[^_\n]+_|\[\d{1,2}\])/g;
   let last = 0;
   let index = 0;
   let match: RegExpExecArray | null;
@@ -73,13 +93,43 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
           }}
         />
       );
-    } else if (token.startsWith('**')) {
-      nodes.push(<strong key={`${keyPrefix}-b-${index++}`}>{token.slice(2, -2)}</strong>);
     } else if (token.startsWith('`')) {
       nodes.push(<code key={`${keyPrefix}-c-${index++}`}>{token.slice(1, -1)}</code>);
+    } else if (token.startsWith('[[')) {
+      const title = token.slice(2, -2).split('|')[0].trim();
+      if (options.onOpenNote && title) {
+        nodes.push(
+          <button
+            key={`${keyPrefix}-wiki-${index++}`}
+            type="button"
+            className="md-wikilink"
+            title={'打开笔记：' + title}
+            onClick={() => options.onOpenNote?.(title)}
+          >
+            {token.slice(2, -2).split('|').pop() || title}
+          </button>
+        );
+      } else {
+        nodes.push(title);
+      }
+    } else if (token.startsWith('***')) {
+      nodes.push(
+        <strong key={`${keyPrefix}-bi-${index++}`}>
+          <em>{token.slice(3, -3)}</em>
+        </strong>
+      );
+    } else if (token.startsWith('**') || token.startsWith('__')) {
+      nodes.push(<strong key={`${keyPrefix}-b-${index++}`}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('~~')) {
+      nodes.push(<del key={`${keyPrefix}-del-${index++}`}>{token.slice(2, -2)}</del>);
+    } else if (token.startsWith('==')) {
+      nodes.push(<mark key={`${keyPrefix}-mark-${index++}`}>{token.slice(2, -2)}</mark>);
+    } else if (token.startsWith('*') || token.startsWith('_')) {
+      nodes.push(<em key={`${keyPrefix}-i-${index++}`}>{token.slice(1, -1)}</em>);
     } else {
       const cite = /^\[(\d{1,2})\]$/.exec(token);
       const reference = cite ? options.citations?.[Number(cite[1]) - 1] : undefined;
+      const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(token);
       if (cite && reference) {
         const marker = cite[1];
         let host = '';
@@ -121,24 +171,39 @@ function inline(text: string, keyPrefix: string, options: InlineOptions = {}): R
             </span>
           </sup>
         );
-      } else {
-        const link = /^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/.exec(token);
-        if (link) {
-        nodes.push(
-          <a
-            key={`${keyPrefix}-a-${index++}`}
-            href={link[2]}
-            onClick={(event) => {
-              event.preventDefault();
-              void window.bsub.newTab(link[2]);
-            }}
-          >
-            {link[1]}
-          </a>
-        );
+      } else if (link && safeLinkUrl(link[2])) {
+        const url = link[2];
+        if (url.startsWith('shizi-memo://')) {
+          nodes.push(
+            <button
+              key={`${keyPrefix}-file-${index++}`}
+              type="button"
+              className="md-file"
+              title={'打开附件：' + (link[1] || fileLabelFromUrl(url))}
+              onClick={() => void window.bsub.memoOpenAsset?.(url)}
+            >
+              <span className="md-file-icon" aria-hidden>📎</span>
+              <span className="md-file-name">{link[1] || fileLabelFromUrl(url)}</span>
+              <span className="md-file-hint">打开附件</span>
+            </button>
+          );
         } else {
-          nodes.push(token);
+          nodes.push(
+            <a
+              key={`${keyPrefix}-a-${index++}`}
+              href={url}
+              onClick={(event) => {
+                event.preventDefault();
+                if (url.toLowerCase().startsWith('mailto:')) void window.bsub.openExternal?.(url);
+                else void window.bsub.newTab(url);
+              }}
+            >
+              {link[1]}
+            </a>
+          );
         }
+      } else {
+        nodes.push(token);
       }
     }
     last = match.index + token.length;
@@ -158,31 +223,70 @@ function isTableSeparator(line: string): boolean {
   return cells.length >= 2 && cells.every((cell) => /^:?-{3,}:?$/.test(cell));
 }
 
-export function Markdown({
-  content,
-  citations,
-  citePrefix
-}: {
-  content: string;
-  citations?: WebReference[];
-  citePrefix?: string;
-}) {
+/** 代码块：语言标签、复制按钮与轻量语法高亮。 */
+function CodeBlock({ code, lang }: { code: string; lang: string }) {
+  const [copied, setCopied] = useState(false);
+  const tokens = tokenizeCode(code, lang);
+  const copy = () => {
+    void navigator.clipboard
+      ?.writeText(code)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1400);
+      })
+      .catch(() => undefined);
+  };
+  return (
+    <div className="md-code-block">
+      <div className="md-code-head">
+        <span>{languageLabel(lang)}</span>
+        <button type="button" className="md-code-copy" title="复制代码" onClick={copy}>
+          {copied ? <Check size={11} /> : <Copy size={11} />}
+          {copied ? '已复制' : '复制'}
+        </button>
+      </div>
+      <pre className="md-code">
+        <code>
+          {tokens.map((token, index) =>
+            token.kind === 'plain' ? (
+              <React.Fragment key={index}>{token.text}</React.Fragment>
+            ) : (
+              <span key={index} className={'tok-' + token.kind}>
+                {token.text}
+              </span>
+            )
+          )}
+        </code>
+      </pre>
+    </div>
+  );
+}
+
+export function Markdown({ content, citations, citePrefix, onOpenNote }: MarkdownProps) {
   const renderInline = (text: string, keyPrefix: string) =>
-    inline(text, keyPrefix, { citations, citePrefix });
+    inline(text, keyPrefix, { citations, citePrefix, onOpenNote });
   // 模型偶尔输出 <br> 或单独的 CR；先归一化，避免整段渲染成一行。
   const lines = content
     .replace(/\r\n?/g, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .split('\n');
   const blocks: React.ReactNode[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
-  let code: string[] | null = null;
+  let list: {
+    ordered: boolean;
+    items: Array<{ text: string; task?: boolean; checked?: boolean }>;
+  } | null = null;
+  let code: { lang: string; fence: string; lines: string[] } | null = null;
   let key = 0;
 
   const flushList = () => {
     if (!list) return;
     const items = list.items.map((item, index) => (
-      <li key={`li-${key}-${index}`}>{renderInline(item, `li-${key}-${index}`)}</li>
+      <li key={`li-${key}-${index}`} className={item.task ? 'md-task' : undefined}>
+        {item.task ? (
+          <input type="checkbox" checked={Boolean(item.checked)} readOnly disabled aria-label={item.checked ? '已完成' : '未完成'} />
+        ) : null}
+        {renderInline(item.text, `li-${key}-${index}`)}
+      </li>
     ));
     blocks.push(
       list.ordered ? (
@@ -196,11 +300,12 @@ export function Markdown({
 
   const flushCode = () => {
     if (!code) return;
-    blocks.push(
-      <pre key={`code-${key++}`}>
-        <code>{code.join('\n')}</code>
-      </pre>
-    );
+    const source = code.lines.join('\n');
+    if (code.lang === 'mermaid') {
+      blocks.push(<MemoDiagram key={`diagram-${key++}`} source={source} />);
+    } else {
+      blocks.push(<CodeBlock key={`code-${key++}`} code={source} lang={code.lang} />);
+    }
     code = null;
   };
 
@@ -208,20 +313,72 @@ export function Markdown({
     const rawLine = lines[lineIndex];
     const line = rawLine.trimEnd();
 
-    if (line.trim().startsWith('```')) {
-      if (code) flushCode();
-      else {
+    const fence = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)?/.exec(line);
+    if (fence) {
+      if (code) {
+        flushCode();
+      } else {
         flushList();
-        code = [];
+        code = { lang: (fence[2] || '').toLowerCase(), fence: fence[1], lines: [] };
       }
       continue;
     }
     if (code) {
-      code.push(rawLine);
+      code.lines.push(rawLine);
       continue;
     }
     if (!line.trim()) {
       flushList();
+      continue;
+    }
+
+    // ::: columns ... ||| ... ::: —— 笔记分栏，内部仍按 Markdown 渲染。
+    if (/^:::\s*columns\s*$/i.test(line.trim())) {
+      flushList();
+      const columns: string[][] = [[]];
+      let depth = 0;
+      let cursor = lineIndex + 1;
+      for (; cursor < lines.length; cursor += 1) {
+        const current = lines[cursor].trim();
+        if (/^:::\s*columns\s*$/i.test(current)) {
+          depth += 1;
+          columns[columns.length - 1].push(lines[cursor]);
+          continue;
+        }
+        if (current === ':::') {
+          if (depth > 0) {
+            depth -= 1;
+            columns[columns.length - 1].push(lines[cursor]);
+          } else {
+            break;
+          }
+          continue;
+        }
+        if (depth === 0 && /^\s*\|\|\|\s*$/.test(lines[cursor])) {
+          columns.push([]);
+          continue;
+        }
+        columns[columns.length - 1].push(lines[cursor]);
+      }
+      blocks.push(
+        <div
+          className={'md-columns md-cols-' + Math.min(3, columns.length)}
+          key={`columns-${key++}`}
+          style={{ ['--md-cols' as string]: Math.min(3, columns.length) }}
+        >
+          {columns.map((column, columnIndex) => (
+            <div className="md-column" key={columnIndex}>
+              <Markdown
+                content={column.join('\n').trim()}
+                citations={citations}
+                citePrefix={citePrefix}
+                onOpenNote={onOpenNote}
+              />
+            </div>
+          ))}
+        </div>
+      );
+      lineIndex = cursor < lines.length ? cursor : lines.length - 1;
       continue;
     }
 
@@ -308,13 +465,16 @@ export function Markdown({
       continue;
     }
 
-    const bullet = /^[-*]\s+(.*)$/.exec(line);
+    const bullet = /^[-*+]\s+(.*)$/.exec(line);
     if (bullet) {
       if (!list || list.ordered) {
         flushList();
         list = { ordered: false, items: [] };
       }
-      list.items.push(bullet[1]);
+      const task = /^\[([ xX])\]\s+(.*)$/.exec(bullet[1]);
+      list.items.push(
+        task ? { text: task[2], task: true, checked: task[1].toLowerCase() === 'x' } : { text: bullet[1] }
+      );
       continue;
     }
 
@@ -324,7 +484,7 @@ export function Markdown({
         flushList();
         list = { ordered: true, items: [] };
       }
-      list.items.push(ordered[1]);
+      list.items.push({ text: ordered[1] });
       continue;
     }
 

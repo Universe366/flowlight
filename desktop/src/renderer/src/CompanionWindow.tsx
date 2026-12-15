@@ -57,7 +57,7 @@ const VIEW_META: Record<CompanionViewId, { label: string; icon: typeof MessageSq
   chat: { label: '对话', icon: MessageSquare },
   web: { label: '网页', icon: Globe2 },
   tasks: { label: '任务', icon: ListChecks },
-  memo: { label: '便签', icon: StickyNote },
+  memo: { label: '笔记', icon: StickyNote },
   transfer: { label: '中转站', icon: FolderArchive },
   toolbox: { label: '工具', icon: Wrench }
 };

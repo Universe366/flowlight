@@ -40,6 +40,7 @@ import { registerFocusIpc } from './ipc/focus';
 import { registerTransferIpc } from './ipc/transfer';
 import { registerToolboxIpc } from './ipc/toolbox';
 import { registerMemoIpc } from './ipc/memos';
+import { registerNoteWebIpc } from './ipc/noteWeb';
 import { abortControllers } from './ipc/shared';
 import type { IpcContext } from './ipc/shared';
 
@@ -75,6 +76,7 @@ export function registerIpc(win: BrowserWindow, tabs: TabManager): void {
   registerTransferIpc();
   registerToolboxIpc();
   registerMemoIpc();
+  registerNoteWebIpc();
   registerLocalVideoIpc(ctx);
   registerJobsIpc(ctx);
 

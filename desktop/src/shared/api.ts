@@ -152,7 +152,9 @@ import type {
   MemoInput,
   MemoItem,
   MemoPatch,
-  MemoImageResult
+  MemoImageResult,
+  MemoFileResult,
+  NoteWebState
 } from './types';
 import type { PluginInfo, PluginListState, PluginMarketResult } from './plugins';
 import type { TransferApi } from './transfer';
@@ -796,6 +798,22 @@ export interface BsubApi extends TransferApi {
   memoRemove(id: number): Promise<Result<boolean>>;
   /** 粘贴/拖入/选择图片时调用：只传 base64 数据，主进程负责校验格式并落盘。 */
   memoAddImage(dataBase64: string): Promise<Result<MemoImageResult>>;
+  /** 把任意文件保存到 memo-assets；name 只用于展示与扩展名，路径由主进程生成。 */
+  memoAddFile(dataBase64: string, name: string): Promise<Result<MemoFileResult>>;
+  /** 用系统默认程序打开笔记附件（只允许 memo-assets 内的文件）。 */
+  memoOpenAsset(url: string): Promise<Result<boolean>>;
+  /** 笔记侧栏内嵌网页：复用一个原生 WebContentsView，视图位置由渲染层上报。 */
+  noteWebOpen(url: string): Promise<Result<NoteWebState>>;
+  noteWebBounds(rect: LayoutRect): void;
+  noteWebVisible(visible: boolean): void;
+  noteWebHide(): void;
+  noteWebBack(): Promise<Result<boolean>>;
+  noteWebForward(): Promise<Result<boolean>>;
+  noteWebReload(): Promise<Result<boolean>>;
+  noteWebStop(): Promise<Result<boolean>>;
+  noteWebExternal(): Promise<Result<boolean>>;
+  noteWebState(): Promise<Result<NoteWebState>>;
+  onNoteWebState(cb: (state: NoteWebState) => void): () => void;
   focusState(): Promise<import('./types').Result<FocusState>>;
   focusStart(): Promise<import('./types').Result<FocusState>>;
   focusPause(): Promise<import('./types').Result<FocusState>>;

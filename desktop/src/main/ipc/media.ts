@@ -625,6 +625,7 @@ export function registerMediaIpc(ctx: IpcContext): void {
             includeTranscript: payload.includeTranscript === true,
             surface: payload.surface === 'pet' ? 'pet' : 'main',
             context: payload.context,
+            systemPrompt: payload.systemPrompt,
             page,
             mcpToolIds: payload.mcpToolIds,
             conversationId: payload.conversationId,

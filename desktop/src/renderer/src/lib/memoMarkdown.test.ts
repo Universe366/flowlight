@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  insertMemoCodeBlock,
+  insertMemoColumns,
+  insertMemoDiagram,
+  insertMemoFile,
   insertMemoFormula,
   insertMemoImage,
   insertMemoLink,
+  insertMemoLinkText,
+  insertMemoTable,
+  insertMemoText,
   memoCharCount,
+  memoHeadings,
+  memoLineOffset,
   memoPreviewText,
   toggleMemoLinePrefix,
   wrapMemoSelection
@@ -69,5 +78,46 @@ describe('便签 Markdown 辅助', () => {
     const edit = insertMemoLink('看这里', 0, 3);
     expect(edit.value).toBe('[看这里](https://)');
     expect(edit.value.slice(edit.start, edit.end)).toBe('https://');
+  });
+
+  it('链接对话框支持自定义文字与地址，并清理方括号', () => {
+    const edit = insertMemoLinkText('看这里', 0, 3, '文档[一]', 'example.com');
+    expect(edit.value).toBe('[文档一](example.com)');
+  });
+
+  it('插入代码块、表格、分栏、流程图与附件', () => {
+    const code = insertMemoCodeBlock('正文', 2, 2, 'python');
+    expect(code.value).toContain('```python\n在这里写代码\n```');
+    expect(insertMemoTable('', 0, 0).value).toContain('| 列 1 | 列 2 | 列 3 |');
+    expect(insertMemoColumns('', 0, 0).value).toContain('::: columns');
+    expect(insertMemoColumns('', 0, 0).value).toContain('|||');
+    const diagram = insertMemoDiagram('', 0, 0).value;
+    expect(diagram).toContain('```mermaid');
+    expect(diagram).toContain('flowchart LR');
+    expect(insertMemoFile('', 0, 0, 'shizi-memo://asset/a.pdf', '说明.pdf').value).toBe(
+      '[说明.pdf](shizi-memo://asset/a.pdf)'
+    );
+    expect(insertMemoText('', 0, 0, 'AI 回答').value).toBe('AI 回答');
+  });
+
+  it('摘要去掉新语法标记，流程图/任务/分栏占位可读', () => {
+    const preview = memoPreviewText(
+      '==高亮== ~~旧~~\n\n- [x] 完成\n\n::: columns\n左\n|||\n右\n:::\n\n```mermaid\nflowchart LR\nA-->B\n```'
+    );
+    expect(preview).toContain('高亮');
+    expect(preview).toContain('旧');
+    expect(preview).toContain('完成');
+    expect(preview).not.toContain('==');
+    expect(preview).not.toContain(':::');
+  });
+
+  it('提纲只收集代码块外的标题，并给出行号偏移', () => {
+    const source = '# 一级\n\n```md\n## 代码里的假标题\n```\n\n## 二级\n### 三级';
+    expect(memoHeadings(source)).toEqual([
+      { level: 1, text: '一级', line: 0 },
+      { level: 2, text: '二级', line: 6 },
+      { level: 3, text: '三级', line: 7 }
+    ]);
+    expect(memoLineOffset(source, 6)).toBe(source.indexOf('## 二级'));
   });
 });

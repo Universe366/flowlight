@@ -1,6 +1,6 @@
 # 仓库地图（给人看的）
 
-> 当前产品名：**拾字 / Shizi**。桌面端 0.228.5，插件 2.20.16。
+> 当前产品名：**拾字 / Shizi**。桌面端 0.229.0，插件 2.20.16。
 > 先看这一页，再决定去读哪份文档，不要从 5 万行历史记录开始。
 
 ## 顶层目录
@@ -51,8 +51,8 @@ desktop/
 
 | 模块 | 作用 |
 |---|---|
-| `src/main/memoAssets.ts` | 便签图片校验、落盘与只读 `shizi-memo://` 协议 |
-| `src/renderer/src/lib/memoMarkdown.ts` | 便签 Markdown 插入/摘要/字数纯函数 |
+| `src/main/memoAssets.ts` + `src/main/noteWeb.ts` | 笔记图片/附件校验、落盘与只读 `shizi-memo://` 协议；笔记侧栏内嵌网页 |
+| `src/renderer/src/lib/memoMarkdown.ts` + `memoDiagram.ts` + `memoCode.ts` | 笔记 Markdown 插入/摘要/字数/大纲、Mermaid 流程图解析布局、代码块轻量高亮 |
 | `src/renderer/src/components/tools/color-card/` | 取色卡精确调整、工作色板、颜色史、收藏色板 |
 | `src/renderer/src/lib/toolboxLayout.ts` | 小工具顺序/隐藏纯函数 |
 | `src/main/transferHub.ts` | 中转站索引、副本目录指针、排序、局域网服务 |
@@ -78,7 +78,7 @@ shizi-extension/
 | 怎么安装/使用 | 根 `README.md`、`shizi-extension/README.md` |
 | 桌面端怎么分层、有哪些坑 | `desktop/docs/ARCHITECTURE.md` |
 | 平台化子系统（扩展/插件/市场/Agent） | `desktop/docs/PLATFORM.md` |
-| 随身窗口 / 贴边 / 便签怎么改 | `desktop/docs/COMPANION.md` |
+| 随身窗口 / 贴边 / 笔记（原便签）怎么改 | `desktop/docs/COMPANION.md` |
 | 任务 / 倒计时 / 专注怎么改 | `desktop/docs/AGENDA.md` |
 | 文件中转站怎么改 | `desktop/docs/TRANSFER-HUB.md` |
 | 小工具 / 取色卡怎么改 | `desktop/docs/TOOLBOX.md`、`desktop/docs/COLOR-CARD.md` |

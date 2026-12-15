@@ -6,11 +6,12 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, protocol } from 'electron';
-import type { MemoImageResult } from '../shared/types';
+import type { MemoFileResult, MemoImageResult } from '../shared/types';
 
 export const MEMO_SCHEME = 'shizi-memo';
 export const MEMO_ASSET_HOST = 'asset';
 export const MAX_MEMO_IMAGE_BYTES = 15 * 1024 * 1024;
+export const MAX_MEMO_FILE_BYTES = 25 * 1024 * 1024;
 
 const IMAGE_TYPES = {
   png: { ext: 'png', mime: 'image/png' },
@@ -32,7 +33,23 @@ const EXT_MIME: Record<string, string> = {
   '.webp': 'image/webp',
   '.bmp': 'image/bmp',
   '.avif': 'image/avif',
-  '.svg': 'image/svg+xml'
+  '.svg': 'image/svg+xml',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.json': 'application/json',
+  '.zip': 'application/zip',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm'
 };
 
 function startsWith(buffer: Buffer, bytes: number[], offset = 0): boolean {
@@ -92,16 +109,21 @@ export function resolveMemoAssetPath(baseDir: string, requestPath: string): stri
   return target;
 }
 
-function decodeBase64(data: string): Buffer {
+function decodeBase64(
+  data: string,
+  maxBytes = MAX_MEMO_IMAGE_BYTES,
+  tooLarge = '图片超过 15MB，无法保存'
+): Buffer {
   const raw = data.replace(/^data:[^;,]+;base64,/i, '').trim();
-  if (!raw || !/^[A-Za-z0-9+/=\s]+$/.test(raw)) throw new Error('图片数据格式不正确');
+  if (!raw) throw new Error('文件数据为空');
+  if (!/^[A-Za-z0-9+/=\s]+$/.test(raw)) throw new Error('文件数据格式不正确');
   const estimated = Math.ceil((raw.length * 3) / 4);
-  if (estimated > MAX_MEMO_IMAGE_BYTES + 1024) {
-    throw new Error('图片超过 15MB，无法保存');
+  if (estimated > maxBytes + 1024) {
+    throw new Error(tooLarge);
   }
   const buffer = Buffer.from(raw, 'base64');
-  if (!buffer.length) throw new Error('图片数据为空');
-  if (buffer.length > MAX_MEMO_IMAGE_BYTES) throw new Error('图片超过 15MB，无法保存');
+  if (!buffer.length) throw new Error('文件数据为空');
+  if (buffer.length > maxBytes) throw new Error(tooLarge);
   return buffer;
 }
 
@@ -115,6 +137,54 @@ export function saveMemoImage(base64: string): MemoImageResult {
   const fileName = `${randomUUID()}.${type.ext}`;
   fs.writeFileSync(path.join(dir, fileName), buffer, { flag: 'wx' });
   return { url: memoAssetUrl(fileName) };
+}
+
+/** 附件展示名：只保留文件名本身，去掉路径分隔符、控制字符与方括号（避免破坏 Markdown 链接）。 */
+export function sanitizeMemoFileName(name: string): string {
+  const base = String(name || '')
+    .replace(/[\\/]/g, '/')
+    .split('/')
+    .pop() || '';
+  const cleaned = base
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[[\]]/g, '')
+    .trim()
+    .slice(0, 120);
+  return cleaned || '附件';
+}
+
+/** 保存任意附件；只接受 base64，文件类型由展示名的扩展名决定并限制为短字母数字。 */
+export function saveMemoFile(base64: string, name: string): MemoFileResult {
+  const buffer = decodeBase64(base64, MAX_MEMO_FILE_BYTES, '文件超过 25MB，无法保存');
+  const displayName = sanitizeMemoFileName(name);
+  const rawExt = path.extname(displayName).replace(/^\./, '').toLowerCase();
+  const ext = /^[a-z0-9]{1,10}$/.test(rawExt) ? rawExt : 'bin';
+  const dir = memoAssetsDir();
+  fs.mkdirSync(dir, { recursive: true });
+  const fileName = `${randomUUID()}.${ext}`;
+  fs.writeFileSync(path.join(dir, fileName), buffer, { flag: 'wx' });
+  return { url: memoAssetUrl(fileName), name: displayName, size: buffer.length };
+}
+
+/** 把 shizi-memo://asset/<file> 解析回磁盘路径；非法 URL 返回 null。 */
+export function memoAssetPathFromUrl(raw: string): string | null {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== `${MEMO_SCHEME}:` || url.hostname !== MEMO_ASSET_HOST) return null;
+    return resolveMemoAssetPath(memoAssetsDir(), url.pathname);
+  } catch {
+    return null;
+  }
+}
+
+/** 这些扩展名双击会直接执行代码；附件可以保存，但不允许从笔记里一键拉起。 */
+const BLOCKED_OPEN_EXTENSIONS = new Set([
+  '.exe', '.bat', '.cmd', '.com', '.msi', '.msp', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse',
+  '.wsf', '.wsh', '.scr', '.lnk', '.reg', '.hta', '.jar', '.pif', '.cpl', '.msc', '.gadget'
+]);
+
+export function isBlockedMemoOpenTarget(filePath: string): boolean {
+  return BLOCKED_OPEN_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
 /** 必须在 app ready 之前调用。 */
