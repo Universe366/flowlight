@@ -23,6 +23,7 @@ const VIEW_LABELS: Record<CompanionViewId, string> = {
   web: '网页',
   tasks: '任务',
   memo: '笔记',
+  whiteboard: '白板',
   transfer: '中转站',
   toolbox: '小工具'
 };
@@ -35,7 +36,7 @@ export function EdgeDockSection({ value, onChange }: Props) {
   const current = USAGE_PROFILES.find((item) => item.id === profile) || USAGE_PROFILES[2];
   const viewOrder = value.companionViewOrder?.length
     ? value.companionViewOrder
-    : (['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'] as const);
+    : (['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'] as const);
   const hiddenViews = value.companionHiddenViews || [];
   const visibleCount = viewOrder.filter((id) => !hiddenViews.includes(id)).length;
 

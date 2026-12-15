@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from 'react';
 import {
-  Check, Circle, Copy, Download, Eraser, Hand, ImagePlus, Maximize, Minus, MousePointer2, MoveRight, Pencil, Plus,
-  Redo2, Square, StickyNote, Trash2, Type, Undo2, Upload, X, ZoomIn, ZoomOut
+  Check, Circle, Copy, Download, Eraser, ExternalLink, Hand, ImagePlus, Maximize, Minus, MousePointer2, MoveRight,
+  Pencil, Plus, Redo2, Square, StickyNote, Trash2, Type, Undo2, Upload, X, ZoomIn, ZoomOut
 } from 'lucide-react';
 import type { WhiteboardMeta } from '../../shared/types';
 import {
@@ -110,7 +110,7 @@ async function compressImageDataUrl(dataUrl: string, maxSide = 1800): Promise<st
   });
 }
 
-export function WhiteboardWindow() {
+export function WhiteboardWindow({ embedded = false }: { embedded?: boolean }) {
   const [boards, setBoards] = useState<WhiteboardMeta[]>([]);
   const [boardId, setBoardId] = useState('');
   const [boardName, setBoardName] = useState('未命名白板');
@@ -124,6 +124,8 @@ export function WhiteboardWindow() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState('');
   const [ready, setReady] = useState(false);
+  const readyRef = useRef(false);
+  const dirtyRef = useRef(false);
   const [status, setStatus] = useState('正在读取白板…');
   const [spaceDown, setSpaceDown] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -150,6 +152,7 @@ export function WhiteboardWindow() {
 
   elementsRef.current = elements;
   viewRef.current = view;
+  readyRef.current = ready;
   boardIdRef.current = boardId;
   boardNameRef.current = boardName;
   selectedIdRef.current = selectedId;
@@ -243,8 +246,13 @@ export function WhiteboardWindow() {
   // 自动保存：元素、视图、名称变化后 550ms 落盘。
   useEffect(() => {
     if (!ready || !boardId) return;
+    dirtyRef.current = true;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = window.setTimeout(() => void persist(), 550);
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      dirtyRef.current = false;
+      void persist();
+    }, 550);
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
@@ -252,10 +260,18 @@ export function WhiteboardWindow() {
 
   useEffect(() => () => {
     if (statusTimerRef.current) window.clearTimeout(statusTimerRef.current);
-    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
-  }, []);
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    // 切换到其他随身视图（组件卸载）时，把尚未落盘的最后一次修改写入。
+    if (dirtyRef.current && readyRef.current) {
+      dirtyRef.current = false;
+      void persist();
+    }
+  }, [persist]);
 
-  useEffect(() => window.bsub.onWhiteboardMaximized?.((value) => setMaximized(value)), []);
+  useEffect(() => (embedded ? undefined : window.bsub.onWhiteboardMaximized?.((value) => setMaximized(value))), [embedded]);
 
   const screenToWorld = useCallback((clientX: number, clientY: number): WbPoint => {
     const rect = svgRef.current?.getBoundingClientRect();
@@ -935,7 +951,7 @@ export function WhiteboardWindow() {
   } : null;
 
   return (
-    <div className="wb">
+    <div className={'wb' + (embedded ? ' is-embedded' : '')}>
       <header className="wb-titlebar">
         <div className="wb-brand"><Pencil size={15} /><span>白板</span></div>
         <select className="wb-board-select" value={boardId} aria-label="切换白板" onChange={(event) => void switchBoard(event.target.value)}>
@@ -955,9 +971,23 @@ export function WhiteboardWindow() {
         <button type="button" className="wb-title-btn danger" title="删除当前白板" aria-label="删除当前白板" onClick={() => void removeBoard()}><Trash2 size={14} /></button>
         <div className="wb-spacer" />
         {status ? <span className="wb-status-inline">{status}</span> : null}
-        <button type="button" className="wb-win-btn" title="最小化" aria-label="最小化" onClick={() => void window.bsub.whiteboardMinimize?.()}><Minus size={14} /></button>
-        <button type="button" className="wb-win-btn" title={maximized ? '还原' : '最大化'} aria-label="最大化" onClick={() => void window.bsub.whiteboardMaximizeToggle?.()}>{maximized ? <Square size={12} /> : <Maximize size={12} />}</button>
-        <button type="button" className="wb-win-btn is-close" title="关闭" aria-label="关闭" onClick={() => void window.bsub.whiteboardClose?.()}><X size={14} /></button>
+        {embedded ? (
+          <button
+            type="button"
+            className="wb-title-btn"
+            title="在新窗口打开白板"
+            aria-label="在新窗口打开白板"
+            onClick={() => void window.bsub.openWhiteboardWindow?.()}
+          >
+            <ExternalLink size={13} />
+          </button>
+        ) : (
+          <>
+            <button type="button" className="wb-win-btn" title="最小化" aria-label="最小化" onClick={() => void window.bsub.whiteboardMinimize?.()}><Minus size={14} /></button>
+            <button type="button" className="wb-win-btn" title={maximized ? '还原' : '最大化'} aria-label="最大化" onClick={() => void window.bsub.whiteboardMaximizeToggle?.()}>{maximized ? <Square size={12} /> : <Maximize size={12} />}</button>
+            <button type="button" className="wb-win-btn is-close" title="关闭" aria-label="关闭" onClick={() => void window.bsub.whiteboardClose?.()}><X size={14} /></button>
+          </>
+        )}
       </header>
 
       <div className="wb-toolbar" role="toolbar" aria-label="白板工具">

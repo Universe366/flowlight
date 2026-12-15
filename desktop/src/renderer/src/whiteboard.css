@@ -200,3 +200,61 @@ html.is-whiteboard-window body {
   .wb-hud span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wb-width { display: none; }
 }
+
+/* 嵌入随身窗口时：去掉窗口拖动区和窗口控制按钮，占满所在视图。 */
+.wb.is-embedded {
+  height: 100%;
+  min-height: 0;
+  background: var(--bg, #f8fafc);
+}
+.wb.is-embedded .wb-titlebar {
+  height: 38px;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  background: var(--surface, #ffffff);
+  border-bottom-color: var(--border, #e2e8f0);
+}
+.wb.is-embedded .wb-brand { font-size: 12px; }
+.wb.is-embedded .wb-brand svg { color: var(--accent, #2563eb); }
+.wb.is-embedded .wb-board-select,
+.wb.is-embedded .wb-board-name {
+  background: var(--surface-2, #f8fafc);
+  border-color: var(--border, #e2e8f0);
+  color: var(--text, #0f172a);
+}
+.wb.is-embedded .wb-board-name { max-width: 170px; }
+.wb.is-embedded .wb-title-btn { color: var(--muted, #64748b); }
+.wb.is-embedded .wb-title-btn:hover { background: var(--surface-2, #f1f5f9); color: var(--text, #0f172a); }
+.wb.is-embedded .wb-toolbar {
+  padding: 5px 8px;
+  background: var(--surface, #ffffff);
+  border-bottom-color: var(--border, #e2e8f0);
+}
+.wb.is-embedded .wb-tool-group { border-right-color: var(--border, #e2e8f0); }
+.wb.is-embedded .wb-tool-btn { color: var(--muted, #475569); }
+.wb.is-embedded .wb-tool-btn:hover:not(:disabled) { background: var(--surface-2, #f1f5f9); color: var(--text, #0f172a); }
+.wb.is-embedded .wb-tool-btn.is-active {
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 35%, var(--border, #e2e8f0));
+  background: var(--accent-soft, #eff6ff);
+  color: var(--accent, #2563eb);
+}
+.wb.is-embedded .wb-export-btn {
+  border-color: color-mix(in srgb, var(--accent, #2563eb) 35%, var(--border, #e2e8f0));
+  background: var(--accent-soft, #eff6ff);
+  color: var(--accent, #2563eb);
+}
+.wb.is-embedded .wb-hud {
+  background: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
+  border-color: var(--border, #e2e8f0);
+  color: var(--muted, #64748b);
+}
+/* 画布始终是浅色纸张：深色主题下默认深色笔迹也清晰可见，界面外壳仍跟随主题。 */
+.wb.is-embedded .wb-canvas-wrap { background-color: #f8fafc; }
+@media (max-width: 560px) {
+  .wb.is-embedded .wb-brand { display: none; }
+  .wb.is-embedded .wb-board-select { flex-basis: 96px; min-width: 64px; }
+  .wb.is-embedded .wb-board-name { flex-basis: 74px; min-width: 56px; }
+  .wb.is-embedded .wb-width { display: none; }
+  .wb.is-embedded .wb-hud { font-size: 9px; padding: 4px 8px; }
+  .wb.is-embedded .wb-hud span:first-child { display: none; }
+}

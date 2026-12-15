@@ -3,6 +3,7 @@ import type { BsubApi } from '../shared/api';
 import type { PluginInfo, PluginListState, PluginMarketResult } from '../shared/plugins';
 import type {
   CompanionTabsState,
+  CompanionViewId,
   AgendaInput,
   AgendaItem,
   AgendaKind,
@@ -980,6 +981,7 @@ const api: BsubApi = {
     ipcRenderer.invoke('companion:tab-new', url) as Promise<Result<boolean>>,
   companionTabClose: (id?: string) =>
     ipcRenderer.invoke('companion:tab-close', id) as Promise<Result<boolean>>,
+  companionAddressMenu: () => ipcRenderer.invoke('companion:address-menu') as Promise<Result<boolean>>,
   companionMenu: () =>
     ipcRenderer.invoke('companion:menu') as Promise<Result<boolean>>,
   companionRateMenu: () =>
@@ -1106,13 +1108,8 @@ const api: BsubApi = {
   onCompanionShowAgenda: (cb: (mode?: 'task' | 'countdown') => void) =>
     on<'task' | 'countdown' | null>('companion:show-agenda', (mode) => cb(mode === 'countdown' ? 'countdown' : 'task')),
   onCompanionShowFocus: (cb: () => void) => on<null>('companion:show-focus', () => cb()),
-  onCompanionShowView: (
-    cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void
-  ) =>
-    on<'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox'>(
-      'companion:show-view',
-      (view) => cb(view)
-    ),
+  onCompanionShowView: (cb: (view: CompanionViewId) => void) =>
+    on<CompanionViewId>('companion:show-view', (view) => cb(view)),
   onAgendaReminderSound: (cb: () => void) =>
     on<null>('agenda:reminder-sound', () => cb()),
   companionDockState: () =>

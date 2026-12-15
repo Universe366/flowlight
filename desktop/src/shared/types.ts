@@ -422,7 +422,7 @@ export interface CompanionTabInfo {
   error: string;
 }
 
-export type CompanionViewId = 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox';
+export type CompanionViewId = 'chat' | 'web' | 'tasks' | 'memo' | 'whiteboard' | 'transfer' | 'toolbox';
 
 export type MemoColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'gray';
 

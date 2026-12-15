@@ -1,12 +1,12 @@
 # 随身窗口（Companion）
 
-> 适用版本：桌面 0.232.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
+> 适用版本：桌面 0.233.0+。随身窗口是浏览器与对话的日常入口；主窗口只负责资料库、设置与插件。
 > 改这一块之前先读本文和 [ARCHITECTURE.md](ARCHITECTURE.md) 第 13.21 / 13.22 节；
 > 任务 / 倒计时 / 专注的数据与提醒细节见 [AGENDA.md](AGENDA.md)。
 
 ## 1. 角色
 
-- 随身窗口 = 轻量浏览器（多标签、地址栏、查找、倍速、缩放）+ 对话 + 任务 + 笔记 + 中转站 + 小工具；贴边收起后只留 6px 细边。
+- 随身窗口 = 轻量浏览器（多标签、地址栏、查找、倍速、缩放）+ 对话 + 任务 + 笔记 + 白板 + 中转站 + 小工具；贴边收起后只留 6px 细边。
 - 贴边支持上下左右四边；贴边可见时仍可拖动改大小，拖离停靠边会自动取消贴边并保留当前位置。
 - 随身窗口、侧栏网页与主窗口标签页共用默认 session：同一站点登录一次即可通用（升级后旧侧栏分区需要重登一次）。
 - 关闭按钮 = 收进细边，不销毁窗口；只有设置里关掉「贴边收起」才会真正关闭。
@@ -27,12 +27,13 @@
 | `main/quitReminders.ts` | 完全退出后派生的无窗口提醒助手（按时间弹通知） |
 | `main/agendaAi.ts` + `shared/agendaAiParse.ts` | 规则解析失败时用已配置 AI 理解一句话并校验 JSON |
 | `renderer/src/CompanionWindow.tsx` + `companion.css` | 标题栏、标签栏、地址栏、对话、任务、起始页、浮层 |
+| `renderer/src/components/CompanionCommandPalette.tsx` | 快捷命令面板（Ctrl+K）：切换视图、新建笔记/任务/倒计时/对话、搜索笔记与任务、打开主窗口/切换置顶 |
 | `renderer/src/components/CompanionAgenda.tsx` | 任务 / 倒计时列表、快速添加、筛选、表单、子任务 |
 | `renderer/src/components/CompanionFocus.tsx` + `CompanionAgendaStats.tsx` | 专注视图与统计回顾 |
 | `renderer/src/components/CompanionMemos.tsx` + `MemoWysiwygEditor.tsx` + `MemoAssistantPanel.tsx` + `memo.css` | 笔记列表 / 搜索 / 所见即所得块编辑器 / 侧栏（AI、资料、大纲）/ 颜色 / 置顶 / 自动保存 |
 | `main/island.ts` + `main/islandLayout.ts` + `main/ipc/island.ts` + `renderer/src/IslandWindow.tsx` + `island.css` | 随身「灵动岛」：透明液态玻璃独立小窗，显示时间/日期/倒计时/专注/任务；`islandLayout.ts` 负责在屏幕工作区里选择不遮挡随身窗口的位置（上方→右/左/下）；`window=island` 入口 |
 | `renderer/src/components/MemoDiagramStudio.tsx` + `lib/memoDiagramModel.ts` + `lib/diagramExport.ts` | 流程图/思维导图键盘快捷编辑器、思维导图解析与水平树布局、SVG/PNG/Markdown/OPML/JSON/Mermaid 导出 |
-| `main/whiteboardStore.ts` + `main/whiteboardWindow.ts` + `main/ipc/whiteboard.ts` + `renderer/src/WhiteboardWindow.tsx` + `whiteboard.css` + `lib/whiteboardModel.ts` | 白板独立窗口：无限画布（平移/缩放、手绘、图形、箭头、文字、便签、图片拖入/粘贴、选择/移动/缩放、撤销重做、导出）；数据保存在 `userData/whiteboards.json`；`window=whiteboard` 入口 |
+| `main/whiteboardStore.ts` + `main/whiteboardWindow.ts` + `main/ipc/whiteboard.ts` + `renderer/src/WhiteboardWindow.tsx` + `whiteboard.css` + `lib/whiteboardModel.ts` | 白板：默认作为随身窗口顶层视图嵌入（`<WhiteboardWindow embedded />`），无限画布（平移/缩放、手绘、图形、箭头、文字、便签、图片拖入/粘贴、选择/移动/缩放、撤销重做、导入/复制/导出）；数据保存在 `userData/whiteboards.json`；`window=whiteboard` 仅作为可选弹出窗口 |
 | `renderer/src/components/Markdown.tsx` + `MemoDiagram.tsx` + `lib/memoBlocks.ts` + `lib/memoInline.tsx` + `lib/memo*.ts` | Markdown 扩展、块模型与行内 Markdown↔HTML 转换、分栏/流程图/思维导图/附件卡片/公式 |
 | `main/library/memos.ts` + `main/ipc/memos.ts` + `main/memoAssets.ts` | 笔记 SQLite 读写（migration 15）、附件落盘与只读协议、附件打开 IPC |
 | `main/noteWeb.ts` + `main/ipc/noteWeb.ts` | 笔记侧栏内嵌网页（原生 `WebContentsView`，挂在随身窗口） |
@@ -47,8 +48,9 @@
 - **原生网页视图的顶部由渲染层实测后上报**：`.companion-web-head` 的 `getBoundingClientRect().bottom` 经 `companion:web-top` 发给主进程，`companionTabs.setCompanionWebTop()` 更新并重排视图。
 - 不要重新写死 `WEB_TOP`。任何改变头部高度的 CSS 都必须保证渲染层能测到（元素在 `.companion-web-head` 内）。
 - 原生视图会盖住渲染层；需要跨出头部边界的浮层用 Electron 原生 `Menu`，不要用应用内长浮层。
-- 标题栏最左侧的 `.companion-grip`（14px）**始终是拖动区**：窄窗口下六个视图按钮会占满顶栏，没有它就没法移动窗口。
-- 视口 ≤560px 时视图标签只留图标、隐藏「贴边」文字与字体按钮，六个视图仍全部可见；不要再把标签塞进横向滚动而不给提示。
+- 标题栏最左侧的 `.companion-grip`（14px）**始终是拖动区**：窄窗口下七个视图按钮会占满顶栏，没有它就没法移动窗口。
+- 视口 ≤560px 时视图标签只留图标、隐藏「贴边」文字与字体按钮，七个视图仍全部可见；视图标签可横向滚动/拖动排序；`Alt+1…7` 可直接切换对应当前顺序的视图（输入框聚焦时不拦截）。
+- 顶栏放大镜按钮 / `Ctrl+K` 打开快捷命令面板：默认列出七个视图与快捷操作，输入关键词后同时搜索笔记标题/正文与任务标题/分组/标签；键盘 ↑/↓ 选择、Enter 执行、Esc 关闭。打开面板时会临时隐藏原生网页视图，避免盖住面板。
 - 网页标签保持**单行横向滚动**，不按标签数量堆高；鼠标滚轮可横向滚动，活动标签自动滚入可见区域。右侧「全部标签」按钮用原生菜单列出所有标签，也可以用 `Ctrl+Tab` 切换。
 - ≤560px 时倍速/缩放/问当前页/查找/新标签/全部标签收进标签栏右侧「⋯」菜单，标签栏和地址栏各一行。
 
@@ -73,13 +75,15 @@
 | `Ctrl+= / Ctrl+- / Ctrl+0`、`Ctrl+滚轮` | 缩放 |
 | `Shift+←/→` | 倍速 ±0.1 |
 | `F11` | 全屏 |
+| `Ctrl+K` | 打开/关闭快捷命令面板：搜索并切换视图、新建笔记/任务/倒计时/对话、搜索并打开笔记与任务 |
+| `Alt+1…7` | 按当前视图顺序快速切换随身视图（输入框聚焦时不拦截） |
 | `Ctrl+Alt+C` | 呼出 / 收起随身窗口（全局） |
 
 ### 5.1 顶部按钮与「更多」菜单
 
 - 贴边方向由“把窗口拖到哪条边”决定；不提供方向菜单，也不显示「取消贴边」按钮。右侧 X 是「贴边隐藏」，贴边后把窗口从边缘拖开即可取消贴边。
 - 自动贴边只在窗口边缘真正贴到工作区边缘（0–2px）时触发；停在边缘附近不会自动收起，拖动后还要等 320ms 才判定。
-- 「更多」菜单只保留主窗口、快捷键说明与退出，不再重复顶部的六个视图，也不打开中转站/小工具的独立窗口。
+- 「更多」菜单保留主窗口、白板（切到随身白板视图）、快捷键说明与退出；不再在菜单里重复其余视图，也不打开中转站/小工具的独立窗口。
 - 顶栏只保留一个「A」字体按钮，点开选择 85%–130%；不再常驻 A−/A+ 两个按钮占位置。
 - 地址栏的搜索引擎是原生下拉选择，不再弹出应用内的搜索设置浮层；自定义模板统一在主窗口设置里维护。
 
@@ -94,7 +98,7 @@
 | `companionDockEdge` | 标题栏「贴边」与快捷键使用的边 |
 | `companionRestoreTabs` | 打开时恢复上次标签 |
 | `companionSiteZoom` | 站点缩放记忆 |
-| `companionViewOrder` | 顶部六个视图（对话/网页/任务/笔记/中转站/小工具）的显示顺序，可在标题栏拖动或设置里用箭头调整 |
+| `companionViewOrder` | 顶部七个视图（对话/网页/任务/笔记/白板/中转站/小工具）的显示顺序，可在标题栏拖动或设置里用箭头调整 |
 | `companionHiddenViews` | 被关闭的顶部视图；至少保留一个 |
 | `mediaRate` / `mediaSiteRates` / `mediaRememberSite` | 倍速与站点记忆（与主窗口共用） |
 
@@ -141,13 +145,13 @@
 
 ### 6.2 白板（whiteboard）
 
-- 随身窗口顶栏新增铅笔按钮打开**白板独立窗口**（也出现在「更多」菜单）；`window=whiteboard` 入口，无边框自绘标题栏。
+- **白板是随身窗口的顶层视图**（顶栏铅笔图标 / `Alt+5`，可在设置里排序或隐藏），和笔记、任务等一样在随身窗口内部占满内容区，不再默认弹出独立窗口；「更多」菜单也可直接切到白板视图。内嵌时标题栏不使用窗口拖动区、不显示最小化/最大化/关闭按钮，右侧提供「在新窗口打开白板」作为可选弹出方式（`?window=whiteboard`）。
 - 画布是无限画布：滚轮以鼠标为中心缩放（20%–400%），空格拖动 / 抓手工具 / 中键拖动画布，右下角显示操作提示与元素数。
 - 工具：选择/移动/拉伸（右下角手柄）、画笔（自由曲线平滑）、橡皮（点击删除元素）、矩形、椭圆、直线、箭头、文字、便签、图片；颜色与线宽可调。
 - 文字/便签点击后直接输入，点击画布空白处结束编辑；空白文字会自动移除。
 - 图片支持工具栏选择、直接拖入画布或粘贴；大图会压缩到最长边 1800px，数据随白板保存。粘贴纯文本会生成文字元素。
 - 快捷键：`V` 选择、`H` 抓手、`P` 画笔、`E` 橡皮、`R` 矩形、`O` 椭圆、`L` 直线、`A` 箭头、`T` 文字、`N` 便签；`Delete/Backspace` 删除选中，`Ctrl+D` 复制，`Ctrl+Z` 撤销，`Ctrl+Shift+Z / Ctrl+Y` 重做，`Esc` 取消选中。
-- 多白板：标题栏可切换、新建、复制（生成当前白板副本）、改名、删除；自动保存 550ms 防抖，数据在 `userData/whiteboards.json`（`whiteboardStore.ts`），不写入 `AppSettings`。
+- 多白板：标题栏可切换、新建、复制（生成当前白板副本）、导入 JSON、改名、删除；自动保存 550ms 防抖，**切换随身视图导致白板组件卸载时会立即补一次落盘**，数据在 `userData/whiteboards.json`（`whiteboardStore.ts`），不写入 `AppSettings`。
 - 导出：PNG、SVG、JSON；导出 SVG 使用 `lib/whiteboardModel.ts` 的 `boardToSvg`（内联样式、白色背景、包含全部元素）。
 - IPC：`whiteboard:open / list / load / save / delete / minimize / maximize-toggle / close / focus-main`；preload 暴露对应的 `window.bsub.whiteboard*` 与 `openWhiteboardWindow`、`onWhiteboardMaximized`。
 
@@ -176,8 +180,8 @@
 - 新建任务表单有「今天 / 明天 / 下周」和「30 分钟 / 1 小时 / 2 小时」快捷按钮。
 - 桌宠旧待办在启动时由 `agendaMigration.ts` 一次性导入：有截止时间的保留，无截止/已过期的归到今天 23:59，导入时抑制补发通知；导入后清空 `settings.general.petTodos`，桌宠面板改为「任务与倒计时」入口。
 - 起始页本地待办一次性导入任务，起始页待办小部件读写 agenda；起始页番茄钟小部件已移除（在起始页不方便操作），专注统一在随身窗口。
-- 网页起始页新增「最近访问」：读取 `browse-history:list` 最近 10 条，点击在新标签打开，可一键清空浏览历史；网页「更多」菜单新增复制当前页链接、外部浏览器打开、添加到侧栏网页。
-- 随身窗口会记住最后停留的视图（`localStorage['companion-last-view']`），重新打开时回到上次的对话/网页/任务/笔记/中转站/工具。
+- 网页起始页新增「最近访问」：读取 `browse-history:list` 最近 10 条，点击在新标签打开，可一键清空浏览历史；网页「更多」菜单新增复制当前页链接、外部浏览器打开、添加到侧栏网页；地址栏新增「最近访问与收藏」按钮（`companion:address-menu` 原生菜单，列出最近书签与历史，点击直接打开）。
+- 随身窗口会记住最后停留的视图（`localStorage['companion-last-view']`），重新打开时回到上次的对话/网页/任务/笔记/白板/中转站/小工具；`Alt+1…7` 按当前顺序快速切换。
 - 完全退出：`quitReminders.ts` 在 `before-quit` 收集未来 30 天的提醒，派生一个无窗口 Electron 助手进程；助手按时间弹系统通知，最后一个提醒结束后退出。重新打开应用会先停掉旧助手，交给应用内提醒。
 - IPC：`agenda:list / create / update / remove / clear-completed / stats / subtask-add / subtask-update / subtask-remove / ai-parse`，`focus:state / start / pause / reset / skip / set-mode / set-timer / set-phases / check`。
 - `main/agendaNotifier.ts` 每 15 秒扫一次：任务开始 / 结束、倒计时到点、专注阶段结束发系统通知；提醒标记与专注状态落库，重启不重复提醒。
@@ -215,6 +219,8 @@ npm run build
 ## 9. 不要做
 
 - 不要为随身窗口再写第二套对话/网页逻辑（共用 `chat` 与 `WebContentsView`）。
+- 白板默认内嵌在随身窗口里；不要再把「打开白板」做成默认弹出独立窗口，独立窗口只作为弹出选项保留。
+- 随身视图内部的 Esc 语义（笔记返回/白板取消选中/弹层关闭）不要被全局 Esc 抢走：`CompanionWindow` 只在对话/网页视图且无输入焦点、无弹层时响应 Esc 收起窗口。
 - 不要给 `WebContentsView` 之外的区域放需要交互的长浮层（会被原生视图盖住）。
 - 不要在头部 CSS 改动后忘了让 `companion:web-top` 重新上报。
 - 不要绕过 `agendaNotifier` 在渲染层直接发通知：窗口关掉后提醒就没了，也没法去重。

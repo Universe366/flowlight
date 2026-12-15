@@ -19,6 +19,7 @@ import type {
   AgendaSubtask,
   FocusMode,
   FocusState,
+  CompanionViewId,
   TabGroup,
   DiagnosticsInfo,
   CorrectionRuleGroup,
@@ -829,9 +830,7 @@ export interface BsubApi extends TransferApi {
   focusSetPhases(work: number, short: number, long: number): Promise<import('./types').Result<FocusState>>;
   onCompanionShowAgenda(cb: (mode?: 'task' | 'countdown') => void): () => void;
   onCompanionShowFocus(cb: () => void): () => void;
-  onCompanionShowView(
-    cb: (view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox') => void
-  ): () => void;
+  onCompanionShowView(cb: (view: CompanionViewId) => void): () => void;
   /** 任务/倒计时/专注到点的声音提示。 */
   onAgendaReminderSound(cb: () => void): () => void;
   companionTabsState(): Promise<import('./types').Result<import('./types').CompanionTabsState>>;
@@ -855,6 +854,7 @@ export interface BsubApi extends TransferApi {
   companionZoomMenu(): Promise<import('./types').Result<boolean>>;
   companionWebTop(value: number): void;
   companionMenu(): Promise<import('./types').Result<boolean>>;
+  companionAddressMenu(): Promise<import('./types').Result<boolean>>;
   companionFind(text: string, forward?: boolean): Promise<import('./types').Result<boolean>>;
   companionFindStop(): Promise<import('./types').Result<boolean>>;
   onCompanionFindOpen(cb: () => void): () => void;

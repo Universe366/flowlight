@@ -157,7 +157,7 @@ function SubtaskNode({
 export function CompanionAgenda({
   request
 }: {
-  request?: { mode: AgendaKind | 'focus'; at: number };
+  request?: { mode: AgendaKind | 'focus'; at: number; composer?: boolean; editId?: number };
 }) {
   const [items, setItems] = useState<AgendaItem[]>([]);
   const [mode, setMode] = useState<AgendaKind | 'focus'>(request?.mode || 'task');
@@ -196,6 +196,7 @@ export function CompanionAgenda({
   const [subtaskOpen, setSubtaskOpen] = useState<Set<number>>(() => new Set());
   const [subtaskDraft, setSubtaskDraft] = useState<Record<number, string>>({});
   const titleRef = useRef<HTMLInputElement | null>(null);
+  const handledRequestRef = useRef(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -325,6 +326,22 @@ export function CompanionAgenda({
     }
     setPicker(null);
   };
+
+  // 来自快捷命令面板的「新建任务/倒计时」或「打开条目」请求。
+  useEffect(() => {
+    if (!request || handledRequestRef.current === request.at) return;
+    if (request.editId) {
+      const target = items.find((item) => item.id === request.editId);
+      if (!target) return;
+      handledRequestRef.current = request.at;
+      openEditor(target);
+      return;
+    }
+    if (request.composer && request.mode !== 'focus') {
+      handledRequestRef.current = request.at;
+      openComposer(request.mode);
+    }
+  }, [items, request]);
 
   const closeComposer = () => {
     setComposerOpen(false);

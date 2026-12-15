@@ -110,7 +110,7 @@ function normalizeLinkUrl(raw: string): string {
   return 'https://' + value;
 }
 
-export function CompanionMemos() {
+export function CompanionMemos({ request }: { request?: { at: number; create?: boolean; id?: number } } = {}) {
   const [memos, setMemos] = useState<MemoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -154,6 +154,7 @@ export function CompanionMemos() {
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const workbenchRef = useRef<HTMLDivElement | null>(null);
   const lastAssistTabRef = useRef<'ai' | 'research'>('ai');
+  const handledMemoRequestRef = useRef(0);
   const sideDragRef = useRef<{ startX: number; startWidth: number; workbenchWidth: number } | null>(null);
 
   useEffect(() => {
@@ -319,6 +320,20 @@ export function CompanionMemos() {
     setDraft(draftOf(res.data));
     resetTransient();
   }, [save]);
+
+  // 来自快捷命令面板的「新建笔记 / 打开笔记」请求。
+  useEffect(() => {
+    if (!request || handledMemoRequestRef.current === request.at || loading) return;
+    if (request.create) {
+      handledMemoRequestRef.current = request.at;
+      void create();
+      return;
+    }
+    if (typeof request.id === 'number') {
+      handledMemoRequestRef.current = request.at;
+      void openMemo(request.id);
+    }
+  }, [loading, request, create, openMemo]);
 
   const patch = useCallback((next: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...next }));

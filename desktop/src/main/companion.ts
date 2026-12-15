@@ -55,7 +55,7 @@ let pendingConversation: number | null = null;
 let pendingPage: string | null = null;
 let pendingAgenda: 'task' | 'countdown' | null = null;
 let pendingFocus = false;
-let pendingView: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox' | null = null;
+let pendingView: 'chat' | 'web' | 'tasks' | 'memo' | 'whiteboard' | 'transfer' | 'toolbox' | null = null;
 /** 渲染进程是否已加载完：首次打开时排队的事件必须等它，否则 send 会丢。 */
 let rendererReady = false;
 /** 贴边期间强制置顶（细边才不会被最大化窗口盖住），取消贴边时恢复用户选择。 */
@@ -305,7 +305,7 @@ export function showCompanionFocus(): void {
 
 /** 从菜单/托盘切换到随身窗口的某个内嵌视图，不打开独立小窗口。 */
 export function showCompanionView(
-  view: 'chat' | 'web' | 'tasks' | 'memo' | 'transfer' | 'toolbox'
+  view: 'chat' | 'web' | 'tasks' | 'memo' | 'whiteboard' | 'transfer' | 'toolbox'
 ): void {
   pendingView = view;
   openCompanionWindow();

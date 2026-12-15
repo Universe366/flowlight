@@ -48,20 +48,24 @@ import { ChatModelPicker, type ModelRef } from './components/ChatModelPicker';
 import { ChatMessageList } from './components/ChatMessageList';
 import { CompanionAgenda } from './components/CompanionAgenda';
 import { CompanionMemos } from './components/CompanionMemos';
+import { CompanionCommandPalette } from './components/CompanionCommandPalette';
+import type { PaletteAction } from './components/CompanionCommandPalette';
+import { WhiteboardWindow } from './WhiteboardWindow';
 import { TransferWindow } from './TransferWindow';
 import { ToolboxWindow } from './ToolboxWindow';
 import { applyAppearance } from './lib/appearance';
 import { playReminderChime } from './lib/reminderSound';
 
 const PORTABLE_KEY = '__pet__';
-const DEFAULT_VIEW_ORDER: CompanionViewId[] = ['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'];
+const DEFAULT_VIEW_ORDER: CompanionViewId[] = ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'];
 const VIEW_META: Record<CompanionViewId, { label: string; icon: typeof MessageSquare }> = {
   chat: { label: '对话', icon: MessageSquare },
   web: { label: '网页', icon: Globe2 },
   tasks: { label: '任务', icon: ListChecks },
   memo: { label: '笔记', icon: StickyNote },
+  whiteboard: { label: '白板', icon: Pencil },
   transfer: { label: '中转站', icon: FolderArchive },
-  toolbox: { label: '工具', icon: Wrench }
+  toolbox: { label: '小工具', icon: Wrench }
 };
 const PROMPT_TEMPLATES: Array<{ label: string; text: string }> = [
   { label: '总结要点', text: '请用要点总结下面的内容：\n' },
@@ -109,10 +113,12 @@ export function CompanionWindow() {
     const saved = typeof window !== 'undefined' ? localStorage.getItem('companion-last-view') : '';
     return saved && (DEFAULT_VIEW_ORDER as string[]).includes(saved) ? (saved as CompanionViewId) : 'chat';
   });
-  const [agendaRequest, setAgendaRequest] = useState<{ mode: 'task' | 'countdown' | 'focus'; at: number }>({
+  const [agendaRequest, setAgendaRequest] = useState<{ mode: 'task' | 'countdown' | 'focus'; at: number; composer?: boolean; editId?: number }>({
     mode: 'task',
     at: 0
   });
+  const [memoRequest, setMemoRequest] = useState<{ at: number; create?: boolean; id?: number } | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState('');
   const [stream, setStream] = useState('');
@@ -307,13 +313,25 @@ export function CompanionWindow() {
   }, []);
 
   useEffect(() => {
-    window.bsub.companionTabVisible?.(tab === 'web');
+    // 快捷命令面板打开时临时隐藏原生网页视图，避免盖住面板。
+    window.bsub.companionTabVisible?.(tab === 'web' && !commandOpen);
     try {
       localStorage.setItem('companion-last-view', tab);
     } catch {
       // 忽略本地存储限制
     }
-  }, [tab]);
+  }, [tab, commandOpen]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((value) => !value);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
 
   const activeTab = tabs.find((item) => item.id === activeTabId) || null;
@@ -337,6 +355,21 @@ export function CompanionWindow() {
   useEffect(() => {
     if (!topViews.includes(tab)) setTab(topViews[0] || 'chat');
   }, [tab, topViews.join(',')]);
+
+  // Alt+1…7 快速切换随身视图（正在输入时不拦截）。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || commandOpen) return;
+      const index = Number(event.key) - 1;
+      if (!Number.isInteger(index) || index < 0 || index >= topViews.length) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      event.preventDefault();
+      setTab(topViews[index]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [topViews, commandOpen]);
 
   useEffect(() => {
     const node = headRef.current;
@@ -401,7 +434,13 @@ export function CompanionWindow() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented || commandOpen) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      // 笔记、白板、任务、中转站、小工具内部都有自己的 Esc 语义（返回/取消/关闭弹层），
+      // 不再让全局 Esc 把它们连随身窗口一起收走。
+      if (tab !== 'chat' && tab !== 'web') return;
+      if (document.querySelector('.diagram-studio-backdrop, .memo-formula, .companion-dialog-backdrop, .companion-prompt-menu, .toolbox-modal, .transfer-settings')) return;
       if (dockState.docked) {
         void window.bsub.companionToggleDock?.();
         return;
@@ -414,7 +453,7 @@ export function CompanionWindow() {
       window.removeEventListener('keydown', onKey);
       window.clearTimeout(timer);
     };
-  }, [dockState.docked]);
+  }, [commandOpen, dockState.docked, tab]);
 
   useEffect(() => {
     const node = listRef.current;
@@ -922,6 +961,36 @@ export function CompanionWindow() {
     }
   };
 
+  const handlePaletteAction = (action: PaletteAction) => {
+    if (action === 'new-note') {
+      setTab('memo');
+      setMemoRequest({ create: true, at: Date.now() });
+    } else if (action === 'new-task') {
+      setTab('tasks');
+      setAgendaRequest({ mode: 'task', at: Date.now(), composer: true });
+    } else if (action === 'new-countdown') {
+      setTab('tasks');
+      setAgendaRequest({ mode: 'countdown', at: Date.now(), composer: true });
+    } else if (action === 'new-chat') {
+      setTab('chat');
+      void newChat();
+    } else if (action === 'main-window') {
+      void window.bsub.companionRestoreMain?.();
+    } else if (action === 'toggle-pin') {
+      void window.bsub.companionSetAlwaysOnTop?.(!pinned).then((result) => {
+        if (result?.ok) setPinned(result.data);
+      });
+    }
+  };
+  const handlePaletteMemo = (id: number) => {
+    setTab('memo');
+    setMemoRequest({ id, at: Date.now() });
+  };
+  const handlePaletteAgenda = (item: { id: number; kind: 'task' | 'countdown' }) => {
+    setTab('tasks');
+    setAgendaRequest({ mode: item.kind, at: Date.now(), editId: item.id });
+  };
+
   const startShortcuts = shortcuts
     .filter((item) => !pages.some((page) => originOf(page.url) === originOf(item.url)))
     .slice(0, 8);
@@ -945,7 +1014,7 @@ export function CompanionWindow() {
         <span className="companion-grip" title="按住这里拖动窗口" aria-hidden />
         <span className="companion-title">拾字 · 随身</span>
         <div className="companion-tabs">
-          {topViews.map((id) => {
+          {topViews.map((id, index) => {
             const meta = VIEW_META[id];
             const Icon = meta.icon;
             return (
@@ -953,7 +1022,7 @@ export function CompanionWindow() {
                 key={id}
                 type="button"
                 draggable
-                title={`${meta.label}（拖动可调整位置）`}
+                title={`${meta.label}（Alt+${index + 1}，拖动可调整位置）`}
                 className={`${tab === id ? 'is-active' : ''}${draggingView === id ? ' is-dragging' : ''}`}
                 onDragStart={() => setDraggingView(id)}
                 onDragEnd={() => setDraggingView(null)}
@@ -968,12 +1037,12 @@ export function CompanionWindow() {
         </div>
           <button
             type="button"
-            className="companion-action"
-            title="打开白板（无限画布）"
-            aria-label="打开白板"
-            onClick={() => void window.bsub.openWhiteboardWindow?.()}
+            className="companion-action companion-command-btn"
+            title="快捷命令（Ctrl+K）"
+            aria-label="快捷命令"
+            onClick={() => setCommandOpen(true)}
           >
-            <Pencil size={14} />
+            <Search size={14} />
           </button>
           <button
             type="button"
@@ -1628,6 +1697,14 @@ export function CompanionWindow() {
             >
               <BookmarkIcon size={13} fill={bookmarked ? 'currentColor' : 'none'} />
             </button>
+            <button
+              type="button"
+              title="最近访问与收藏（历史 / 书签）"
+              aria-label="最近访问与收藏"
+              onClick={() => void window.bsub.companionAddressMenu?.()}
+            >
+              <History size={13} />
+            </button>
             <input
               ref={addressRef}
               value={addressDraft}
@@ -1803,7 +1880,11 @@ export function CompanionWindow() {
       ) : tab === 'tasks' ? (
         <CompanionAgenda request={agendaRequest} />
       ) : tab === 'memo' ? (
-        <CompanionMemos />
+        <CompanionMemos request={memoRequest ?? undefined} />
+      ) : tab === 'whiteboard' ? (
+        <div className="companion-embedded">
+          <WhiteboardWindow embedded />
+        </div>
       ) : tab === 'transfer' ? (
         <div className="companion-embedded">
           <TransferWindow embedded />
@@ -1813,6 +1894,18 @@ export function CompanionWindow() {
           <ToolboxWindow embedded />
         </div>
       )}
+      {commandOpen ? (
+        <CompanionCommandPalette
+          open={commandOpen}
+          pinned={pinned}
+          views={topViews.map((id) => ({ id, label: VIEW_META[id].label }))}
+          onClose={() => setCommandOpen(false)}
+          onView={(view) => setTab(view)}
+          onAction={handlePaletteAction}
+          onMemo={handlePaletteMemo}
+          onAgenda={handlePaletteAgenda}
+        />
+      ) : null}
       {addPageOpen && (
         <div
           className="companion-dialog-backdrop"

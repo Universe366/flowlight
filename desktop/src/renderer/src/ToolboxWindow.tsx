@@ -2360,7 +2360,13 @@ function CustomToolDialog({
 export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
   const [customTools, setCustomTools] = useState<CustomTool[]>(loadCustomTools);
   const [codeTools, setCodeTools] = useState<CodeTool[]>(loadCodeTools);
-  const [activeId, setActiveId] = useState<string>("calculator");
+  const [activeId, setActiveId] = useState<string>(() => {
+    try {
+      return localStorage.getItem("toolbox-active") || "calculator";
+    } catch {
+      return "calculator";
+    }
+  });
   const [customOpen, setCustomOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeEditingId, setCodeEditingId] = useState<string | null>(null);
@@ -2421,6 +2427,20 @@ export function ToolboxWindow({ embedded = false }: { embedded?: boolean }) {
     const fallback = orderedToolIds.find((id) => !hiddenSet.has(id));
     if (fallback) setActiveId(fallback);
   }, [activeId, hiddenSet, manageTools, orderedToolIds]);
+
+  // 记住上次使用的工具（包括自定义工具/代码工具）；切换随身视图后回来不会重置到计算器。
+  useEffect(() => {
+    if (!allToolIds.includes(activeId)) {
+      const fallback = orderedToolIds.find((id) => !hiddenSet.has(id)) || orderedToolIds[0];
+      if (fallback) setActiveId(fallback);
+      return;
+    }
+    try {
+      localStorage.setItem("toolbox-active", activeId);
+    } catch {
+      // 忽略本地存储限制
+    }
+  }, [activeId, allToolIds, hiddenSet, orderedToolIds]);
 
   const activeCustom = activeId.startsWith("custom:")
     ? customTools.find((tool) => "custom:" + tool.id === activeId) ?? null

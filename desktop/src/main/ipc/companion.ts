@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, Menu } from 'electron';
+import { app, dialog, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron';
 import { formatMediaRate, MEDIA_RATE_PRESETS } from '../../shared/media';
 import type { Result } from '../../shared/types';
 import { loadSettings, saveSettings } from '../settings';
@@ -40,11 +40,12 @@ import {
   openCompanionWindow,
   restoreFromCompanion,
   setCompanionClosedHandler,
-  showCompanionAgenda
+  showCompanionAgenda,
+  showCompanionView
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
-import { openWhiteboardWindow } from '../whiteboardWindow';
+import { listBookmarks, listBrowseHistory } from '../library/history';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -172,9 +173,9 @@ export function registerCompanionIpc(): void {
           click: () => showMainWindow()
         },
       {
-        label: '打开白板（无限画布）',
+        label: '白板（无限画布）',
         click: () => {
-          openWhiteboardWindow();
+          showCompanionView('whiteboard');
         }
       },
       { type: 'separator' },
@@ -262,6 +263,43 @@ export function registerCompanionIpc(): void {
       { label: '全部标签…', click: () => send('all-tabs') }
     ]);
     menu.popup({ window: win || undefined });
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:address-menu', () => {
+    const win = getCompanionWindow();
+    const shorten = (value: string, max: number) => (value.length > max ? value.slice(0, max - 1) + '…' : value);
+    const history = listBrowseHistory('', 8);
+    const bookmarks = listBookmarks().slice(0, 8);
+    const template: MenuItemConstructorOptions[] = [];
+    if (bookmarks.length) {
+      template.push({ label: '收藏', enabled: false });
+      for (const item of bookmarks) {
+        template.push({
+          label: '★ ' + shorten(item.title || item.url, 44),
+          click: () => {
+            if (getCompanionWindow()) companionWebOpen(item.url);
+          }
+        });
+      }
+      template.push({ type: 'separator' });
+    }
+    if (history.length) {
+      template.push({ label: '最近访问', enabled: false });
+      for (const item of history) {
+        template.push({
+          label: '· ' + shorten(item.title || item.url, 44),
+          click: () => {
+            if (getCompanionWindow()) companionWebOpen(item.url);
+          }
+        });
+      }
+    }
+    if (!template.length) {
+      template.push({ label: '还没有浏览记录或收藏', enabled: false });
+    }
+    template.push({ type: 'separator' }, { label: '打开主窗口（历史 / 书签管理）', click: () => showMainWindow() });
+    Menu.buildFromTemplate(template).popup({ window: win || undefined });
     return ok(true);
   });
 

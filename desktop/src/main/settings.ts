@@ -186,7 +186,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     companionDockEdge: 'right',
     companionRestoreTabs: true,
     companionSiteZoom: {},
-    companionViewOrder: ['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'],
+    companionViewOrder: ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'],
     companionHiddenViews: [],
     selectionToolbar: true,
     petEnabled: false,
@@ -999,7 +999,7 @@ function normalize(input: unknown): AppSettings {
     base.general.companionDockEdge =
       dockEdge === 'left' || dockEdge === 'top' || dockEdge === 'bottom' ? dockEdge : 'right';
     base.general.companionRestoreTabs = raw.general.companionRestoreTabs !== false;
-    const allViews = ['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'] as const;
+    const allViews = ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'] as const;
     const rawOrder = Array.isArray(raw.general.companionViewOrder)
       ? raw.general.companionViewOrder
       : [];

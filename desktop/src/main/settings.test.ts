@@ -393,12 +393,13 @@ describe('设置的持久化字段', () => {
       'chat',
       'web',
       'memo',
+      'whiteboard',
       'transfer',
       'toolbox'
     ]);
     expect(loaded.general.companionHiddenViews).toEqual(['web']);
 
-    loaded.general.companionHiddenViews = ['chat', 'web', 'tasks', 'memo', 'transfer', 'toolbox'];
+    loaded.general.companionHiddenViews = ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'];
     saveSettings(loaded);
     expect(loadSettings().general.companionHiddenViews).toEqual([]);
   });
