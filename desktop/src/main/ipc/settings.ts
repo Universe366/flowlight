@@ -448,7 +448,7 @@ export function registerSettingsIpc(ctx: IpcContext): void {
   });
 
   ipcMain.handle('update:open-releases', async () => {
-    await shell.openExternal('https://github.com/Universe366/shizi/releases/latest');
+    await shell.openExternal('https://github.com/Universe366/flowlight/releases/latest');
   });
 
   ipcMain.handle('update:install', () => {

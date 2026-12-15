@@ -101,7 +101,7 @@ export function DiagnosticsSection({
         <button
           className="mini-btn"
           onClick={() =>
-            void window.bsub.openExternal('https://github.com/Universe366/shizi-extension/issues')
+            void window.bsub.openExternal('https://github.com/Universe366/flowlight/issues')
           }
         >
           反馈

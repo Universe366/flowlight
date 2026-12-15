@@ -50,12 +50,12 @@ check('启动时初始化更新检查', /initUpdateChecker\(\)/.test(swSrc), '')
 
 // —— 合并发布：tag 是桌面版本号，插件版本只能从资产名取 ——
 const ZIP = (name, tag = 'v0.38.9') =>
-  `https://github.com/Universe366/shizi/releases/download/${tag}/${name}`;
+  `https://github.com/Universe366/flowlight/releases/download/${tag}/${name}`;
 const mergedRelease = {
   tag_name: 'v0.38.9',
   tag: 'v0.38.9',
   name: '桌面端 + 插件 v0.38.9',
-  html_url: 'https://github.com/Universe366/shizi/releases/tag/v0.38.9',
+  html_url: 'https://github.com/Universe366/flowlight/releases/tag/v0.38.9',
   body: '## 桌面端 0.38.9',
   published_at: '2026-10-24T14:55:37Z',
   assets: [
@@ -102,7 +102,7 @@ check('资产名允许不带 v 前缀', bareAsset && bareAsset.version === '2.19
 check('findPluginAsset 直接可用', findPluginAsset(mergedRelease.assets).version === '2.18.7', '');
 check('findPluginAsset 对空资产返回 null', findPluginAsset([]) === null && findPluginAsset(undefined) === null, '');
 
-check('发布仓库是 Universe366/shizi', REPO === 'Universe366/shizi', REPO);
+check('发布仓库是 Universe366/flowlight', REPO === 'Universe366/flowlight', REPO);
 check('下载页不再指向已删除的 shizi-extension 仓库', !RELEASES_URL.includes('shizi-extension'), RELEASES_URL);
 check(
   'update.js 复用 shared/release.js，不再自带 tag 解析',

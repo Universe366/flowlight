@@ -140,7 +140,7 @@
     "publish": {
       "provider": "github",
       "owner": "Universe366",
-      "repo": "shizi",
+      "repo": "flowlight",
       "releaseType": "release"
     }
   }

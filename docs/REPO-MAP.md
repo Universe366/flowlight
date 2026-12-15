@@ -1,6 +1,6 @@
 # 仓库地图（给人看的）
 
-> 当前产品名：**流光 / Shizi**。桌面端 0.231.0，插件 2.20.16。
+> 当前产品名：**流光 / Flowlight**。桌面端 0.241.0，插件 2.20.18。
 > 先看这一页，再决定去读哪份文档，不要从 5 万行历史记录开始。
 
 ## 顶层目录
@@ -120,9 +120,9 @@ shizi-extension/
 1. **不提交发布产物**：zip/exe/latest.yml 由 CI 生成，根目录 `*.zip` 已被忽略。
 2. **文档分“当前/历史”**：过期验收记录移到 `desktop/docs/archive/`，不要混在现行文档里。
 3. **一次性探针不进主目录**：需要保留的 mock 放 `desktop/scripts/mocks/`，其余用完删除。
-4. **品牌标识**：显示名「流光」；`appId=com.shizi.desktop`；仓库 `Universe366/shizi`；
+4. **品牌标识**：显示名「流光」；`appId=com.shizi.desktop`；仓库 `Universe366/flowlight`；
    扩展目录 `shizi-extension/`。旧 `bsub-desktop` 只允许出现在数据迁移兼容代码/文档中。
 5. **改完跑**：`cd desktop && npm run typecheck && npm run lint && npm test && npm run smoke`；
    插件改完跑 `cd verify && node bundle.js && node panel-test.js`。
-6. **GitHub Releases 只保留 shizi 时代版本**；更早的 Release 已清理，tag 仍保留用于代码追溯。
+6. **GitHub Releases 资产由 CI 生成**；仓库从 `shizi` 更名为 `flowlight` 后，旧链接自动重定向；历史 tag 保留用于代码追溯。旧 `shizi` 只作为内部兼容标识（appId、数据目录、扩展目录与协议）保留。
 7. **发布 tag 用桌面版本 `v0.160.x`**，不要再用 `v2.x`；后者会让 GitHub 按 semver 把旧插件版本当成 Latest，自动更新会读错。发布后确认 `/releases/latest` 指向桌面版本。

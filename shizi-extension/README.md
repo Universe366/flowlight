@@ -1,7 +1,7 @@
 # 流光（Chrome / Edge MV3 扩展）
 
-[![Release](https://img.shields.io/github/v/release/Universe366/shizi-extension?sort=semver&display_name=tag)](https://github.com/Universe366/shizi/releases)
-[![License](https://img.shields.io/github/license/Universe366/shizi-extension)](../LICENSE)
+[![Release](https://img.shields.io/github/v/release/Universe366/flowlight?sort=semver&display_name=tag)](https://github.com/Universe366/flowlight/releases)
+[![License](https://img.shields.io/github/license/Universe366/flowlight)](../LICENSE)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4)](https://developer.chrome.com/docs/extensions/develop/migrate)
 [![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4)](https://www.google.com/chrome/)
 
@@ -10,8 +10,8 @@
 
 > 非官方项目，与哔哩哔哩无关联。自己的代码使用 MIT；内置 FFmpeg core 按 GPL 分发，见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)。
 
-> 最新版本见 [Releases](https://github.com/Universe366/shizi/releases)；逐版本变化见 [CHANGELOG.md](CHANGELOG.md)。
-> 遇到问题请提 [Issue](https://github.com/Universe366/shizi/issues)，并附上侧边栏「诊断」里复制出的信息。
+> 最新版本见 [Releases](https://github.com/Universe366/flowlight/releases)；逐版本变化见 [CHANGELOG.md](CHANGELOG.md)。
+> 遇到问题请提 [Issue](https://github.com/Universe366/flowlight/issues)，并附上侧边栏「诊断」里复制出的信息。
 
 ---
 

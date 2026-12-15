@@ -1,11 +1,11 @@
 // 发布渠道与 Release 解析（纯函数，不碰 chrome.*，可在 Node 测试里直接 import）。
 //
-// 0.35 起桌面端与插件走**合并发布**：同一个仓库 Universe366/shizi，
+// 0.35 起桌面端与插件走**合并发布**：同一个仓库 Universe366/flowlight，
 // 一次 Release 同时带桌面安装包和插件 zip，tag 用的是**桌面版本号**（v0.38.9）。
 // 因此插件版本不能直接取 tag，必须从资产名 `shizi-extension-v<版本>.zip` 里解析。
 // 更早的独立插件仓库用过 `v<插件版本>` 的 tag（如 v2.18.6），保留兼容。
 
-export const REPO = 'Universe366/shizi';
+export const REPO = 'Universe366/flowlight';
 export const RELEASES_URL = `https://github.com/${REPO}/releases`;
 
 /** 插件资产名：shizi-extension-v2.18.6.zip / shizi-extension-2.18.6.zip */
