@@ -78,29 +78,55 @@ namespace FlowlightInstallerUi
         internal static bool CloseRunningApp()
         {
             var names = new[] { "流光", "Flowlight", "Shizi", "拾字", "liuguang" };
-            foreach (var name in names)
+            for (var round = 0; round < 2; round += 1)
             {
-                try
+                if (!IsAppRunning()) break;
+                foreach (var name in names)
                 {
-                    foreach (var process in Process.GetProcessesByName(name))
+                    try
                     {
-                        try
+                        foreach (var process in Process.GetProcessesByName(name))
                         {
-                            if (process.HasExited) continue;
-                            process.CloseMainWindow();
-                            if (!process.WaitForExit(1200))
+                            try
                             {
-                                process.Kill();
-                                process.WaitForExit(3000);
+                                if (process.HasExited) continue;
+                                process.CloseMainWindow();
+                                if (!process.WaitForExit(1200))
+                                {
+                                    process.Kill();
+                                    process.WaitForExit(3000);
+                                }
                             }
+                            catch { }
+                            finally { process.Dispose(); }
                         }
-                        catch { }
-                        finally { process.Dispose(); }
                     }
+                    catch { }
                 }
-                catch { }
+                try { System.Threading.Thread.Sleep(400); } catch { }
             }
-            try { System.Threading.Thread.Sleep(500); } catch { }
+            if (IsAppRunning())
+            {
+                foreach (var name in names)
+                {
+                    try
+                    {
+                        using (var process = Process.Start(new ProcessStartInfo
+                        {
+                            FileName = Path.Combine(Environment.SystemDirectory, "taskkill.exe"),
+                            Arguments = "/F /T /IM \"" + name + ".exe\"",
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                            WindowStyle = ProcessWindowStyle.Hidden
+                        }))
+                        {
+                            if (process != null) process.WaitForExit(5000);
+                        }
+                    }
+                    catch { }
+                }
+                try { System.Threading.Thread.Sleep(600); } catch { }
+            }
             return !IsAppRunning();
         }
 
@@ -1039,27 +1065,6 @@ namespace FlowlightInstallerUi
 
         private async Task StartInstallAsync()
         {
-            if (IsAppRunning())
-            {
-                var choice = MessageBox.Show(
-                    this,
-                    "检测到流光仍在运行。\n\n选择“是”：自动关闭正在运行的流光并继续安装。\n选择“否”：取消安装，稍后手动退出后再试。",
-                    "流光安装",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Question,
-                    MessageBoxResult.Yes);
-                if (choice != MessageBoxResult.Yes) return;
-                if (!CloseRunningApp())
-                {
-                    MessageBox.Show(
-                        this,
-                        "没能自动关闭流光，请先在任务管理器中结束流光进程（包括托盘图标）后再点击安装。",
-                        "流光安装",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                    return;
-                }
-            }
             var dir = (_pathBox.Text ?? "").Trim().Trim('"');
             if (string.IsNullOrWhiteSpace(dir))
             {
@@ -1080,6 +1085,20 @@ namespace FlowlightInstallerUi
             _installPage.Visibility = Visibility.Collapsed;
             _progressPage.Visibility = Visibility.Visible;
             _installButton.IsEnabled = false;
+
+            if (Program.IsAppRunning())
+            {
+                _status.Text = "正在关闭正在运行的流光…";
+                var closed = await Task.Run(() => Program.CloseRunningApp());
+                if (!closed)
+                {
+                    _progressPage.Visibility = Visibility.Collapsed;
+                    _installPage.Visibility = Visibility.Visible;
+                    _installButton.IsEnabled = true;
+                    MessageBox.Show(this, "没能自动关闭正在运行的流光。请先在任务管理器中结束流光进程（包括托盘图标），或以管理员身份运行安装器后再试。", "流光安装", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+            }
 
             try
             {
