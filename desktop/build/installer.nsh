@@ -4,6 +4,19 @@
 !include "FileFunc.nsh"
 !include "TextFunc.nsh"
 
+; 固定为当前用户安装，跳过 electron-builder 默认的“为哪位用户安装”页，安装器更干净。
+!macro customInstallMode
+  StrCpy $isForceCurrentInstall "1"
+!macroend
+
+!define MUI_FINISHPAGE_TITLE "流光已安装"
+!define MUI_FINISHPAGE_TEXT "网页、字幕与笔记，都收进流光。$\r$\n点击「完成」即可开始使用。"
+!define MUI_FINISHPAGE_RUN_TEXT "启动 流光"
+
+!ifndef BUILD_UNINSTALLER
+Var bsubDirEdit
+!endif
+
 ; 安装目录：浏览/输入一个已存在的父目录后，立刻把输入框补成
 ; 「父目录\流光」，不用等到安装阶段。
 ; 目录页默认是「输入变化时校验」，所以 .onVerifyInstDir 能拿到刚选中的目录。
@@ -69,9 +82,9 @@ FunctionEnd
 !macroend
 
 !macro customPageAfterChangeDir
-  Page custom bsubOptionsPageShow
+  Page custom bsubOptionsPageShow bsubOptionsPageLeave
   Function bsubOptionsPageShow
-    !insertmacro MUI_HEADER_TEXT "准备安装 流光" "确认位置与数据说明"
+    !insertmacro MUI_HEADER_TEXT "选择安装位置" "流光会安装到这里"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
@@ -83,14 +96,39 @@ FunctionEnd
     Pop $0
     ${NSD_SetImage} $0 "$PLUGINSDIR\liuguang-options.bmp" $1
 
-    ${NSD_CreateLabel} 0 76u 100% 14u "程序位置：$INSTDIR"
+    ${NSD_CreateLabel} 0 76u 100% 14u "安装位置"
     Pop $0
-    ${NSD_CreateLabel} 0 92u 100% 14u "数据位置：$INSTDIR\data"
+    ${NSD_CreateText} 0 91u 76% 14u "$INSTDIR"
+    Pop $bsubDirEdit
+    ${NSD_CreateButton} 78% 91u 22% 14u "浏览..."
     Pop $0
-    ${NSD_CreateLabel} 0 110u 100% 36u "卸载时默认彻底清理程序、数据、缓存与注册信息；可在卸载页取消勾选“同时删除本地数据”来保留个人数据。点击「安装」开始。"
+    ${NSD_OnClick} $0 bsubBrowseDir
+
+    ${NSD_CreateLabel} 0 112u 100% 40u "数据默认保存在安装目录下的 data 文件夹。卸载时默认彻底清理程序、数据与注册信息；可在卸载页取消勾选“同时删除本地数据”保留个人数据。"
     Pop $0
 
     nsDialogs::Show
+  FunctionEnd
+
+  Function bsubBrowseDir
+    nsDialogs::SelectFolderDialog "选择流光安装位置" "$INSTDIR"
+    Pop $R0
+    ${If} $R0 == error
+      Return
+    ${EndIf}
+    Call bsubNormalizeDir
+    SendMessage $bsubDirEdit 0x000C 0 "STR:$R0"
+  FunctionEnd
+
+  Function bsubOptionsPageLeave
+    ${NSD_GetText} $bsubDirEdit $R0
+    Call bsubNormalizeDir
+    ${If} $R0 == ""
+      MessageBox MB_OK|MB_ICONEXCLAMATION "请选择安装位置。"
+      Abort
+    ${EndIf}
+    StrCpy $INSTDIR "$R0"
+    CreateDirectory "$INSTDIR"
   FunctionEnd
 !macroend
 

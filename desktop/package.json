@@ -1,6 +1,6 @@
 {
   "name": "shizi",
-  "version": "0.240.0",
+  "version": "0.240.1",
   "private": true,
   "description": "流光 · 网页、字幕与笔记的随身工作台",
   "author": "bsub",
@@ -27,6 +27,7 @@
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir",
     "pack": "npm run build && electron-builder --win --publish never --config.electronDist=node_modules/electron/dist",
+    "build:installer-ui": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer-ui.ps1",
     "release:notes": "node scripts/release.mjs",
     "clean": "node scripts/clean.mjs"
   },
@@ -124,7 +125,7 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
+      "allowToChangeInstallationDirectory": false,
       "artifactName": "liuguang-setup-${version}.${ext}",
       "shortcutName": "流光",
       "include": "build/installer.nsh",

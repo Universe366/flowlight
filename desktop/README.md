@@ -1,6 +1,6 @@
 # 流光 · 桌面端
 
-Windows 桌面端，内置浏览器 + 本地字幕/总结库 + AI 工作台。对外显示名「流光」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.240.0**。
+Windows 桌面端，内置浏览器 + 本地字幕/总结库 + AI 工作台。对外显示名「流光」；`appId` 为 `com.shizi.desktop`，userData 在 `%APPDATA%\shizi`（见 [`docs/archive/REBRAND.md`](docs/archive/REBRAND.md)）。当前 **0.240.1**（安装器修正）。
 
 能力概览：
 

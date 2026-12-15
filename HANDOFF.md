@@ -2,11 +2,11 @@
 
 > 更新日期：2026-12-15
 > 最新发布：0.240.0（液态玻璃 UI / 更年轻的整体视觉与安装界面）
-> 适用版本：桌面 **0.240.0** / 插件 **2.20.18**
+> 适用版本：桌面 **0.240.1（安装器修正，未打 tag）** / 插件 **2.20.18**
 > 当前发布基线：tag `v0.240.0`
 > 最新 Release：`v0.240.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.240.0 发布提交（液态玻璃 UI / 更年轻的整体视觉与安装界面）
+> 工作区：0.240.1 安装器修正（未打 tag）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -19,6 +19,14 @@
 3. 哪些事不要碰。
 
 ---
+
+## 0.240.1（2026-12-15，安装器修正，未打 tag）
+
+- 固定当前用户安装，跳过 electron-builder 默认的「为哪位用户安装」页；
+- 用品牌化「选择安装位置」页替换默认目录页（欢迎横幅、可编辑路径、浏览按钮、数据与卸载说明）；完成页文案改为流光；
+- 新增自绘 WPF 安装器界面（scripts/installer-ui/Program.cs + scripts/build-installer-ui.ps1，产出 liuguang-installer-<version>.exe）：浅色蓝紫渐变、液态玻璃圆角窗口、微软雅黑 UI、路径选择/进度/完成页；内嵌 NSIS 在后台静默安装，支持 /S 转发；
+- 验证：npm run pack 生成 0.240.1；WPF 安装器构建并截图检查；UI 自动化点击安装到临时目录成功，随后卸载清理干净；内层 NSIS 静默安装/启动/卸载 0.240.1 通过；npm run check（230 文件 / 1243 用例通过，1 跳过）；
+- 未验证：SmartScreen/签名、ARM64、electron-updater 使用自绘安装器资产的场景（发布资产仍为内层 NSIS，latest.yml 校验不受影响）。
 
 ## 0.240.0（2026-12-15，液态玻璃 UI / 更年轻的整体视觉与安装界面）
 

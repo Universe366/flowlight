@@ -29,7 +29,7 @@
 
 > 非官方项目，与哔哩哔哩无关联。自有代码 MIT；内置 FFmpeg core 按 GPL 分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前版本：**桌面 0.240.0 / 插件 2.20.18**。
+当前版本：**桌面 0.240.1 / 插件 2.20.18**。
 
 ## 为什么做这个
 
