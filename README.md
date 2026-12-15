@@ -29,7 +29,7 @@
 
 > 非官方项目，与哔哩哔哩无关联。自有代码 MIT；内置 FFmpeg core 按 GPL 分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前版本：**桌面 0.235.0 / 插件 2.20.16**。
+当前版本：**桌面 0.236.0 / 插件 2.20.17**。
 
 ## 为什么做这个
 
@@ -45,8 +45,8 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 ### 桌面端（推荐）
 
 1. 从 [Releases](https://github.com/Universe366/shizi/releases) 下载：
-   - 安装版 `shizi-setup-0.235.0.exe`
-   - 绿色版 `shizi-0.235.0-win-x64-green.zip`
+   - 安装版 `shizi-setup-0.236.0.exe`
+   - 绿色版 `shizi-0.236.0-win-x64-green.zip`
 2. 打开「设置 → AI 与模型」：选择平台、填写 Base URL、模型和 API Key，点「测试连接」。
 3. 打开 B 站视频，在侧栏抓字幕、总结、对话；没有字幕就点「转写」。
 
@@ -54,7 +54,7 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 
 ### 浏览器插件
 
-1. 下载 `shizi-extension-v2.20.16.zip` 并解压。
+1. 下载 `shizi-extension-v2.20.17.zip` 并解压。
 2. Chrome / Edge 打开 `chrome://extensions`，开启「开发者模式」→「加载已解压的扩展程序」。
 3. 打开 B 站视频，右侧出现「拾字」面板；设置都在侧边栏完成。
 
@@ -259,8 +259,8 @@ shizi-extension/
 
 ## 版本
 
-- 桌面端：**0.235.0**（2026-12-15）
-- 插件：**2.20.16**
+- 桌面端：**0.236.0**（2026-12-15）
+- 插件：**2.20.17**
 - 变更记录：[desktop/CHANGELOG.md](desktop/CHANGELOG.md)、[shizi-extension/CHANGELOG.md](shizi-extension/CHANGELOG.md)
 
 ## License

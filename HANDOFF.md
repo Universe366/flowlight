@@ -1,12 +1,12 @@
 # HANDOFF —— 当前状态与交接说明
 
 > 更新日期：2026-12-15
-> 最新发布：0.235.0（分类存储位置 / 旧运行时归位 / 存储管理界面）
-> 适用版本：桌面 **0.235.0** / 插件 **2.20.16**
-> 当前发布基线：tag `v0.235.0`
-> 最新 Release：`v0.235.0`
+> 最新发布：0.236.0（随身设置入口 / 浏览器互联 / 全对象搜索 / 品牌刷新）
+> 适用版本：桌面 **0.236.0** / 插件 **2.20.17**
+> 当前发布基线：tag `v0.236.0`
+> 最新 Release：`v0.236.0`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.235.0 发布提交（分类存储位置 / 旧运行时归位 / 存储管理界面）
+> 工作区：0.236.0 发布提交（随身设置入口 / 浏览器互联 / 全对象搜索 / 品牌刷新）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -20,7 +20,7 @@
 
 ---
 
-## 0. 未发布改动（基于 0.235.0，仅提交、暂不发布）
+### 0.236.0（2026-12-15，随身设置入口 / 浏览器互联 / 全对象搜索 / 品牌刷新）
 
 - 随身网页地址栏新增下载按钮与正在下载数量角标，点击打开「最近下载 / 打开下载文件夹 / 打开主窗口」原生菜单（`companion:downloads-menu`）；
 - 随身网页「更多」菜单新增「在主窗口中打开当前页」（`openActiveCompanionInMain`），与主窗口标签的「收进随身」形成双向流转；
@@ -33,7 +33,7 @@
 - 五类注册机制继续落地：新增 `shared/companionActions.ts` 动作注册表（命令面板使用）、`shared/objectLinks.ts` 对象链接（`shizi://kind/id` 生成/解析 + 单测）；视图/存储/设置分组注册表均已存在；
 - 网页「更多」菜单新增「在侧栏网页中打开当前页」：自动把当前页加入侧栏网页并打开主窗口对应侧栏页（`app:open-sidebar-page`、`companion:open-sidebar-page`）；
 - 首次启动默认推荐「随身优先」：DEFAULT_SETTINGS.startSurface 改为 companion、缺失时归一化为 companion（显式 main 保留），首次向导默认选中随身优先并更新引导文案；冒烟脚本固定以 main 启动以保持主窗口断言稳定；
-- 验证：npm run check（229 文件 / 1243 用例，1 跳过）、npm run build、npm run smoke；
+- 验证：npm run check（229 文件 / 1243 用例，1 跳过）、npm run build、npm run smoke、npm run pack；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 
 - 新增 `storageLocations.ts` 统一管理 media（memo-assets）、transfer（transfer）、runtime（runtime）、downloads（downloads）、cache（app-cache）五类目录；配置存 `locations.txt`，自定义路径同步写入 `%APPDATA%\shizi-uninstall-paths.txt` 供卸载清理；
@@ -85,14 +85,14 @@
 |---|---|
 | 桌面 `typecheck` | 通过 |
 | 桌面 `lint` | **0 error / 0 warning** |
-| 桌面单测 | 228 个文件 / 1240 个用例（1 跳过）；新增中转站回收站/复制/ZIP/移动、便签 CRUD、Markdown/图片/附件资源、分栏/流程图/思维导图/代码块、块模型与行内互转、日期选择器、取色卡色盲/OKLCH、工具排序与代码工具测试 |
+| 桌面单测 | 229 个文件 / 1243 个用例（1 跳过）；新增中转站回收站/复制/ZIP/移动、便签 CRUD、Markdown/图片/附件资源、分栏/流程图/思维导图/代码块、块模型与行内互转、日期选择器、取色卡色盲/OKLCH、工具排序与代码工具测试 |
 | 桌面冒烟 | `SMOKE OK ...` + `E2E OK 20/20`（含诊断/权限/更新/桥状态只读通道、标签增强、垂直栏交互、设置页/起始页、桌宠窗口与布局、框选截图、隐藏落设置、关闭确认弹窗） |
 | 插件 `panel-test` | 478 项，0 失败 |
 | 桌面 CI | `master`/PR 通过 |
 | 插件 CI | `master`/PR 通过 |
-| 发布 CI | `v0.235.0`（tag 触发） |
+| 发布 CI | `v0.236.0`（tag 触发） |
 | 安装包 | 109 MB（`win-unpacked` 354 MB）；未签名，SmartScreen 会提示；FFmpeg / onnxruntime / yt-dlp 首次使用按需下载 |
-| 自动更新 | `latest.yml` 指向 0.235.0 |
+| 自动更新 | `latest.yml` 指向 0.236.0 |
 
 ### 0.163 平台化维护提示
 
