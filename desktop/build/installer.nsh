@@ -29,6 +29,17 @@ Function bsubNormalizeDir
   ${If} $R0 == ""
     Return
   ${EndIf}
+  ; 已经是一个包含程序文件的真实安装目录时原样保留，覆盖升级不追加 Flowlight。
+  StrCpy $R3 0
+  IfFileExists "$R0\流光.exe" 0 +2
+    StrCpy $R3 1
+  IfFileExists "$R0\Flowlight.exe" 0 +2
+    StrCpy $R3 1
+  IfFileExists "$R0\Shizi.exe" 0 +2
+    StrCpy $R3 1
+  ${If} $R3 == 1
+    Return
+  ${EndIf}
   StrCpy $R1 "$R0" 1 -1
   ${If} $R1 == "\"
     StrCpy $R0 "$R0" -1
@@ -88,8 +99,13 @@ FunctionEnd
 !macro customPageAfterChangeDir
   Page custom bsubOptionsPageShow bsubOptionsPageLeave
   Function bsubOptionsPageShow
-    ; 安装目录固定使用英文品牌名，避免中文路径带来的兼容问题。
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Flowlight"
+    ; 已有安装时沿用注册表里的原安装位置；只有全新安装才用英文默认目录。
+    ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ReadRegStr $1 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+    ${If} $0 == ""
+    ${AndIf} $1 == ""
+      StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Flowlight"
+    ${EndIf}
     !insertmacro MUI_HEADER_TEXT "选择安装位置" "流光会安装到这里"
     nsDialogs::Create 1018
     Pop $0
@@ -104,11 +120,14 @@ FunctionEnd
 
     ${NSD_CreateLabel} 0 76u 100% 14u "安装位置"
     Pop $0
-    ${NSD_CreateText} 0 91u 76% 14u "$INSTDIR"
+    ${NSD_CreateText} 0 91u 52% 14u "$INSTDIR"
     Pop $bsubDirEdit
-    ${NSD_CreateButton} 78% 91u 22% 14u "浏览..."
+    ${NSD_CreateButton} 54% 91u 22% 14u "浏览..."
     Pop $0
     ${NSD_OnClick} $0 bsubBrowseDir
+    ${NSD_CreateButton} 78% 91u 22% 14u "恢复默认位置"
+    Pop $0
+    ${NSD_OnClick} $0 bsubRestoreDir
 
     ${NSD_CreateLabel} 0 112u 100% 40u "数据默认保存在安装目录下的 data 文件夹。卸载时默认彻底清理程序、数据与注册信息；可在卸载页取消勾选“同时删除本地数据”保留个人数据。"
     Pop $0
@@ -124,6 +143,10 @@ FunctionEnd
     ${EndIf}
     Call bsubNormalizeDir
     SendMessage $bsubDirEdit 0x000C 0 "STR:$R0"
+  FunctionEnd
+
+  Function bsubRestoreDir
+    SendMessage $bsubDirEdit 0x000C 0 "STR:$LOCALAPPDATA\Programs\Flowlight"
   FunctionEnd
 
   Function bsubOptionsPageLeave

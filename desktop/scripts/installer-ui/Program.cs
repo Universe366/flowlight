@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace FlowlightInstallerUi
 {
@@ -111,6 +112,7 @@ namespace FlowlightInstallerUi
         private readonly CheckBox _desktopShortcut = new CheckBox();
         private readonly CheckBox _startMenuShortcut = new CheckBox();
         private string _installDir = "";
+        private readonly bool _existingInstallDetected;
 
         public InstallerWindow()
         {
@@ -126,7 +128,9 @@ namespace FlowlightInstallerUi
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             UseLayoutRounding = true;
 
-            _installDir = NormalizeInstallDir(DefaultInstallDir());
+            var existing = DetectExistingInstallDir();
+            _existingInstallDetected = !string.IsNullOrEmpty(existing);
+            _installDir = NormalizeInstallDir(existing ?? DefaultInstallDir());
 
             var root = new Border
             {
@@ -183,6 +187,153 @@ namespace FlowlightInstallerUi
 
             Content = root;
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
+        }
+
+        private static string DetectExistingInstallDir()
+        {
+            var existing = DetectFromUninstallRegistry(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Uninstall");
+            if (existing != null) return existing;
+            existing = DetectFromUninstallRegistry(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Uninstall");
+            if (existing != null) return existing;
+            existing = DetectFromUninstallRegistry(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall");
+            if (existing != null) return existing;
+
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            var candidates = new[]
+            {
+                Path.Combine(local, "Programs", "Flowlight"),
+                Path.Combine(local, "Programs", "流光"),
+                Path.Combine(local, "Programs", "Liuguang"),
+                Path.Combine(local, "Programs", "shizi"),
+                Path.Combine(local, "Flowlight"),
+                Path.Combine(local, "流光"),
+                Path.Combine(local, "Liuguang"),
+                Path.Combine(programFiles, "Flowlight")
+            };
+            foreach (var candidate in candidates)
+            {
+                if (LooksLikeInstallDir(candidate))
+                {
+                    try { return Path.GetFullPath(candidate); } catch { }
+                }
+            }
+            return null;
+        }
+
+        private static string DetectFromUninstallRegistry(RegistryKey hive, string path)
+        {
+            try
+            {
+                using (var root = hive.OpenSubKey(path))
+                {
+                    if (root == null) return null;
+                    foreach (var name in root.GetSubKeyNames())
+                    {
+                        string displayName = "";
+                        string displayIcon = "";
+                        string uninstallString = "";
+                        string installLocation = "";
+                        try
+                        {
+                            using (var item = root.OpenSubKey(name))
+                            {
+                                if (item == null) continue;
+                                displayName = Convert.ToString(item.GetValue("DisplayName")) ?? "";
+                                displayIcon = Convert.ToString(item.GetValue("DisplayIcon")) ?? "";
+                                uninstallString = Convert.ToString(item.GetValue("UninstallString")) ?? "";
+                                installLocation = Convert.ToString(item.GetValue("InstallLocation")) ?? "";
+                            }
+                        }
+                        catch { continue; }
+                        if (!IsFlowlightName(displayName) && !IsFlowlightPath(displayIcon) &&
+                            !IsFlowlightPath(uninstallString) && !IsFlowlightPath(installLocation)) continue;
+                        string candidate = null;
+                        if (!string.IsNullOrWhiteSpace(installLocation)) candidate = installLocation.Trim().Trim('"');
+                        if (!LooksLikeInstallDir(candidate)) candidate = DirectoryFromExecutablePath(displayIcon);
+                        if (!LooksLikeInstallDir(candidate)) candidate = DirectoryFromCommand(uninstallString);
+                        if (LooksLikeInstallDir(candidate)) return Path.GetFullPath(candidate);
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private static bool IsFlowlightName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            var text = value.ToLowerInvariant();
+            return text.Contains("流光") || text.Contains("flowlight") || text.Contains("liuguang") ||
+                   text.Contains("拾字") || text.Contains("shizi");
+        }
+
+        private static bool IsFlowlightPath(string value)
+        {
+            return IsFlowlightName(value);
+        }
+
+        private static string DirectoryFromExecutablePath(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            var text = value.Trim();
+            if (text.StartsWith("\""))
+            {
+                var end = text.IndexOf('"', 1);
+                if (end <= 1) return null;
+                text = text.Substring(1, end - 1);
+            }
+            else
+            {
+                var comma = text.IndexOf(',');
+                if (comma > 0) text = text.Substring(0, comma).Trim();
+            }
+            try
+            {
+                if (File.Exists(text)) return Path.GetDirectoryName(text);
+            }
+            catch { }
+            return null;
+        }
+
+        private static string DirectoryFromCommand(string command)
+        {
+            if (string.IsNullOrWhiteSpace(command)) return null;
+            var text = command.Trim();
+            string exe;
+            if (text.StartsWith("\""))
+            {
+                var end = text.IndexOf('"', 1);
+                if (end <= 1) return null;
+                exe = text.Substring(1, end - 1);
+            }
+            else
+            {
+                var space = text.IndexOf(' ');
+                exe = space > 0 ? text.Substring(0, space) : text;
+            }
+            try
+            {
+                if (File.Exists(exe)) return Path.GetDirectoryName(exe);
+            }
+            catch { }
+            return null;
+        }
+
+        private static bool LooksLikeInstallDir(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return false;
+            try
+            {
+                if (!Directory.Exists(dir)) return false;
+                var names = new[] { "流光.exe", "Flowlight.exe", "Shizi.exe", "拾字.exe", "liuguang.exe" };
+                foreach (var name in names)
+                {
+                    if (File.Exists(Path.Combine(dir, name))) return true;
+                }
+            }
+            catch { }
+            return false;
         }
 
         private static string DefaultInstallDir()
@@ -271,12 +422,13 @@ namespace FlowlightInstallerUi
         {
             var stack = new StackPanel();
             stack.Children.Add(new TextBlock { Text = "安装 流光", Foreground = _text, FontSize = 30, FontWeight = FontWeights.Bold });
-            stack.Children.Add(new TextBlock { Text = "选择安装位置，开始使用新的随身工作台。", Foreground = _muted, FontSize = 15, Margin = new Thickness(0, 10, 0, 0) });
+            stack.Children.Add(new TextBlock { Text = _existingInstallDetected ? "已检测到原来的安装位置，默认覆盖升级；也可以改成其他目录。" : "选择安装位置，开始使用新的随身工作台。", Foreground = _muted, FontSize = 15, Margin = new Thickness(0, 10, 0, 0) });
 
             stack.Children.Add(new TextBlock { Text = "安装位置", Foreground = _text, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 34, 0, 8) });
 
             var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             _pathBorder.Background = _field;
@@ -311,6 +463,19 @@ namespace FlowlightInstallerUi
             browse.Click += (s, e) => BrowseFolder();
             Grid.SetColumn(browse, 1);
             row.Children.Add(browse);
+
+            var resetDir = new Button
+            {
+                Content = "恢复默认位置",
+                Style = ButtonStyle(false, false),
+                Height = 46,
+                MinWidth = 112,
+                Margin = new Thickness(10, 0, 0, 0),
+                Padding = new Thickness(16, 0, 16, 0)
+            };
+            resetDir.Click += (s, e) => RestoreDefaultInstallDir();
+            Grid.SetColumn(resetDir, 2);
+            row.Children.Add(resetDir);
             stack.Children.Add(row);
 
             stack.Children.Add(new TextBlock
@@ -326,7 +491,9 @@ namespace FlowlightInstallerUi
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var hint = new TextBlock { Text = "流光 0.240.2", Foreground = Brush("#7A82AA"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            var version = Assembly.GetExecutingAssembly().GetName().Version;
+            var versionText = version == null ? "" : string.Format("{0}.{1}.{2}", version.Major, version.Minor, version.Build);
+            var hint = new TextBlock { Text = "流光 " + versionText, Foreground = Brush("#7A82AA"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             footer.Children.Add(hint);
 
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
@@ -435,6 +602,13 @@ namespace FlowlightInstallerUi
             }
         }
 
+        private void RestoreDefaultInstallDir()
+        {
+            _pathBox.Text = NormalizeInstallDir(DefaultInstallDir());
+            _pathBox.Focus();
+            _pathBox.CaretIndex = _pathBox.Text.Length;
+        }
+
         private async Task StartInstallAsync()
         {
             var dir = (_pathBox.Text ?? "").Trim().Trim('"');
@@ -536,6 +710,9 @@ namespace FlowlightInstallerUi
             if (dir.Length == 0) return dir;
             string full;
             try { full = Path.GetFullPath(dir); } catch { return dir; }
+            // 已经检测到/选择了真实的安装目录（里面有程序文件）时原样保留，
+            // 不再机械追加 Flowlight，避免覆盖升级跑到新目录。
+            if (LooksLikeInstallDir(full)) return full;
             var root = Path.GetPathRoot(full) ?? "";
             if (string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
             {

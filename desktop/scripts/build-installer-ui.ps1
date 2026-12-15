@@ -26,6 +26,14 @@ $refs = @(
   (Join-Path $fw 'System.Windows.Forms.dll'),
   (Join-Path $fw 'System.Drawing.dll')
 )
+$versionSource = Join-Path $desktop 'release\installer-version.g.cs'
+$safeVersion = ($Version -replace '[^0-9.]', '')
+if (-not $safeVersion) { $safeVersion = '0.0.0' }
+Set-Content -LiteralPath $versionSource -Encoding UTF8 -Value @"
+using System.Reflection;
+[assembly: AssemblyVersion("$safeVersion")]
+[assembly: AssemblyInformationalVersion("$safeVersion")]
+"@
 $cscArgs = @(
   '/nologo',
   '/target:winexe',
@@ -34,9 +42,12 @@ $cscArgs = @(
   ('/win32icon:' + $icon),
   ('/resource:' + $inner + ',flowlight-nsis.exe'),
   ('/resource:' + $appIcon + ',app-icon.png'),
+  $versionSource,
   $source
 )
 foreach ($ref in $refs) { $cscArgs += ('/r:' + $ref) }
 & $csc @cscArgs
-if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
+$code = $LASTEXITCODE
+Remove-Item -LiteralPath $versionSource -Force -ErrorAction SilentlyContinue
+if ($code -ne 0) { throw "csc failed with exit code $code" }
 Write-Output "built $out"
