@@ -7,6 +7,7 @@ import {
   Camera,
   ChevronLeft,
   CornerDownLeft,
+  Download,
   Eraser,
   FolderArchive,
   Globe2,
@@ -178,6 +179,7 @@ export function CompanionWindow() {
   const [override, setOverride] = useState<{ platformId: string; model: string } | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [bookmarked, setBookmarked] = useState(false);
+  const [activeDownloads, setActiveDownloads] = useState(0);
   const [startQuery, setStartQuery] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
   const addressRef = useRef<HTMLInputElement | null>(null);
@@ -470,6 +472,17 @@ export function CompanionWindow() {
   useEffect(() => {
     localStorage.setItem('companion-web-mode', webOn ? '1' : '0');
   }, [webOn]);
+
+  useEffect(() => {
+    const refresh = () => {
+      void window.bsub.listDownloads?.().then((result) => {
+        if (!result?.ok) return;
+        setActiveDownloads(result.data.filter((item) => item.state === 'progressing').length);
+      });
+    };
+    refresh();
+    return window.bsub.onDownloadsChanged?.(refresh);
+  }, []);
 
   useEffect(() => {
     const url = activeTab?.url;
@@ -1704,6 +1717,16 @@ export function CompanionWindow() {
               onClick={() => void window.bsub.companionAddressMenu?.()}
             >
               <History size={13} />
+            </button>
+            <button
+              type="button"
+              className={activeDownloads > 0 ? 'is-active' : ''}
+              title={activeDownloads > 0 ? `下载（正在下载 ${activeDownloads} 个）` : '下载记录'}
+              aria-label="下载记录"
+              onClick={() => void window.bsub.companionDownloadsMenu?.()}
+            >
+              <Download size={13} />
+              {activeDownloads > 0 ? <span className="companion-download-count">{activeDownloads > 9 ? '9+' : activeDownloads}</span> : null}
             </button>
             <input
               ref={addressRef}

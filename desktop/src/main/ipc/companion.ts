@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain, Menu, type MenuItemConstructorOptions } from 'electron';
+import { app, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { formatMediaRate, MEDIA_RATE_PRESETS } from '../../shared/media';
 import type { Result } from '../../shared/types';
 import { loadSettings, saveSettings } from '../settings';
@@ -46,6 +46,9 @@ import {
 import { noteCompanionActivity } from '../companionDock';
 import { showMainWindow } from '../mainWindowShow';
 import { listBookmarks, listBrowseHistory } from '../library/history';
+import { listDownloads } from '../library';
+import { openActiveCompanionInMain } from '../companionTabs';
+import { storageCategoryPath } from '../storageLocations';
 
 const ok = <T,>(data: T): Result<T> => ({ ok: true, data });
 const fail = (error: unknown): Result<boolean> => ({
@@ -252,6 +255,7 @@ export function registerCompanionIpc(): void {
     const menu = Menu.buildFromTemplate([
       { label: '问当前页…', click: () => send('ask') },
       { label: '复制当前页链接', click: () => send('copy-url') },
+      { label: '在主窗口中打开当前页', click: () => { openActiveCompanionInMain(); } },
       { label: '在外部浏览器打开', click: () => send('open-external') },
       { label: '添加到侧栏网页', click: () => send('add-page') },
       { type: 'separator' },
@@ -263,6 +267,47 @@ export function registerCompanionIpc(): void {
       { label: '全部标签…', click: () => send('all-tabs') }
     ]);
     menu.popup({ window: win || undefined });
+    return ok(true);
+  });
+
+  ipcMain.handle('companion:downloads-menu', () => {
+    const win = getCompanionWindow();
+    const shorten = (value: string, max: number) => (value.length > max ? value.slice(0, max - 1) + '…' : value);
+    const downloads = listDownloads(10);
+    const template: MenuItemConstructorOptions[] = [];
+    if (downloads.length) {
+      template.push({ label: '最近下载', enabled: false });
+      for (const item of downloads.slice(0, 8)) {
+        const mark = item.state === 'completed' ? '✓ ' : item.state === 'progressing' ? '↓ ' : item.state === 'cancelled' ? '× ' : '! ';
+        template.push({
+          label: mark + shorten(item.filename || '未命名文件', 42),
+          click: () => {
+            if (item.path) shell.showItemInFolder(item.path);
+          }
+        });
+      }
+    } else {
+      template.push({ label: '还没有下载记录', enabled: false });
+    }
+    template.push(
+      { type: 'separator' },
+      {
+        label: '打开下载文件夹',
+        click: () => {
+          try {
+            const dir = storageCategoryPath('downloads');
+            void shell.openPath(dir);
+          } catch {
+            // ignore
+          }
+        }
+      },
+      {
+        label: '打开主窗口（下载 / 历史 / 书签管理）',
+        click: () => showMainWindow()
+      }
+    );
+    Menu.buildFromTemplate(template).popup({ window: win || undefined });
     return ok(true);
   });
 

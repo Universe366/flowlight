@@ -985,6 +985,7 @@ const api: BsubApi = {
   companionTabClose: (id?: string) =>
     ipcRenderer.invoke('companion:tab-close', id) as Promise<Result<boolean>>,
   companionAddressMenu: () => ipcRenderer.invoke('companion:address-menu') as Promise<Result<boolean>>,
+  companionDownloadsMenu: () => ipcRenderer.invoke('companion:downloads-menu') as Promise<Result<boolean>>,
   companionMenu: () =>
     ipcRenderer.invoke('companion:menu') as Promise<Result<boolean>>,
   companionRateMenu: () =>

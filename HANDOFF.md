@@ -20,6 +20,11 @@
 
 ---
 
+## 0. 未发布改动（基于 0.235.0，仅提交、暂不发布）
+
+- 随身网页地址栏新增下载按钮与正在下载数量角标，点击打开「最近下载 / 打开下载文件夹 / 打开主窗口」原生菜单（`companion:downloads-menu`）；
+- 随身网页「更多」菜单新增「在主窗口中打开当前页」（`openActiveCompanionInMain`），与主窗口标签的「收进随身」形成双向流转；
+- 验证：npm run check（228 文件 / 1240 用例，1 跳过）、npm run build、npm run smoke；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 
 - 新增 `storageLocations.ts` 统一管理 media（memo-assets）、transfer（transfer）、runtime（runtime）、downloads（downloads）、cache（app-cache）五类目录；配置存 `locations.txt`，自定义路径同步写入 `%APPDATA%\shizi-uninstall-paths.txt` 供卸载清理；

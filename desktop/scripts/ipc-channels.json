@@ -99,6 +99,7 @@
   "companion:close-page",
   "companion:dock",
   "companion:dock-state",
+  "companion:downloads-menu",
   "companion:find",
   "companion:find-stop",
   "companion:font-menu",

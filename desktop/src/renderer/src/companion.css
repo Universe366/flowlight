@@ -466,6 +466,24 @@ body,
   opacity: 0.45;
 }
 
+.companion-address button { position: relative; }
+.companion-download-count {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  display: inline-grid;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1;
+  place-items: center;
+  pointer-events: none;
+}
 .companion-prompt-menu {
   display: flex;
   flex-wrap: wrap;

@@ -553,6 +553,14 @@ export function setCompanionOpenInMainHandler(fn: ((url: string) => void) | null
   openInMainHandler = fn;
 }
 
+/** 把当前随身标签页送到主窗口打开（由主窗口注册的处理函数完成）。 */
+export function openActiveCompanionInMain(): boolean {
+  const tab = activeTab();
+  if (!tab || !/^https?:/i.test(tab.url) || !openInMainHandler) return false;
+  openInMainHandler(tab.url);
+  return true;
+}
+
 export function setCompanionChatPrefillHandler(fn: ((text: string) => void) | null): void {
   prefillChatHandler = fn;
 }
