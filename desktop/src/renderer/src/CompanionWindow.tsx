@@ -894,8 +894,33 @@ export function CompanionWindow() {
     window.setTimeout(() => inputRef.current?.focus(), 80);
   };
 
+  const saveCurrentPageToNote = async () => {
+    const result = await window.bsub.companionPageContext?.(true);
+    if (!result?.ok || !result.data) {
+      flash('先在「网页」里打开一个页面');
+      return;
+    }
+    const { title, url, selection, text } = result.data;
+    const pageTitle = (title || hostOf(url) || url || '网页摘录').trim().slice(0, 100);
+    const lines = ['> 来源：[' + (title || hostOf(url) || url) + '](' + url + ')', ''];
+    const picked = selection.trim();
+    if (picked) lines.push('## 摘录', '', picked, '');
+    else if (text.trim()) lines.push('## 页面正文摘录', '', text.trim().slice(0, 4000), '');
+    const created = await window.bsub.memoCreate?.({
+      title: pageTitle,
+      content: lines.join('\n'),
+      color: 'yellow'
+    });
+    if (created?.ok) {
+      flash('已保存到笔记：' + pageTitle);
+    } else {
+      flash(created && !created.ok ? created.error : '保存到笔记失败');
+    }
+  };
+
   webActionRef.current = (action: string) => {
     if (action === 'ask') void askCurrentPage();
+    else if (action === 'save-note') void saveCurrentPageToNote();
     else if (action === 'copy-url') {
       const url = activeTab?.url;
       if (!url) { flash('当前没有打开的网页'); return; }
