@@ -504,6 +504,7 @@ export interface BsubApi extends TransferApi {
   onAskSelectionRequest(cb: () => void): () => void;
   onSelectionAction(cb: (payload: { action: string; text: string }) => void): () => void;
   onTabSearchRequest(cb: () => void): () => void;
+  onOpenHubRequest(cb: (section: 'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs') => void): () => void;
   onBookmarkRequest(cb: () => void): () => void;
   onReaderRequest(cb: () => void): () => void;
   onTasksRequest(cb: () => void): () => void;

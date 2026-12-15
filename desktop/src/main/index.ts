@@ -16,7 +16,7 @@ import {
   setCompanionChatPrefill
 } from './companion';
 import { registerIpc } from './ipc';
-import { setMainWindowShower } from './mainWindowShow';
+import { setMainWindowMessenger, setMainWindowShower } from './mainWindowShow';
 import { flushUsageStats, initUsageStats, recordUsage } from './usageStats';
 import { hydrateMetrics } from './web';
 import { applyAutoStart } from './autoStart';
@@ -202,6 +202,9 @@ function showWindow(): void {
 setMainWindowShower((task) => {
   showWindow();
   if (task) runWhenMainReady(task);
+});
+setMainWindowMessenger((channel, payload) => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 });
 
 let mainServicesStarted = false;

@@ -44,7 +44,7 @@ import {
   showCompanionView
 } from '../companion';
 import { noteCompanionActivity } from '../companionDock';
-import { showMainWindow } from '../mainWindowShow';
+import { showMainWindow, showMainWindowWithEvent } from '../mainWindowShow';
 import { listBookmarks, listBrowseHistory } from '../library/history';
 import { listDownloads } from '../library';
 import { openActiveCompanionInMain } from '../companionTabs';
@@ -303,8 +303,8 @@ export function registerCompanionIpc(): void {
         }
       },
       {
-        label: '打开主窗口（下载 / 历史 / 书签管理）',
-        click: () => showMainWindow()
+        label: '打开下载管理',
+        click: () => showMainWindowWithEvent('app:open-hub', 'downloads')
       }
     );
     Menu.buildFromTemplate(template).popup({ window: win || undefined });
@@ -343,7 +343,13 @@ export function registerCompanionIpc(): void {
     if (!template.length) {
       template.push({ label: '还没有浏览记录或收藏', enabled: false });
     }
-    template.push({ type: 'separator' }, { label: '打开主窗口（历史 / 书签管理）', click: () => showMainWindow() });
+    template.push(
+      { type: 'separator' },
+      { label: '管理历史记录…', click: () => showMainWindowWithEvent('app:open-hub', 'history') },
+      { label: '管理书签…', click: () => showMainWindowWithEvent('app:open-hub', 'bookmarks') },
+      { label: '下载记录…', click: () => showMainWindowWithEvent('app:open-hub', 'downloads') },
+      { label: '打开主窗口', click: () => showMainWindow() }
+    );
     Menu.buildFromTemplate(template).popup({ window: win || undefined });
     return ok(true);
   });

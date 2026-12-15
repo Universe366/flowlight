@@ -712,6 +712,8 @@ const api: BsubApi = {
   onSelectionAction: (cb: (payload: { action: string; text: string }) => void) =>
     on<{ action: string; text: string }>('app:selection-action', cb),
   onTabSearchRequest: (cb: () => void) => on<null>('app:tab-search', () => cb()),
+  onOpenHubRequest: (cb: (section: 'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs') => void) =>
+    on<'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs'>('app:open-hub', (section) => cb(section)),
   onBookmarkRequest: (cb: () => void) => on<null>('app:bookmark', () => cb()),
   onReaderRequest: (cb: () => void) => on<null>('app:reader', () => cb()),
   onTasksRequest: (cb: () => void) => on<null>('app:tasks', () => cb()),
