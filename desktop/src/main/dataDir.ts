@@ -215,6 +215,15 @@ function migrateLegacyInstallData(installData: string): void {
     if (failed === 0) rememberOldDataDir(legacy);
     return;
   }
+  const localAppData =
+    process.env.LOCALAPPDATA || path.join(path.dirname(app.getPath('appData')), 'Local');
+  const preserved = path.join(localAppData, 'Flowlight', DATA_DIR_NAME);
+  if (!samePath(preserved, installData) && hasUsableData(preserved)) {
+    const failed = copyDir(preserved, installData);
+    if (!hasUsableData(installData)) return;
+    console.log('[data] migrated preserved install data', preserved, '->', installData);
+    if (failed === 0) rememberOldDataDir(preserved);
+  }
 }
 
 /** 检测旧版本数据并返回待迁移信息；真正的迁移在 app ready 之后弹窗确认。 */

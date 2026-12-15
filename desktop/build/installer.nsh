@@ -17,6 +17,10 @@
 Var bsubDirEdit
 !endif
 
+!ifdef BUILD_UNINSTALLER
+Var DeleteAppData
+!endif
+
 ; 安装目录：浏览/输入一个已存在的父目录后，立刻把输入框补成
 ; 「父目录\流光」，不用等到安装阶段。
 ; 目录页默认是「输入变化时校验」，所以 .onVerifyInstDir 能拿到刚选中的目录。
@@ -135,7 +139,6 @@ FunctionEnd
 !macroend
 
 !macro customUnWelcomePage
-  Var DeleteAppData
   Function un.bsubDeleteDataPageShow
     !insertmacro MUI_HEADER_TEXT "卸载 流光" "选择是否保留本地数据"
     nsDialogs::Create 1018
@@ -161,6 +164,28 @@ FunctionEnd
   UninstPage custom un.bsubDeleteDataPageShow un.bsubDeleteDataPageLeave
 !macroend
 
+; 静默卸载/更新时的数据保留判断：electron-builder 更新会传 /KEEP_APP_DATA，
+; 自绘卸载器传 --keep-data。两者都不存在时按原有行为由 $DeleteAppData 决定。
+!macro customUnInit
+  ${GetParameters} $R0
+  ${GetOptions} $R0 "/KEEP_APP_DATA" $R1
+  ${IfNot} ${Errors}
+    StrCpy $DeleteAppData "0"
+  ${EndIf}
+  ${GetOptions} $R0 "--keep-data" $R1
+  ${IfNot} ${Errors}
+    StrCpy $DeleteAppData "0"
+  ${EndIf}
+!macroend
+
+; 用浅色玻璃的自绘卸载器替换 electron-builder 默认卸载器，原卸载器保留为内部执行体。
+!macro customInstall
+  Delete "$INSTDIR\Uninstall 流光.inner.exe"
+  Rename "$INSTDIR\${UNINSTALL_FILENAME}" "$INSTDIR\Uninstall 流光.inner.exe"
+  SetOutPath "$INSTDIR"
+  File "/oname=${UNINSTALL_FILENAME}" "${BUILD_RESOURCES_DIR}\flowlight-uninstaller.exe"
+!macroend
+
 !macro customUnInstall
   ; 移除「默认应用」登记与旧版协议键，避免卸载后残留一个指向不存在程序的浏览器项。
   ; 键与 src/main/defaultBrowser.ts 的 browserRegistrationPlan 一一对应。
@@ -177,6 +202,15 @@ FunctionEnd
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "流光"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "拾字"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "shizi"
+
+  ; 取消“彻底清理”时，把安装目录 data 挪到用户目录，避免随后 NSIS 删除安装目录时丢失。
+  ${If} $DeleteAppData == "0"
+    IfFileExists "$INSTDIR\data\*.*" 0 bsubNoPreserveInstallData
+      CreateDirectory "$LOCALAPPDATA\Flowlight"
+      RMDir /r "$LOCALAPPDATA\Flowlight\data"
+      Rename "$INSTDIR\data" "$LOCALAPPDATA\Flowlight\data"
+    bsubNoPreserveInstallData:
+  ${EndIf}
 
   ; 更新缓存和临时文件不属于用户数据，始终清理。
   RMDir /r "$LOCALAPPDATA\shizi-updater"

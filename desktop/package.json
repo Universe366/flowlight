@@ -26,8 +26,9 @@
     "smoke": "node scripts/smoke.mjs",
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir",
-    "pack": "npm run build && electron-builder --win --publish never --config.electronDist=node_modules/electron/dist",
+    "pack": "npm run build:uninstaller-ui && npm run build && electron-builder --win --publish never --config.electronDist=node_modules/electron/dist",
     "build:installer-ui": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer-ui.ps1",
+    "build:uninstaller-ui": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-uninstaller-ui.ps1",
     "release:notes": "node scripts/release.mjs",
     "clean": "node scripts/clean.mjs"
   },
