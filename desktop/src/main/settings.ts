@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { COMPANION_VIEW_DEFS, DEFAULT_COMPANION_VIEW_ORDER } from '../shared/companionViews';
 import type {
   AiPlatform,
   AiTask,
@@ -186,7 +187,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     companionDockEdge: 'right',
     companionRestoreTabs: true,
     companionSiteZoom: {},
-    companionViewOrder: ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'],
+    companionViewOrder: [...DEFAULT_COMPANION_VIEW_ORDER],
     companionHiddenViews: [],
     selectionToolbar: true,
     petEnabled: false,
@@ -999,7 +1000,7 @@ function normalize(input: unknown): AppSettings {
     base.general.companionDockEdge =
       dockEdge === 'left' || dockEdge === 'top' || dockEdge === 'bottom' ? dockEdge : 'right';
     base.general.companionRestoreTabs = raw.general.companionRestoreTabs !== false;
-    const allViews = ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'] as const;
+    const allViews = COMPANION_VIEW_DEFS.map((item) => item.id);
     const rawOrder = Array.isArray(raw.general.companionViewOrder)
       ? raw.general.companionViewOrder
       : [];

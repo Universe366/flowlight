@@ -55,20 +55,24 @@ import type { PaletteAction } from './components/CompanionCommandPalette';
 import { WhiteboardWindow } from './WhiteboardWindow';
 import { TransferWindow } from './TransferWindow';
 import { ToolboxWindow } from './ToolboxWindow';
+import { COMPANION_VIEW_DEFS, DEFAULT_COMPANION_VIEW_ORDER } from '../../shared/companionViews';
 import { applyAppearance } from './lib/appearance';
 import { playReminderChime } from './lib/reminderSound';
 
 const PORTABLE_KEY = '__pet__';
-const DEFAULT_VIEW_ORDER: CompanionViewId[] = ['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'];
-const VIEW_META: Record<CompanionViewId, { label: string; icon: typeof MessageSquare }> = {
-  chat: { label: '对话', icon: MessageSquare },
-  web: { label: '网页', icon: Globe2 },
-  tasks: { label: '任务', icon: ListChecks },
-  memo: { label: '笔记', icon: StickyNote },
-  whiteboard: { label: '白板', icon: Pencil },
-  transfer: { label: '中转站', icon: FolderArchive },
-  toolbox: { label: '小工具', icon: Wrench }
+const DEFAULT_VIEW_ORDER: CompanionViewId[] = DEFAULT_COMPANION_VIEW_ORDER;
+const VIEW_ICONS: Record<CompanionViewId, typeof MessageSquare> = {
+  chat: MessageSquare,
+  web: Globe2,
+  tasks: ListChecks,
+  memo: StickyNote,
+  whiteboard: Pencil,
+  transfer: FolderArchive,
+  toolbox: Wrench
 };
+const VIEW_META = Object.fromEntries(
+  COMPANION_VIEW_DEFS.map((item) => [item.id, { label: item.label, icon: VIEW_ICONS[item.id] }])
+) as Record<CompanionViewId, { label: string; icon: typeof MessageSquare }>;
 const PROMPT_TEMPLATES: Array<{ label: string; text: string }> = [
   { label: '总结要点', text: '请用要点总结下面的内容：\n' },
   { label: '翻译成英文', text: '请把下面的内容翻译成自然、准确的英文：\n' },

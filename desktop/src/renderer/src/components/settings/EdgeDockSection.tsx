@@ -1,4 +1,5 @@
 import type { AppSettings, CompanionViewId } from '../../../../shared/types';
+import { COMPANION_VIEW_DEFS, DEFAULT_COMPANION_VIEW_ORDER } from '../../../../shared/companionViews';
 import {
   USAGE_PROFILES,
   usageProfileOf,
@@ -18,15 +19,9 @@ const EDGE_OPTIONS: Array<{ id: AppSettings['general']['companionDockEdge']; lab
   { id: 'bottom', label: '下边' }
 ];
 
-const VIEW_LABELS: Record<CompanionViewId, string> = {
-  chat: '对话',
-  web: '网页',
-  tasks: '任务',
-  memo: '笔记',
-  whiteboard: '白板',
-  transfer: '中转站',
-  toolbox: '小工具'
-};
+const VIEW_LABELS: Record<CompanionViewId, string> = Object.fromEntries(
+  COMPANION_VIEW_DEFS.map((item) => [item.id, item.label])
+) as Record<CompanionViewId, string>;
 
 /** 随身窗口 + 贴边图标：同一时刻只出现一个边缘入口，用“使用方式”预设切换重心。 */
 export function EdgeDockSection({ value, onChange }: Props) {
@@ -36,7 +31,7 @@ export function EdgeDockSection({ value, onChange }: Props) {
   const current = USAGE_PROFILES.find((item) => item.id === profile) || USAGE_PROFILES[2];
   const viewOrder = value.companionViewOrder?.length
     ? value.companionViewOrder
-    : (['chat', 'web', 'tasks', 'memo', 'whiteboard', 'transfer', 'toolbox'] as const);
+    : DEFAULT_COMPANION_VIEW_ORDER;
   const hiddenViews = value.companionHiddenViews || [];
   const visibleCount = viewOrder.filter((id) => !hiddenViews.includes(id)).length;
 

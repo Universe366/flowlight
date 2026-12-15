@@ -23,7 +23,7 @@ const execFileAsync = promisify(execFile);
 export const BROWSER_PROG_ID = 'ShiziHTML';
 export const BROWSER_REG_NAME = 'Shizi';
 export const BROWSER_DISPLAY_NAME = '拾字';
-export const BROWSER_DESCRIPTION = '拾字 · B 站字幕与 AI 笔记';
+export const BROWSER_DESCRIPTION = '拾字 · 字幕、笔记与随身 AI 工作台';
 
 const CLASSES_KEY = `HKCU\\Software\\Classes\\${BROWSER_PROG_ID}`;
 const INTERNET_KEY = `HKCU\\Software\\Clients\\StartMenuInternet\\${BROWSER_REG_NAME}`;
