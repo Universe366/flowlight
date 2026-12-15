@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { layoutDiagram, parseMermaidFlowchart } from '../lib/memoDiagram';
 import type { DiagramShape, DiagramTone } from '../lib/memoDiagram';
+import { layoutMindmap, parseMindmap } from '../lib/memoDiagramModel';
 
 function shapeElement(shape: DiagramShape, node: { x: number; y: number; width: number; height: number }, tone: DiagramTone, key: string) {
   const className = 'md-diagram-node is-' + tone;
@@ -17,31 +18,61 @@ function shapeElement(shape: DiagramShape, node: { x: number; y: number; width: 
   }
   if (shape === 'circle') {
     return (
-      <ellipse
-        key={key}
-        className={className}
-        cx={node.x + node.width / 2}
-        cy={node.y + node.height / 2}
-        rx={node.width / 2}
-        ry={node.height / 2}
-      />
+      <ellipse key={key} className={className} cx={node.x + node.width / 2} cy={node.y + node.height / 2} rx={node.width / 2} ry={node.height / 2} />
     );
   }
   return (
-    <rect
-      key={key}
-      className={className}
-      x={node.x}
-      y={node.y}
-      width={node.width}
-      height={node.height}
-      rx={shape === 'round' ? node.height / 2 : 9}
-    />
+    <rect key={key} className={className} x={node.x} y={node.y} width={node.width} height={node.height} rx={shape === 'round' ? node.height / 2 : 9} />
   );
 }
 
-/** 预览里的 ```mermaid 流程图：解析不了就退回普通代码块。 */
+function MindMapSvg({ source }: { source: string }) {
+  const result = useMemo(() => {
+    const root = parseMindmap(source);
+    return root ? { root, layout: layoutMindmap(root) } : null;
+  }, [source]);
+  if (!result) return null;
+  const { root, layout } = result;
+  return (
+    <div className="md-diagram md-mindmap" role="img" aria-label={'思维导图：' + root.label}>
+      <svg className="md-diagram-svg md-mindmap-svg" viewBox={`0 0 ${layout.width} ${layout.height}`} width={layout.width} height={layout.height} role="presentation">
+        {layout.edges.map((edge, index) => {
+          const bend = Math.max(24, (edge.x2 - edge.x1) * 0.48);
+          return (
+            <path
+              key={`me-${index}`}
+              className="md-mindmap-edge"
+              d={`M ${edge.x1.toFixed(1)} ${edge.y1.toFixed(1)} C ${(edge.x1 + bend).toFixed(1)} ${edge.y1.toFixed(1)}, ${(edge.x2 - bend).toFixed(1)} ${edge.y2.toFixed(1)}, ${edge.x2.toFixed(1)} ${edge.y2.toFixed(1)}`}
+            />
+          );
+        })}
+        {layout.nodes.map((node) => (
+          <g key={node.id} className="md-mindmap-node-group">
+            <rect
+              className={'md-mindmap-node' + (node.depth === 0 ? ' is-root' : node.depth === 1 ? ' is-branch' : ' is-leaf')}
+              x={node.x}
+              y={node.y}
+              width={node.width}
+              height={node.height}
+              rx={node.depth === 0 ? 16 : 10}
+            />
+            <text className="md-mindmap-label" x={node.x + node.width / 2} y={node.y + node.height / 2 + 4} textAnchor="middle">
+              {node.label}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/** 预览里的 ```mermaid 图表：支持 flowchart/graph 流程图与 mindmap 思维导图；解析不了退回普通代码块。 */
 export function MemoDiagram({ source }: { source: string }) {
+  if (/^\s*mindmap\b/i.test(String(source || ''))) return <MindMapSvg source={source} />;
+  return <FlowMapSvg source={source} />;
+}
+
+function FlowMapSvg({ source }: { source: string }) {
   const result = useMemo(() => {
     const graph = parseMermaidFlowchart(source);
     if (!graph) return null;

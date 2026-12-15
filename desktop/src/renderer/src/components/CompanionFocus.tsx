@@ -51,8 +51,12 @@ export function CompanionFocus() {
   }, [focus?.workMinutes, focus?.shortMinutes, focus?.longMinutes]);
 
   const apply = (response: Awaited<ReturnType<typeof window.bsub.focusState>>) => {
-    if (response.ok) setFocus(response.data);
-    else setError(response.error);
+    if (response.ok) {
+      setFocus(response.data);
+      window.dispatchEvent(new Event('companion-agenda-changed'));
+    } else {
+      setError(response.error);
+    }
   };
 
   const act = async (action: () => Promise<Awaited<ReturnType<typeof window.bsub.focusStart>>>) => {

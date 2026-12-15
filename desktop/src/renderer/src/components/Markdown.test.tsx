@@ -169,6 +169,16 @@ describe('Markdown 笔记扩展', () => {
     expect(fallback.container.querySelector('.md-diagram-fallback')?.textContent).toContain('not a diagram');
   });
 
+  it('mermaid mindmap 渲染为思维导图 SVG', () => {
+    const { container } = render(
+      <Markdown content={'```mermaid\nmindmap\n  ((中心主题))\n    分支一\n      要点 A\n```'} />
+    );
+    expect(container.querySelector('.md-mindmap')).toBeTruthy();
+    expect(container.querySelectorAll('.md-mindmap-node')).toHaveLength(3);
+    expect(container.querySelectorAll('.md-mindmap-edge')).toHaveLength(2);
+    expect(container.textContent).not.toContain('mindmap');
+  });
+
   it('笔记附件链接渲染成文件卡片，点击调用打开附件', () => {
     const openAsset = vi.fn(() => Promise.resolve({ ok: true, data: true }));
     Object.defineProperty(window, 'bsub', { configurable: true, value: { memoOpenAsset: openAsset } });

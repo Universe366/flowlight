@@ -29,7 +29,10 @@ export interface MemoWysiwygHandle {
   insertMarkdown(markdown: string): void;
   insertTable(): void;
   insertColumns(): void;
-  insertDiagram(): void;
+  insertDiagram(source?: string): void;
+  getActiveDiagram(): { id: string; source: string } | null;
+  updateDiagram(id: string, source: string): void;
+  replaceSelection(text: string): void;
 }
 
 interface Props {
@@ -39,12 +42,14 @@ interface Props {
   onActiveBlockChange?: (kind: MemoTextBlockType | '') => void;
   onOutlineChange?: (outline: MemoOutlineItem[]) => void;
   onOpenNote?: (title: string) => void;
+  onEditDiagram?: (blockId: string, source: string) => void;
 }
 
 interface BlockContext {
   activeId: string | null;
   setActiveId: (id: string) => void;
   rootRef: RefObject<HTMLDivElement | null>;
+  onEditDiagram?: (blockId: string, source: string) => void;
 }
 
 function currentRangeIn(el: HTMLElement): Range | null {
@@ -255,36 +260,11 @@ function FormulaBlock({ block, onChange, onFocus }: { block: MemoFormulaBlock; o
   );
 }
 
-function DiagramBlock({ block, onChange, onFocus }: { block: MemoDiagramBlock; onChange: (source: string) => void; onFocus: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(block.source);
-  useEffect(() => {
-    if (!editing) setDraft(block.source);
-  }, [block.source, editing]);
+function DiagramBlock({ block, onEdit, onFocus }: { block: MemoDiagramBlock; onEdit: () => void; onFocus: () => void }) {
   return (
     <div className="memo-diagram-block" onFocus={onFocus}>
-      {editing ? (
-        <div className="memo-block-editor">
-          <textarea
-            className="memo-diagram-input"
-            value={draft}
-            rows={7}
-            spellCheck={false}
-            autoFocus
-            placeholder={'flowchart LR\n  A[开始] --> B[结束]'}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <div className="memo-block-editor-actions">
-            <button type="button" onClick={() => { onChange(draft); setEditing(false); }}>完成</button>
-            <button type="button" onClick={() => { setDraft(block.source); setEditing(false); }}>取消</button>
-          </div>
-        </div>
-      ) : (
-        <>
-          <MemoDiagram source={block.source} />
-          <button type="button" className="memo-block-edit" onMouseDown={(event) => event.preventDefault()} onClick={() => setEditing(true)}>编辑流程图</button>
-        </>
-      )}
+      <MemoDiagram source={block.source} />
+      <button type="button" className="memo-block-edit" onMouseDown={(event) => event.preventDefault()} onClick={onEdit}>编辑图表</button>
     </div>
   );
 }
@@ -389,6 +369,7 @@ function ColumnsBlock({ block, onChange, ctx }: { block: MemoColumnsBlock; onCha
             activeId={ctx.activeId}
             setActiveId={ctx.setActiveId}
             rootRef={ctx.rootRef}
+            onEditDiagram={ctx.onEditDiagram}
           />
         </div>
       ))}
@@ -401,8 +382,8 @@ interface BlockListProps extends BlockContext {
   onChange: (blocks: MemoBlock[]) => void;
 }
 
-function BlockList({ blocks, onChange, activeId, setActiveId, rootRef }: BlockListProps) {
-  const ctx: BlockContext = { activeId, setActiveId, rootRef };
+function BlockList({ blocks, onChange, activeId, setActiveId, rootRef, onEditDiagram }: BlockListProps) {
+  const ctx: BlockContext = { activeId, setActiveId, rootRef, onEditDiagram };
   const patchAt = (index: number, block: MemoBlock, patch: Partial<MemoBlock>) =>
     onChange(blocks.map((current, i) => (i === index ? ({ ...block, ...patch } as MemoBlock) : current)));
   const removeAt = (index: number) => {
@@ -519,7 +500,7 @@ function BlockList({ blocks, onChange, activeId, setActiveId, rootRef }: BlockLi
       case 'formula':
         return <FormulaBlock block={block} onChange={(latex) => patchAt(index, block, { latex } as Partial<MemoBlock>)} onFocus={() => setActiveId(block.id)} />;
       case 'diagram':
-        return <DiagramBlock block={block} onChange={(source) => patchAt(index, block, { source } as Partial<MemoBlock>)} onFocus={() => setActiveId(block.id)} />;
+        return <DiagramBlock block={block} onEdit={() => onEditDiagram?.(block.id, block.source)} onFocus={() => setActiveId(block.id)} />;
       case 'image':
         return (
           <div className="memo-image-wrap" onFocus={() => setActiveId(block.id)}>
@@ -585,7 +566,7 @@ function BlockList({ blocks, onChange, activeId, setActiveId, rootRef }: BlockLi
 }
 
 export const MemoWysiwygEditor = forwardRef<MemoWysiwygHandle, Props>(function MemoWysiwygEditor(
-  { value, onChange, onSelectedTextChange, onActiveBlockChange, onOutlineChange, onOpenNote },
+  { value, onChange, onSelectedTextChange, onActiveBlockChange, onOutlineChange, onOpenNote, onEditDiagram },
   ref
 ) {
   const initial = useMemo(() => {
@@ -641,8 +622,20 @@ export const MemoWysiwygEditor = forwardRef<MemoWysiwygHandle, Props>(function M
       const selection = window.getSelection();
       const root = rootRef.current;
       if (!selection || !selection.rangeCount || !root) return;
-      if (root.contains(selection.anchorNode) && root.contains(selection.focusNode)) {
+      const anchorNode = selection.anchorNode;
+      const focusNode = selection.focusNode;
+      if (anchorNode && focusNode && root.contains(anchorNode) && root.contains(focusNode)) {
         onSelectedTextChange?.(selection.toString());
+        const anchorEl = anchorNode.nodeType === 1
+          ? (anchorNode as HTMLElement)
+          : anchorNode.parentElement;
+        const editable = anchorEl?.closest<HTMLElement>('.memo-editable');
+        const blockId = editable?.closest<HTMLElement>('[data-block-id]')?.getAttribute('data-block-id');
+        if (editable && blockId && root.contains(editable) && selection.rangeCount) {
+          savedRange.current = selection.getRangeAt(0).cloneRange();
+          savedBlockId.current = blockId;
+          setActiveId(blockId);
+        }
       }
     };
     document.addEventListener('selectionchange', onSelection);
@@ -840,11 +833,41 @@ export const MemoWysiwygEditor = forwardRef<MemoWysiwygHandle, Props>(function M
       };
       insertAfterActive([columns], 'inserted');
     },
-    insertDiagram() {
+    insertDiagram(source) {
       insertAfterActive([{
         id: newMemoBlockId(), type: 'diagram',
-        source: 'flowchart LR\n  A[开始] --> B{要做吗？}\n  B -->|是| C[行动]\n  B -->|否| D[结束]'
+        source: source || 'flowchart LR\n  A[开始] --> B{要做吗？}\n  B -->|是| C[行动]\n  B -->|否| D[结束]'
       }]);
+    },
+    getActiveDiagram() {
+      const current = activeId ? findMemoBlock(blocksRef.current, activeId) : null;
+      return current && current.type === 'diagram' ? { id: current.id, source: current.source } : null;
+    },
+    updateDiagram(id, source) {
+      const result = updateMemoBlockDeep(blocksRef.current, id, (block) =>
+        block.type === 'diagram' ? { ...block, source } : block
+      );
+      if (!result.changed) return;
+      commit(result.blocks);
+      setActiveId(id);
+      deferFocus(rootRef, id, 'start');
+    },
+    replaceSelection(text) {
+      const body = String(text || '').trim();
+      if (!body) return;
+      const target = editableForActive();
+      if (!target || body.includes('\n')) {
+        insertAfterActive(parseMemoBlocks(body));
+        return;
+      }
+      if (!currentRangeIn(target.el)) restoreSavedRange(target.el, target.id);
+      const selection = window.getSelection();
+      if (!selection || !selection.rangeCount) return;
+      const range = currentRangeIn(target.el);
+      if (!range) return;
+      range.deleteContents();
+      document.execCommand('insertHTML', false, inlineMarkdownToHtml(body));
+      syncEditable(target.el);
     }
   }), [activeId, commit, insertAfterActive]);
 
@@ -865,6 +888,7 @@ export const MemoWysiwygEditor = forwardRef<MemoWysiwygHandle, Props>(function M
         activeId={activeId}
         setActiveId={setActiveId}
         rootRef={rootRef}
+        onEditDiagram={onEditDiagram}
       />
     </div>
   );

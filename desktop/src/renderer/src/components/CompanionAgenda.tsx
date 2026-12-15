@@ -157,7 +157,7 @@ function SubtaskNode({
 export function CompanionAgenda({
   request
 }: {
-  request?: { mode: 'task' | 'focus'; at: number };
+  request?: { mode: AgendaKind | 'focus'; at: number };
 }) {
   const [items, setItems] = useState<AgendaItem[]>([]);
   const [mode, setMode] = useState<AgendaKind | 'focus'>(request?.mode || 'task');
@@ -220,8 +220,12 @@ export function CompanionAgenda({
 
   const refresh = async () => {
     const response = await window.bsub.agendaList();
-    if (response.ok) setItems(response.data);
-    else setError(response.error);
+    if (response.ok) {
+      setItems(response.data);
+      window.dispatchEvent(new Event('companion-agenda-changed'));
+    } else {
+      setError(response.error);
+    }
   };
 
   useEffect(() => {

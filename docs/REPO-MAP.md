@@ -53,7 +53,8 @@ desktop/
 |---|---|
 | `src/main/memoAssets.ts` + `src/main/noteWeb.ts` | 笔记图片/附件校验、落盘与只读 `shizi-memo://` 协议；笔记侧栏内嵌网页 |
 | `src/renderer/src/lib/memoMarkdown.ts` + `memoBlocks.ts` + `memoInline.tsx` + `memoDiagram.ts` + `memoCode.ts` | 笔记 Markdown 摘要/字数、块模型、行内 Markdown↔可编辑 HTML、Mermaid 流程图解析布局、代码块轻量高亮 |
-| `src/renderer/src/components/MemoWysiwygEditor.tsx` + `AgendaDateTimePicker.tsx` + `lib/agendaPicker.ts` | 所见即所得块编辑器；任务/倒计时的友好日期时间面板与月历/时长换算 |
+| `src/renderer/src/components/MemoWysiwygEditor.tsx` + `MemoDiagramStudio.tsx` + `AgendaDateTimePicker.tsx` + `CompanionNowBar.tsx` | 所见即所得块编辑器、流程图/思维导图工作室、任务日期面板、随身「现在」状态条 |
+| `src/renderer/src/lib/memoDiagramModel.ts` + `lib/agendaPicker.ts` | 思维导图解析/水平树布局与流程图草稿序列化；月历/时长换算 |
 | `src/renderer/src/components/tools/color-card/` | 取色卡精确调整、工作色板、颜色史、收藏色板 |
 | `src/renderer/src/lib/toolboxLayout.ts` | 小工具顺序/隐藏纯函数 |
 | `src/main/transferHub.ts` | 中转站索引、副本目录指针、排序、局域网服务 |

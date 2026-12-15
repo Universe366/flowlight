@@ -3051,3 +3051,48 @@ body,
   .companion-agenda-quick-timers { gap: 4px; }
   .companion-agenda-custom-timer { flex: 1 1 100%; }
 }
+
+/* 随身「现在」状态条：倒计时 / 专注 / 当前或下一项任务 */
+.companion-nowbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.companion-nowbar::-webkit-scrollbar { display: none; }
+.companion-now-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  max-width: 260px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.companion-now-chip:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.companion-now-chip svg { flex: none; color: var(--accent); }
+.companion-now-chip.is-focus svg { color: #d98a2b; }
+.companion-now-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.companion-now-value { flex: none; color: var(--text); font-weight: 650; }
+.companion-now-chip.is-countdown .companion-now-value { color: var(--accent); }
+.companion-now-chip.is-focus .companion-now-value { color: #c7791f; }
+@media (max-width: 380px) {
+  .companion-nowbar { padding: 2px 6px; gap: 4px; flex-wrap: wrap; overflow-x: hidden; }
+  .companion-now-chip { height: 22px; padding: 0 7px; max-width: 100%; }
+  .companion-now-label { max-width: 64px; }
+}
