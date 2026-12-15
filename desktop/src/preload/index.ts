@@ -714,6 +714,8 @@ const api: BsubApi = {
   onTabSearchRequest: (cb: () => void) => on<null>('app:tab-search', () => cb()),
   onOpenHubRequest: (cb: (section: 'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs') => void) =>
     on<'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs'>('app:open-hub', (section) => cb(section)),
+  onOpenSidebarPageRequest: (cb: (pageId: string) => void) =>
+    on<string>('app:open-sidebar-page', (pageId) => cb(pageId)),
   onBookmarkRequest: (cb: () => void) => on<null>('app:bookmark', () => cb()),
   onReaderRequest: (cb: () => void) => on<null>('app:reader', () => cb()),
   onTasksRequest: (cb: () => void) => on<null>('app:tasks', () => cb()),
@@ -990,6 +992,8 @@ const api: BsubApi = {
   companionDownloadsMenu: () => ipcRenderer.invoke('companion:downloads-menu') as Promise<Result<boolean>>,
   companionSettingsMenu: () => ipcRenderer.invoke('companion:settings-menu') as Promise<Result<boolean>>,
   companionOpenSettings: () => ipcRenderer.invoke('companion:open-settings') as Promise<Result<boolean>>,
+  companionOpenSidebarPage: (pageId: string) =>
+    ipcRenderer.invoke('companion:open-sidebar-page', pageId) as Promise<Result<boolean>>,
   companionMenu: () =>
     ipcRenderer.invoke('companion:menu') as Promise<Result<boolean>>,
   companionRateMenu: () =>

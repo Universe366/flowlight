@@ -110,6 +110,7 @@
   "companion:open-conversation",
   "companion:open-page",
   "companion:open-settings",
+  "companion:open-sidebar-page",
   "companion:open-url",
   "companion:page-context",
   "companion:rate-menu",

@@ -505,6 +505,7 @@ export interface BsubApi extends TransferApi {
   onSelectionAction(cb: (payload: { action: string; text: string }) => void): () => void;
   onTabSearchRequest(cb: () => void): () => void;
   onOpenHubRequest(cb: (section: 'history' | 'bookmarks' | 'reading' | 'downloads' | 'tabs') => void): () => void;
+  onOpenSidebarPageRequest(cb: (pageId: string) => void): () => void;
   onBookmarkRequest(cb: () => void): () => void;
   onReaderRequest(cb: () => void): () => void;
   onTasksRequest(cb: () => void): () => void;
@@ -862,6 +863,7 @@ export interface BsubApi extends TransferApi {
   companionDownloadsMenu(): Promise<import('./types').Result<boolean>>;
   companionSettingsMenu(): Promise<import('./types').Result<boolean>>;
   companionOpenSettings(): Promise<import('./types').Result<boolean>>;
+  companionOpenSidebarPage(pageId: string): Promise<import('./types').Result<boolean>>;
   companionFind(text: string, forward?: boolean): Promise<import('./types').Result<boolean>>;
   companionFindStop(): Promise<import('./types').Result<boolean>>;
   onCompanionFindOpen(cb: () => void): () => void;

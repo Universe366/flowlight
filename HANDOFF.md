@@ -31,6 +31,7 @@
 - 网页「更多」菜单新增「保存当前页到笔记」：把当前页标题/链接、选区或正文摘录新建为笔记，形成网页→笔记联动；
 - 快捷命令面板扩展为全对象搜索：除笔记/任务外，还搜索书签、浏览历史、白板，并可直接打开对应网页标签或指定白板（WhiteboardWindow 支持 boardId 请求）；
 - 五类注册机制继续落地：新增 `shared/companionActions.ts` 动作注册表（命令面板使用）、`shared/objectLinks.ts` 对象链接（`shizi://kind/id` 生成/解析 + 单测）；视图/存储/设置分组注册表均已存在；
+- 网页「更多」菜单新增「在侧栏网页中打开当前页」：自动把当前页加入侧栏网页并打开主窗口对应侧栏页（`app:open-sidebar-page`、`companion:open-sidebar-page`）；
 - 验证：npm run check（228 文件 / 1240 用例，1 跳过）、npm run build、npm run smoke；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 

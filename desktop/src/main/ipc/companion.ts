@@ -241,6 +241,13 @@ export function registerCompanionIpc(): void {
     return ok(true);
   });
 
+  ipcMain.handle('companion:open-sidebar-page', (_event, pageId: unknown) => {
+    const id = String(pageId || '').trim();
+    if (!id) return ok(false);
+    showMainWindowWithEvent('app:open-sidebar-page', id);
+    return ok(true);
+  });
+
   ipcMain.handle('companion:settings-menu', () => {
     const win = getCompanionWindow();
     const current = loadSettings().general.sidebarFontScale || 1;
@@ -300,6 +307,7 @@ export function registerCompanionIpc(): void {
       { label: '在主窗口中打开当前页', click: () => { openActiveCompanionInMain(); } },
       { label: '在外部浏览器打开', click: () => send('open-external') },
       { label: '添加到侧栏网页', click: () => send('add-page') },
+      { label: '在侧栏网页中打开当前页', click: () => send('open-sidebar') },
       { type: 'separator' },
       { label: '播放倍速…', click: () => send('rate') },
       { label: '页面缩放…', click: () => send('zoom') },

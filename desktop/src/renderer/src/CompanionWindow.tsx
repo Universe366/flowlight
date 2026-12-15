@@ -935,6 +935,15 @@ export function CompanionWindow() {
         if (res?.ok) flash(res.data.added ? '已添加到侧栏网页' : '这个网页已在侧栏里');
         else if (res && !res.ok) flash(res.error || '添加失败');
       });
+    } else if (action === 'open-sidebar') {
+      const url = activeTab?.url;
+      if (!url) { flash('当前没有打开的网页'); return; }
+      void window.bsub.addSidebarPage?.({ title: activeTab?.title || hostOf(url), url }).then((res) => {
+        if (res?.ok) {
+          void window.bsub.companionOpenSidebarPage?.(res.data.page.id);
+          flash('已在主窗口侧栏打开');
+        } else if (res && !res.ok) flash(res.error || '打开失败');
+      });
     } else if (action === 'rate') void window.bsub.companionRateMenu?.();
     else if (action === 'zoom') void window.bsub.companionZoomMenu?.();
     else if (action === 'find') setFindOpen(true);
