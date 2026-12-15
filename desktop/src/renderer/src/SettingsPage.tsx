@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { SettingsPanel } from './components/SettingsPanel';
-import { SETTINGS_GROUPS } from './components/settings/registry';
+import { searchSettingsItems, SETTINGS_GROUPS, settingsGroup } from './components/settings/registry';
 import { askConfirm } from './components/ui/confirm';
 
 /** 设置页：左侧分类导航 + 右侧分组内容。 */
@@ -19,10 +19,12 @@ export function SettingsPage({
   const [dirty, setDirty] = useState(false);
   const [toc, setToc] = useState<Array<{ title: string }>>([]);
   const [activeToc, setActiveToc] = useState(0);
+  const [settingsQuery, setSettingsQuery] = useState('');
   const tocSections = useRef<HTMLElement[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
   const active = SETTINGS_GROUPS.find((item) => item.id === group) || SETTINGS_GROUPS[0];
   const Icon = active.icon;
+  const searchResults = useMemo(() => searchSettingsItems(settingsQuery), [settingsQuery]);
 
   const close = async () => {
     if (dirty) {
@@ -147,34 +149,73 @@ export function SettingsPage({
 
       <div className="settings-page-body">
         <nav className="settings-nav">
-          {Array.from(new Set(SETTINGS_GROUPS.map((item) => item.navGroup))).map((navGroup) => {
-            const items = SETTINGS_GROUPS.filter((item) => item.navGroup === navGroup);
-            return (
-              <Fragment key={navGroup}>
-                <div
-                  className={`settings-nav-group${active.navGroup === navGroup ? ' is-active' : ''}`}
+          <div className="settings-search-box">
+            <Search size={13} />
+            <input
+              type="search"
+              value={settingsQuery}
+              placeholder="搜索设置项…"
+              aria-label="搜索设置项"
+              onChange={(event) => setSettingsQuery(event.target.value)}
+            />
+            {settingsQuery ? (
+              <button type="button" title="清空" onClick={() => setSettingsQuery('')}>
+                <X size={12} />
+              </button>
+            ) : null}
+          </div>
+          {settingsQuery.trim() ? (
+            searchResults.length ? (
+              searchResults.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`settings-nav-item settings-search-result${item.group === group ? ' is-active' : ''}`}
+                  title={settingsGroup(item.group)?.label || item.group}
+                  onClick={() => {
+                    setGroup(item.group);
+                    setSettingsQuery('');
+                  }}
                 >
-                  {navGroup}
-                </div>
-                {items.map((item) => {
-                  const ItemIcon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      className={`settings-nav-item${group === item.id ? ' is-active' : ''}`}
-                      title={item.description}
-                      onClick={() => setGroup(item.id)}
-                    >
-                      <ItemIcon size={15} />
-                      <span className="settings-nav-text">
-                        <span className="settings-nav-label">{item.label}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </Fragment>
-            );
-          })}
+                  <span className="settings-nav-text">
+                    <span className="settings-nav-label">{item.label}</span>
+                    <span className="settings-search-group">{settingsGroup(item.group)?.label || item.group}</span>
+                  </span>
+                </button>
+              ))
+            ) : (
+              <div className="settings-search-empty">没有匹配的设置项</div>
+            )
+          ) : (
+            Array.from(new Set(SETTINGS_GROUPS.map((item) => item.navGroup))).map((navGroup) => {
+              const items = SETTINGS_GROUPS.filter((item) => item.navGroup === navGroup);
+              return (
+                <Fragment key={navGroup}>
+                  <div
+                    className={`settings-nav-group${active.navGroup === navGroup ? ' is-active' : ''}`}
+                  >
+                    {navGroup}
+                  </div>
+                  {items.map((item) => {
+                    const ItemIcon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        className={`settings-nav-item${group === item.id ? ' is-active' : ''}`}
+                        title={item.description}
+                        onClick={() => setGroup(item.id)}
+                      >
+                        <ItemIcon size={15} />
+                        <span className="settings-nav-text">
+                          <span className="settings-nav-label">{item.label}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </Fragment>
+              );
+            })
+          )}
         </nav>
         <div className="settings-page-content" ref={contentRef}>
           <SettingsPanel group={group} onDirtyChange={setDirty} onOpenSubtitles={() => void openSubtitles()} />

@@ -7,6 +7,7 @@ import {
   Table, Trash2, Upload, X
 } from 'lucide-react';
 import type { MemoColor, MemoItem, MemoPatch } from '../../../shared/types';
+import { buildObjectLink } from '../../../shared/objectLinks';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MemoAssistantPanel } from './MemoAssistantPanel';
 import type { PanelTab } from './MemoAssistantPanel';
@@ -731,6 +732,21 @@ export function CompanionMemos({ request }: { request?: { at: number; create?: b
           </div>
           <button type="button" className="memo-icon" title="复制这篇笔记" aria-label="复制这篇笔记" onClick={() => void duplicateNote()}>
             <Copy size={15} />
+          </button>
+          <button
+            type="button"
+            className="memo-icon"
+            title="复制笔记内部链接（可粘贴到笔记/对话/任务中互相跳转）"
+            aria-label="复制笔记内部链接"
+            onClick={() => {
+              const link = buildObjectLink('memo', active.id);
+              void navigator.clipboard?.writeText(link).then(
+                () => showNotice('已复制内部链接：' + link),
+                () => showNotice('复制失败')
+              );
+            }}
+          >
+            <LinkIcon size={15} />
           </button>
           <button type="button" className={'memo-icon' + (draft.pinned ? ' is-active' : '')} title={draft.pinned ? '取消置顶' : '置顶'} aria-label={draft.pinned ? '取消置顶' : '置顶'} onClick={() => void togglePin()}>
             {draft.pinned ? <PinOff size={15} /> : <Pin size={15} />}

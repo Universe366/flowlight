@@ -93,7 +93,8 @@ FunctionEnd
   RMDir /r "$LOCALAPPDATA\bsub-desktop-updater"
   RMDir /r "$INSTDIR\data\.tmp"
 
-  ${If} $DeleteAppData == "1"
+  ; 静默卸载/未经过自定义页时 $DeleteAppData 为空：按默认彻底清理处理；只有显式取消勾选（"0"）才保留数据。
+  ${If} $DeleteAppData != "0"
     ; 中转站自定义副本目录指针（data\transfer\storage.txt）与分类存储自定义路径列表。
     IfFileExists "$INSTDIR\data\transfer\storage.txt" 0 bsubNoTransferPtr
       FileOpen $0 "$INSTDIR\data\transfer\storage.txt" r

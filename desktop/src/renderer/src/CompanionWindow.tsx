@@ -895,9 +895,29 @@ export function CompanionWindow() {
     }
   };
 
+  const createTaskFromCurrentPage = async () => {
+    const result = await window.bsub.companionPageContext?.(false);
+    if (!result?.ok || !result.data) {
+      flash('先在「网页」里打开一个页面');
+      return;
+    }
+    const title = (result.data.title || hostOf(result.data.url) || '当前网页').trim().slice(0, 90);
+    const now = Date.now();
+    const created = await window.bsub.agendaCreate?.({
+      kind: 'task',
+      title: '查看：' + title,
+      startAt: now,
+      endAt: now + 30 * 60 * 1000,
+      leadMinutes: 0
+    });
+    if (created?.ok) flash('已创建任务：查看 ' + title);
+    else flash(created && !created.ok ? created.error : '创建任务失败');
+  };
+
   webActionRef.current = (action: string) => {
     if (action === 'ask') void askCurrentPage();
     else if (action === 'save-note') void saveCurrentPageToNote();
+    else if (action === 'create-task') void createTaskFromCurrentPage();
     else if (action === 'copy-url') {
       const url = activeTab?.url;
       if (!url) { flash('当前没有打开的网页'); return; }

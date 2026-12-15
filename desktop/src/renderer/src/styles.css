@@ -9301,6 +9301,55 @@ html[data-density='compact'] .chat-history-row {
   margin-top: 2px;
 }
 
+.settings-search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 2px 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.settings-search-box:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.settings-search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.settings-search-box button {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  place-items: center;
+}
+.settings-search-result {
+  align-items: center;
+}
+.settings-search-group {
+  color: var(--faint);
+  font-size: var(--fs-xs);
+}
+.settings-search-empty {
+  margin: 10px;
+  color: var(--faint);
+  font-size: var(--fs-sm);
+}
+
 .settings-nav-item {
   display: flex;
   align-items: flex-start;

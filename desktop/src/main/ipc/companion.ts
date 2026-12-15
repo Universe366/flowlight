@@ -311,6 +311,7 @@ export function registerCompanionIpc(): void {
     const menu = Menu.buildFromTemplate([
       { label: '问当前页…', click: () => send('ask') },
       { label: '保存当前页到笔记', click: () => send('save-note') },
+      { label: '为当前页创建任务', click: () => send('create-task') },
       { label: '复制当前页链接', click: () => send('copy-url') },
       { label: '在主窗口中打开当前页', click: () => { openActiveCompanionInMain(); } },
       { label: '在外部浏览器打开', click: () => send('open-external') },

@@ -145,3 +145,58 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 export function settingsGroup(id: string): SettingsGroup | undefined {
   return SETTINGS_GROUPS.find((group) => group.id === id);
 }
+
+export interface SettingsSearchItem {
+  id: string;
+  label: string;
+  group: string;
+  keywords: string[];
+}
+
+/**
+ * 设置项注册表：每个可被搜索到的设置项在这里登记所属分组与关键词。
+ * 设置页顶部的搜索框只读这份注册表，不直接硬编码功能名。
+ */
+export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
+  { id: 'default-browser', label: '默认浏览器', group: 'general', keywords: ['default browser', '浏览器注册', 'ShiziHTML'] },
+  { id: 'home-page', label: '主页与启动页', group: 'general', keywords: ['主页', 'home', 'start', '启动'] },
+  { id: 'startup', label: '启动行为', group: 'general', keywords: ['开机启动', '启动', 'random'] },
+  { id: 'proxy', label: '网络代理', group: 'general', keywords: ['proxy', '代理', '网络'] },
+  { id: 'theme', label: '主题与配色', group: 'appearance', keywords: ['theme', 'dark', '配色', '深浅色'] },
+  { id: 'density', label: '界面密度与字号', group: 'appearance', keywords: ['density', 'font', '字号', '紧凑'] },
+  { id: 'tab-layout', label: '标签栏与侧栏布局', group: 'appearance', keywords: ['tab', 'sidebar', '垂直标签', '侧栏'] },
+  { id: 'shortcuts', label: '快捷键与全局热键', group: 'shortcuts', keywords: ['shortcut', 'hotkey', '快捷键', '热键'] },
+  { id: 'search-engine', label: '搜索引擎与地址栏', group: 'browser', keywords: ['search', '地址栏', '搜索引擎'] },
+  { id: 'download-dir', label: '浏览器下载目录', group: 'browser', keywords: ['download', '下载', '保存位置'] },
+  { id: 'site-permissions', label: '站点权限与阅读', group: 'browser', keywords: ['permission', '站点权限', '阅读'] },
+  { id: 'ai-platform', label: 'AI 平台与 API Key', group: 'ai', keywords: ['api key', '模型', 'platform', '服务商'] },
+  { id: 'chat-context', label: '对话上下文', group: 'chat', keywords: ['chat', '上下文', '上下文长度'] },
+  { id: 'prompt-templates', label: '提示词模板', group: 'chat', keywords: ['prompt', '模板', '总结'] },
+  { id: 'web-search', label: '联网检索与网页读取', group: 'aiTools', keywords: ['search', '联网', '读取'] },
+  { id: 'image-generation', label: '图片生成', group: 'aiTools', keywords: ['image', '绘图', '图片'] },
+  { id: 'asr', label: '语音识别（ASR）', group: 'speech', keywords: ['asr', 'whisper', '转录', '语音识别'] },
+  { id: 'tts', label: '文字朗读与语音输入', group: 'speech', keywords: ['tts', '朗读', '语音输入'] },
+  { id: 'ocr', label: 'OCR 与校对', group: 'text', keywords: ['ocr', '识别', '校对', '术语表'] },
+  { id: 'usage-profile', label: '使用方式（随身优先 / 主窗口优先）', group: 'edgeDock', keywords: ['usage', '随身', '贴边', '使用方式'] },
+  { id: 'companion-window', label: '随身窗口与贴边', group: 'edgeDock', keywords: ['companion', '贴边', '停靠', '置顶'] },
+  { id: 'mcp', label: 'MCP 服务与技能', group: 'extensions', keywords: ['mcp', 'skill', '技能', '工具'] },
+  { id: 'plugins', label: '插件、扩展与桥', group: 'integrations', keywords: ['plugin', '扩展', 'bridge', 'agent'] },
+  { id: 'data-dir', label: '数据目录与本地数据库', group: 'data', keywords: ['data', '目录', '数据库', 'library.db'] },
+  { id: 'storage-categories', label: '分类存储位置与清理', group: 'data', keywords: ['存储', '分类', '迁移', '缓存', '清理'] },
+  { id: 'backup-restore', label: '备份与恢复', group: 'data', keywords: ['backup', '备份', '恢复'] },
+  { id: 'updates', label: '版本更新', group: 'about', keywords: ['update', '更新', 'release'] },
+  { id: 'diagnostics', label: '日志与诊断包', group: 'about', keywords: ['log', '诊断', '日志'] }
+];
+
+export function searchSettingsItems(query: string): SettingsSearchItem[] {
+  const needle = String(query || '').trim().toLowerCase();
+  if (!needle) return [];
+  return SETTINGS_SEARCH_ITEMS.filter((item) => {
+    const group = settingsGroup(item.group);
+    return (
+      item.label.toLowerCase().includes(needle) ||
+      item.keywords.some((keyword) => keyword.toLowerCase().includes(needle)) ||
+      (group ? (group.label + ' ' + group.description).toLowerCase().includes(needle) : false)
+    );
+  }).slice(0, 12);
+}

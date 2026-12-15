@@ -40,6 +40,9 @@
 - 对象链接可用：Markdown 与笔记 WYSIWYG 中的 `shizi://memo|agenda|whiteboard|transfer|video|web/...` 链接可点击并在随身/主窗口路由；新增 `companion:open-object-link`；
 - 白板大文件：图片改为保存到 memo-assets 文件（shizi-memo://），旧 data URL 在白板打开时自动迁移；JSON/SVG/PNG 导出时按需嵌入图片；
 - 设计 Token：品牌色 `--brand` 从旧粉色改为海盐青并同步深色主题；
+- 设置项注册表与搜索：新增 `SETTINGS_SEARCH_ITEMS`（按分组/关键词登记设置项），设置页顶部支持搜索并跳转分组；
+- 功能联动：网页菜单新增「为当前页创建任务」；笔记工具栏可复制笔记内部链接（shizi://memo/<id>）；
+- 卸载器：静默卸载/未经过自定义页时按默认彻底清理处理，只有显式取消勾选才保留数据；
 - 验证：npm run check（230 文件 / 1247 用例，1 跳过）、npm run build、npm run smoke、npm run pack；
 ### 0.235.0（2026-12-15，分类存储位置 / 旧运行时归位 / 存储管理界面）
 
