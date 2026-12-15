@@ -44,14 +44,39 @@ namespace FlowlightInstallerUi
             var name = asm.GetManifestResourceNames()
                 .FirstOrDefault(n => n.EndsWith("flowlight-nsis.exe", StringComparison.OrdinalIgnoreCase));
             if (name == null) throw new InvalidOperationException("安装器资源缺失");
-            var temp = Path.Combine(Path.GetTempPath(), "flowlight-setup-" + Guid.NewGuid().ToString("N") + ".exe");
-            using (var input = asm.GetManifestResourceStream(name))
-            using (var output = File.Create(temp))
+            string exeDir = null;
+            try { exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location); } catch { }
+            var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            // 某些安全策略会阻止从 %TEMP% 直接运行可执行文件（表现为“访问被拒绝”），
+            // 优先释放到当前用户自己的 AppData，其次安装器所在目录，最后才回退系统临时目录。
+            var dirs = new[]
             {
-                if (input == null) throw new InvalidOperationException("安装器资源无法读取");
-                input.CopyTo(output);
+                string.IsNullOrEmpty(local) ? null : Path.Combine(local, "Flowlight", "installer-temp"),
+                exeDir,
+                Path.GetTempPath()
+            };
+            Exception lastError = null;
+            foreach (var dir in dirs)
+            {
+                if (string.IsNullOrWhiteSpace(dir)) continue;
+                try
+                {
+                    Directory.CreateDirectory(dir);
+                    var temp = Path.Combine(dir, "flowlight-setup-" + Guid.NewGuid().ToString("N") + ".exe");
+                    using (var input = asm.GetManifestResourceStream(name))
+                    using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                    {
+                        if (input == null) throw new InvalidOperationException("安装器资源无法读取");
+                        input.CopyTo(output);
+                    }
+                    return temp;
+                }
+                catch (Exception ex)
+                {
+                    lastError = ex;
+                }
             }
-            return temp;
+            throw new InvalidOperationException("无法释放安装组件：" + (lastError == null ? "未知错误" : lastError.Message));
         }
 
         internal static string UpdateForwardArgs()
@@ -69,11 +94,38 @@ namespace FlowlightInstallerUi
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             };
-            using (var process = Process.Start(psi))
+            try
             {
-                if (process == null) return 1;
-                process.WaitForExit();
-                return process.ExitCode;
+                using (var process = Process.Start(psi))
+                {
+                    if (process == null) return 1;
+                    process.WaitForExit();
+                    return process.ExitCode;
+                }
+            }
+            catch (Exception first)
+            {
+                // 直接 CreateProcess 被安全软件拦截时，尝试通过 ShellExecute 启动。
+                var shellPsi = new ProcessStartInfo
+                {
+                    FileName = inner,
+                    Arguments = arguments,
+                    UseShellExecute = true,
+                    WindowStyle = ProcessWindowStyle.Hidden
+                };
+                try
+                {
+                    using (var process = Process.Start(shellPsi))
+                    {
+                        if (process == null) return 1;
+                        process.WaitForExit();
+                        return process.ExitCode;
+                    }
+                }
+                catch
+                {
+                    throw new InvalidOperationException("无法启动安装组件：" + first.Message);
+                }
             }
         }
 
@@ -749,6 +801,13 @@ namespace FlowlightInstallerUi
             {
                 _progressPage.Visibility = Visibility.Collapsed;
                 _installPage.Visibility = Visibility.Visible;
+                try
+                {
+                    var logDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Flowlight");
+                    Directory.CreateDirectory(logDir);
+                    File.AppendAllText(Path.Combine(logDir, "installer.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + ex.ToString() + Environment.NewLine);
+                }
+                catch { }
                 MessageBox.Show(this, "安装没有完成：" + ex.Message, "流光安装", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

@@ -1,3 +1,13 @@
+## 0.243.4（2026-12-16）
+
+### 修复界面安装器从 Temp 运行安装组件被拒绝访问
+
+- **原因**：界面安装器把内嵌的 NSIS 安装组件释放到 `%TEMP%\flowlight-setup-*.exe` 再启动；部分机器的安全策略/杀毒软件会阻止从 Temp 运行可执行文件，表现为弹窗“安装没有完成：对路径 …Temp\flowlight-setup-….exe 的访问被拒绝”，与程序是否正在运行无关；
+- **修复**：安装组件优先释放到 `%LOCALAPPDATA%\Flowlight\installer-temp`，失败再依次回退到安装器所在目录和系统 Temp；`Process.Start` 被拦截时尝试通过 ShellExecute 启动；安装失败时把完整异常写入 `%LOCALAPPDATA%\Flowlight\installer.log` 便于诊断；
+- 保留 0.243.3 的“自动关闭运行中的程序并继续安装”选项；
+- 验证：WPF 界面安装器重新编译成功；`npm run check`、`npm run build`、`npm run smoke`；
+- 未验证：报错机器上的真实安装复测（需用户在本机运行 0.243.4 安装包确认）；如仍失败，可查看 `%LOCALAPPDATA%\Flowlight\installer.log`。
+
 ## 0.243.3（2026-12-16）
 
 ### 安装器支持一键关闭运行中的程序并继续安装
