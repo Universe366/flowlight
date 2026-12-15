@@ -466,7 +466,7 @@ export class EdgeDock {
       #s{width:${ICON_SIZE}px;height:${ICON_SIZE}px;display:grid;place-items:center;
         transform:translate(var(--ox,0px),var(--oy,0px))}
       #b{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
-        background:${this.options.iconDataUrl ? 'transparent' : 'linear-gradient(145deg,#2f7f97,#22637a)'};color:#fff;
+        background:${this.options.iconDataUrl ? 'transparent' : 'linear-gradient(145deg,#3568ff,#7c5cff)'};color:#fff;
         font:700 17px/1 'Microsoft YaHei',sans-serif;
         box-shadow:0 4px 12px rgba(0,0,0,.22);transition:transform .12s ease}
       #b:hover{transform:scale(1.08)}

@@ -155,7 +155,7 @@ async function step(name, fn) {
   console.log(`PASS  ${name}${detail ? `  -> ${detail}` : ''}  (${Date.now() - started}ms)`);
 }
 
-const SMOKE_TITLE = '冒烟自检 · 拾字';
+const SMOKE_TITLE = '冒烟自检 · 流光';
 const ingestPayload = {
   info: {
     kind: 'video',
@@ -183,7 +183,7 @@ const ingestPayload = {
     source: 'smoke'
   },
   lines: [
-    { start: 0, end: 1.5, text: '拾字自检第一句' },
+    { start: 0, end: 1.5, text: '流光自检第一句' },
     { start: 1.5, end: 3, text: '第二句包含关键词' },
     { start: 3, end: 4, text: '第三句结束' }
   ]
@@ -207,10 +207,10 @@ try {
       title = String(await evaluate(ws, 'document.title'));
       api = String(await evaluate(ws, 'typeof window.bsub'));
       const ready = String(await evaluate(ws, 'document.readyState'));
-      if (title === '拾字' && api === 'object' && ready === 'complete') break;
+      if (title === '流光' && api === 'object' && ready === 'complete') break;
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
-    if (title !== '拾字') throw new Error(`窗口标题异常：${title}`);
+    if (title !== '流光') throw new Error(`窗口标题异常：${title}`);
     if (api !== 'object') throw new Error('preload API 未注入');
     // 首启向导是 renderer 全屏浮层；后续步骤按真实使用完成它，
     // 否则网页视图会被（正确地）隐藏，悬停预览拿不到截图。
@@ -1069,7 +1069,7 @@ try {
   });
 
   ws.close();
-  console.log(`SMOKE OK title=拾字 version=${pkg.version} tabs=${state.tabCount}`);
+  console.log(`SMOKE OK title=流光 version=${pkg.version} tabs=${state.tabCount}`);
   console.log(`E2E OK ${passed.length}/${passed.length} ${passed.join(' / ')}`);
   stop();
   process.exit(0);

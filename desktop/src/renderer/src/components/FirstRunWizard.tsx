@@ -39,7 +39,7 @@ export function FirstRunWizard({
     },
     {
       icon: <PanelRight size={22} />,
-      title: '你主要怎么用拾字？',
+      title: '你主要怎么用流光？',
       body: (
         <>
           <p>选一个重心，之后随时可以在设置里改。</p>

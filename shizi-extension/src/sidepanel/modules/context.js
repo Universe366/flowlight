@@ -299,7 +299,7 @@ export async function translateSubtitles(targetLang, opts = {}) {
           continue;
         } catch (err) {
           desktopBroken = true;
-          console.warn('[拾字] 桌面端翻译失败，回退本地', err && err.message);
+          console.warn('[流光] 桌面端翻译失败，回退本地', err && err.message);
         }
       }
       const payload = slice.map((l, i) => ({ i: start + i, text: String(l.text || '') }));
@@ -690,7 +690,7 @@ export async function optimizeWithAi(opts = {}) {
           .filter((item) => item.wrong && item.right && item.wrong !== item.right);
         rawText = JSON.stringify({ corrections: mapped });
       } catch (err) {
-        console.warn('[拾字] 桌面端校对失败，回退本地', err && err.message);
+        console.warn('[流光] 桌面端校对失败，回退本地', err && err.message);
       }
     }
     if (!rawText) {
@@ -948,7 +948,7 @@ export async function exportSubtitles(overrides = {}) {
       }
     } catch (err) {
       // 桌面端导出失败不能让用户拿不到文件：静默回退本地实现。
-      console.warn('[拾字] 桌面端导出失败，回退本地', err && err.message);
+      console.warn('[流光] 桌面端导出失败，回退本地', err && err.message);
     }
   }
 

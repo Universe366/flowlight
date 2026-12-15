@@ -139,7 +139,7 @@ const WHEEL_PALETTE_VARS = [
   "--group-yellow"
 ];
 const WHEEL_FALLBACK = [
-  "#22637a",
+  "#4f5bff",
   "#d94f7d",
   "#2f7d5a",
   "#a66a17",
@@ -469,7 +469,7 @@ function readWheelTheme(): WheelTheme {
     surface: cssVariable(styles, "--surface", "#ffffff"),
     text: cssVariable(styles, "--text", "#1b1c19"),
     border: cssVariable(styles, "--border", "#e7e4dc"),
-    accent: cssVariable(styles, "--accent", "#22637a")
+    accent: cssVariable(styles, "--accent", "#4f5bff")
   };
 }
 

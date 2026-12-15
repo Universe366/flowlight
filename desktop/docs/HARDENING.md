@@ -38,7 +38,7 @@
 | 书签 | 地址栏星标点击 | 图标变为 `is-active`，书签列表 +1 |
 | 历史/标签面板 | 地址栏菜单、`Ctrl+Shift+A` | 面板打开，行数正确 |
 | 会话恢复 | 关闭后重启同一 profile | 恢复 example.com 标签并激活 |
-| 显示名 | 窗口标题 | `拾字` |
+| 显示名 | 窗口标题 | `流光` |
 | 网页总结入库 | 对话面板点「总结本页」 | 提示已存入，库中出现「Example Domain」，含总结、无字幕轨 |
 | 下载落盘 | 本地 HTTP 返回 attachment，`BSUB_DOWNLOAD_DIR` 自动保存 | 记录 `completed` 5/5 字节，文件存在 |
 | 本地音频导入 | 2 秒 wav + mock ASR + `BSUB_LOCAL_MEDIA` | 任务 done「已入库 1 行字幕」，库中出现 `file://` 条目 |
@@ -48,7 +48,7 @@
 | userData 迁移 | 旧 `bsub-desktop` 放入 settings/library/Network 后启动 | 复制到 `shizi`，旧目录保留；空旧目录返回 failed |
 | items 类型 | 入库后读详情 | B 站 `kind=video/source=bilibili`，网页 `kind=page/source=example.com` |
 | 长文筛选 | 30 段无关内容 + 末段关键词 | 选中末段并保留开头，长度不超预算 |
-| 桌面冒烟 | `npm run smoke` | `SMOKE OK title=拾字 version=0.37.2 tabs=1` |
+| 桌面冒烟 | `npm run smoke` | `SMOKE OK title=流光 version=0.37.2 tabs=1` |
 | 清除浏览数据 | 设置里执行 | 返回 `cleared:true`，Cookie/缓存被清空 |
 | 播客导入 | 本地 RSS + wav + mock ASR | 预览 1 集，导入任务 done「已入库 1 行字幕」，库条目链接指向单集页 |
 | YouTube 解析 | json3 / timedtext XML 固定样本 | 53 个用例通过；本机网络无法访问 YouTube，未做真实页面联调 |
@@ -68,9 +68,9 @@
 
 | 产物 | 结果 |
 |---|---|
-| `release/win-unpacked/` | 已重建，可启动；`拾字.exe`、窗口标题「拾字」，CSP 下 UI 正常 |
+| `release/win-unpacked/` | 已重建，可启动；`流光.exe`、窗口标题「流光」，CSP 下 UI 正常 |
 | `release/shizi-setup-0.37.2.exe` | 已生成（NSIS，未签名） |
-| `release/shizi-0.37.2-win-x64-green.zip` | 已生成，含 `拾字.exe` 与 README.txt |
+| `release/shizi-0.37.2-win-x64-green.zip` | 已生成，含 `流光.exe` 与 README.txt |
 | `release/latest.yml` | version 0.37.2，指向 setup 0.37.2 |
 
 ## 4. 已知取舍

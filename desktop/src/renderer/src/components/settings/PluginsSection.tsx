@@ -263,7 +263,7 @@ export function PluginsSection() {
               <div className="ext-path">{entry.description || entry.id}</div>
               {entry.tags.length > 0 && <div className="ext-path">{entry.tags.join(' · ')}</div>}
               {entry.minAppVersion && (
-                <div className="ext-path">需要拾字 ≥ {entry.minAppVersion}</div>
+                <div className="ext-path">需要流光 ≥ {entry.minAppVersion}</div>
               )}
               {!entry.compatible && (
                 <div className="settings-hint settings-error">当前版本过低，无法安装</div>

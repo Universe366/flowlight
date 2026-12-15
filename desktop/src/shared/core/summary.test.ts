@@ -41,10 +41,10 @@ describe('shared summary core', () => {
     const built = buildSummaryPrompt({
       info: { title: '测试', duration: 61, url: 'https://example.com' },
       promptText: '总结模板',
-      glossary: [{ from: '拾字', to: '拾字', note: '产品名' }]
+      glossary: [{ from: '流光', to: '流光', note: '产品名' }]
     });
     expect(built.system).toContain('总结模板');
-    expect(built.system).toContain('拾字（产品名）');
+    expect(built.system).toContain('流光（产品名）');
     expect(built.user).toContain('视频标题：测试');
     expect(built.user).toContain('视频时长：1:01');
   });

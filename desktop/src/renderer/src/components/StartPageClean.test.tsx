@@ -80,9 +80,9 @@ describe('StartPageClean', () => {
     await screen.findByText('B 站');
 
     const input = screen.getByPlaceholderText('搜索，或输入网址') as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '拾字' } });
+    fireEvent.change(input, { target: { value: '流光' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(onNavigate).toHaveBeenCalledWith('https://www.bing.com/search?q=%E6%8B%BE%E5%AD%97');
+    expect(onNavigate).toHaveBeenCalledWith('https://www.bing.com/search?q=%E6%B5%81%E5%85%89');
   });
 
   it('设置抽屉可以打开，分组可筛选', async () => {

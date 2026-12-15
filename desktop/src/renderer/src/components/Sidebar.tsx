@@ -378,7 +378,7 @@ export function Sidebar({
     .map((id) => navEntries.find((entry) => entry.id === id))
     .filter((entry): entry is (typeof navEntries)[number] => Boolean(entry));
 
-  const pageTitle = activeTab?.title?.trim() || '拾字';
+  const pageTitle = activeTab?.title?.trim() || '流光';
   let pageHost = '';
   try {
     pageHost = activeTab?.url ? new URL(activeTab.url).hostname.replace(/^www\./, '') : '';

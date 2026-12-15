@@ -114,7 +114,7 @@ electron-builder 会给应用 exe、安装包、卸载器签名。
 
 ```powershell
 signtool verify /pa /v release\shizi-setup-0.161.0.exe
-signtool verify /pa /v release\win-unpacked\拾字.exe
+signtool verify /pa /v release\win-unpacked\流光.exe
 ```
 
 - 两个都必须有有效签名；

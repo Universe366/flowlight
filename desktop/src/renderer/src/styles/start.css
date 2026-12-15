@@ -3102,7 +3102,7 @@
   }
 
   .start-tabs::before {
-    content: '拾字 · SPACE';
+    content: '流光 · SPACE';
     padding: 4px 10px 12px;
     color: var(--start-faint);
     font-size: 10px;
@@ -3513,7 +3513,7 @@
 }
 
 .start-sidebar .start-tabs::before {
-  content: '拾字 · SPACE';
+  content: '流光 · SPACE';
   padding: 4px 10px 12px;
   color: var(--start-faint);
   font-size: 10px;

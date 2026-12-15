@@ -640,7 +640,7 @@ app
           try {
             const foreground = await foregroundFullscreen();
             externalFullscreen =
-              foreground.fullscreen && !/electron|拾字|shizi/i.test(foreground.process);
+              foreground.fullscreen && !/electron|流光|拾字|shizi/i.test(foreground.process);
           } catch {
             externalFullscreen = false;
           }

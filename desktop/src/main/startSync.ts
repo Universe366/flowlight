@@ -16,7 +16,7 @@ function syncFile(folder: string): string {
 
 export function pushStartData(folder: string, payload: unknown): { path: string } {
   if (!payload || typeof payload !== 'object' || (payload as { app?: string }).app !== 'shizi-start') {
-    throw new Error('不是拾字起始页的数据');
+    throw new Error('不是流光起始页的数据');
   }
   const file = syncFile(folder);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -28,7 +28,7 @@ export function pullStartData(folder: string): { data: unknown; path: string } {
   const file = syncFile(folder);
   const raw = JSON.parse(fs.readFileSync(file, 'utf8')) as unknown;
   if (!raw || typeof raw !== 'object' || (raw as { app?: string }).app !== 'shizi-start') {
-    throw new Error('同步文件不是拾字起始页数据');
+    throw new Error('同步文件不是流光起始页数据');
   }
   return { data: raw, path: file };
 }

@@ -1,6 +1,6 @@
 # 仓库地图（给人看的）
 
-> 当前产品名：**拾字 / Shizi**。桌面端 0.231.0，插件 2.20.16。
+> 当前产品名：**流光 / Shizi**。桌面端 0.231.0，插件 2.20.16。
 > 先看这一页，再决定去读哪份文档，不要从 5 万行历史记录开始。
 
 ## 顶层目录
@@ -89,7 +89,7 @@ shizi-extension/
 | 最近改了什么、怎么验收 | `desktop/docs/HARDENING.md` |
 | 插件和桌面怎么通信 / 怎么对齐 | `desktop/docs/BRIDGE.md`、`docs/EXTENSION-DESKTOP-ALIGNMENT.md` |
 | 写应用插件 / 装浏览器扩展 | `desktop/docs/PLUGINS.md` |
-| 让外部 Agent 操作拾字 | `desktop/docs/AGENT-API.md` |
+| 让外部 Agent 操作流光 | `desktop/docs/AGENT-API.md` |
 | 插件与桌面目前还有哪些差异 | `docs/archive/EXTENSION-PARITY-0.162.md`（历史，仅追溯） |
 | 出故障先看哪里 | `docs/TROUBLESHOOTING.md` |
 | 插件重构历史计划 | `docs/archive/EXTENSION-REFACTOR-PLAN-0.162.md`（仅追溯） |
@@ -120,7 +120,7 @@ shizi-extension/
 1. **不提交发布产物**：zip/exe/latest.yml 由 CI 生成，根目录 `*.zip` 已被忽略。
 2. **文档分“当前/历史”**：过期验收记录移到 `desktop/docs/archive/`，不要混在现行文档里。
 3. **一次性探针不进主目录**：需要保留的 mock 放 `desktop/scripts/mocks/`，其余用完删除。
-4. **品牌标识**：显示名「拾字」；`appId=com.shizi.desktop`；仓库 `Universe366/shizi`；
+4. **品牌标识**：显示名「流光」；`appId=com.shizi.desktop`；仓库 `Universe366/shizi`；
    扩展目录 `shizi-extension/`。旧 `bsub-desktop` 只允许出现在数据迁移兼容代码/文档中。
 5. **改完跑**：`cd desktop && npm run typecheck && npm run lint && npm test && npm run smoke`；
    插件改完跑 `cd verify && node bundle.js && node panel-test.js`。

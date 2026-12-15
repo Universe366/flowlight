@@ -50,13 +50,13 @@ export function CloseDialog({
         if (event.target === event.currentTarget) choose('cancel');
       }}
     >
-      <div className="confirm-card close-card" role="dialog" aria-modal="true" aria-label="关闭拾字">
+      <div className="confirm-card close-card" role="dialog" aria-modal="true" aria-label="关闭流光">
         <div className="close-card-head">
           <span className="close-card-icon">
             <X size={16} />
           </span>
           <div>
-            <div className="confirm-title">要关闭拾字吗？</div>
+            <div className="confirm-title">要关闭流光吗？</div>
             <div className="confirm-desc">最小化后会留在系统托盘，随时可以点图标回来。</div>
           </div>
         </div>

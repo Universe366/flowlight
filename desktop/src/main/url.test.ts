@@ -41,8 +41,8 @@ describe('normalizeUrl', () => {
 
   it('自定义模板替换 {q}，缺 {q} 时退回必应', () => {
     expect(
-      normalizeUrl('拾字', { engine: 'custom', customUrl: 'https://s.example/?q={q}&lang=zh' })
-    ).toBe('https://s.example/?q=%E6%8B%BE%E5%AD%97&lang=zh');
+      normalizeUrl('流光', { engine: 'custom', customUrl: 'https://s.example/?q={q}&lang=zh' })
+    ).toBe('https://s.example/?q=%E6%B5%81%E5%85%89&lang=zh');
     expect(normalizeUrl('abc', { engine: 'custom', customUrl: 'https://s.example/' })).toBe(
       'https://www.bing.com/search?q=abc'
     );

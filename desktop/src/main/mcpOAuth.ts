@@ -151,7 +151,7 @@ export async function authorizeMcpServer(server: McpServer): Promise<McpOAuth> {
         reject(new Error('授权回调 state/code 无效'));
         return;
       }
-      response.end('<h3>授权完成</h3><p>可以关闭这个窗口，回到拾字。</p>');
+      response.end('<h3>授权完成</h3><p>可以关闭这个窗口，回到流光。</p>');
       clearTimeout(timer);
       callbackServer.close();
       resolve(code);

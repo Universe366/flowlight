@@ -558,7 +558,7 @@ SettingsPage.tsx            左导航 8 组、页头、TOC
 ### 13.7 首用与显示名
 
 - 空库提供「粘贴链接 → 导入并总结」入口，直接打开导入弹窗并勾选总结；
-- 显示名统一到 `src/shared/brand.ts`（当前工作名「拾字」）；
+- 显示名统一到 `src/shared/brand.ts`（当前工作名「流光」）；
 - 技术标识（appId / userData / 安装包名）暂不改变，避免打断更新，详见 [`archive/REBRAND.md`](archive/REBRAND.md)。
 
 ### 13.8 网页总结入库

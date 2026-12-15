@@ -49,7 +49,7 @@ function reset() {
 function options(overrides: Record<string, unknown> = {}) {
   return {
     iconPath: 'C:/app/tray.png',
-    tooltip: '拾字',
+    tooltip: '流光',
     onShow: vi.fn(),
     onQuit: vi.fn(),
     ...overrides
@@ -63,7 +63,7 @@ describe('createTray', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const onShow = vi.fn();
     const onQuit = vi.fn();
-    expect(createTray({ iconPath: null, tooltip: '拾字', onShow, onQuit })).toBeNull();
+    expect(createTray({ iconPath: null, tooltip: '流光', onShow, onQuit })).toBeNull();
     expect(mocks.trays).toHaveLength(0);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
@@ -74,7 +74,7 @@ describe('createTray', () => {
     expect(mocks.createFromPath).toHaveBeenCalledWith('C:/app/tray.png');
     expect(mocks.resize).toHaveBeenCalledWith({ width: 16, height: 16 });
     expect(tray).toBe(mocks.trays[0]);
-    expect(mocks.trays[0].tooltip).toBe('拾字');
+    expect(mocks.trays[0].tooltip).toBe('流光');
   });
 
   it('菜单包含显示/隐藏、退出，并触发回调', () => {

@@ -51,7 +51,7 @@ export function TitleBar({
       }}
     >
       <img className="app-titlebar-logo" src={appIcon} alt="" draggable={false} />
-      <span className="app-titlebar-name">拾字</span>
+      <span className="app-titlebar-name">流光</span>
       <span className="app-titlebar-spacer" />
       <div className="app-titlebar-actions">
         <button

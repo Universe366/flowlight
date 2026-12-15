@@ -221,7 +221,7 @@ export function registerCompanionIpc(): void {
         label: '快捷键说明',
         click: () => showShortcutHelp()
       },
-      { label: '退出拾字', click: () => app.quit() }
+      { label: '退出流光', click: () => app.quit() }
     ]);
     menu.popup({ window: win || undefined });
     return ok(true);

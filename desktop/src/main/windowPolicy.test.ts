@@ -133,15 +133,15 @@ describe('startupTarget', () => {
 
 describe('launchUrlFromArgv', () => {
   it('取命令行里的 http(s) 链接', () => {
-    expect(launchUrlFromArgv(['C:\\拾字\\拾字.exe', 'https://www.bilibili.com/video/BV1xx'])).toBe(
+    expect(launchUrlFromArgv(['C:\\流光\\流光.exe', 'https://www.bilibili.com/video/BV1xx'])).toBe(
       'https://www.bilibili.com/video/BV1xx'
     );
     expect(launchUrlFromArgv(['electron', '.', 'http://example.com/a'])).toBe('http://example.com/a');
   });
 
   it('没有链接或只有开关时返回空串', () => {
-    expect(launchUrlFromArgv(['C:\\拾字\\拾字.exe'])).toBe('');
-    expect(launchUrlFromArgv(['C:\\拾字\\拾字.exe', '--lang=zh-CN'])).toBe('');
+    expect(launchUrlFromArgv(['C:\\流光\\流光.exe'])).toBe('');
+    expect(launchUrlFromArgv(['C:\\流光\\流光.exe', '--lang=zh-CN'])).toBe('');
     expect(launchUrlFromArgv([])).toBe('');
   });
 

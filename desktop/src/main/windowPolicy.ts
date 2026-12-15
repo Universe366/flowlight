@@ -91,7 +91,7 @@ export function resolveStartUrl(env: NodeJS.ProcessEnv = process.env): string {
 
 /**
  * 冷启动时从命令行取要打开的链接：设为默认浏览器后，系统会用
- * `"拾字.exe" "https://…"` 启动；只认 http(s)，忽略入口脚本与开关。
+ * `"流光.exe" "https://…"` 启动；只认 http(s)，忽略入口脚本与开关。
  */
 export function launchUrlFromArgv(argv: readonly string[]): string {
   for (const arg of argv) {

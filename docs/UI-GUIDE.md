@@ -363,7 +363,7 @@ start-footnote   操作提示、导入导出设置
 - 缩放：Ctrl + `+`/`-`/`0` 只更新地址栏百分比并做轻微脉冲，不再隐藏网页/截快照；点击百分比按钮弹出**Overlay Host 缩放面板**（放大/缩小/重置/常用比例），面板在独立透明子窗口里，直接盖在 WebContentsView 上方，不隐藏网页；Overlay 加载失败时回退原生菜单。侧栏网页激活时记录为缩放目标，主标签页/侧栏网页按最近焦点路由；缩放按 hostname 写入 `general.siteZoom`，新开同站点标签自动恢复，设置 → 外观 → 站点缩放里可单独/全部清除。
 - 网页倍速角标：默认在右下角，**可拖动**；位置按站点存在页面 `localStorage`，窗口缩放/全屏会自动夹回可视区。右侧 `×` 可关闭，隐藏状态按站点记住；设置里重新开启倍速角标会重置。
 - 窗口置顶：自绘标题栏最右侧 Pin 按钮，位于最小化左边；写入 `general.alwaysOnTop`，重启后保留；按钮显示以 `win.isAlwaysOnTop()` 为准。
-- 窗口标题栏：Windows 下 `titleBarStyle:'hidden'`，由 `TitleBar.tsx` 自绘 logo、拾字、置顶、最小化、最大化/还原、关闭；整条标题栏为拖动区，按钮为 no-drag。
+- 窗口标题栏：Windows 下 `titleBarStyle:'hidden'`，由 `TitleBar.tsx` 自绘 logo、流光、置顶、最小化、最大化/还原、关闭；整条标题栏为拖动区，按钮为 no-drag。
 - 地址栏菜单新增「添加到侧栏网页」和「收藏到起始页」；顶部「收藏到起始页」按钮按 URL 去重，成功后短暂高亮，起始页下次打开即可看到。
 - 侧栏网页工具条：后退/前进/刷新/地址栏/缩小/比例/放大/查找/在标签页打开；地址栏回车跳转，导航/标题/缩放/查找与加载状态实时同步，加载失败显示原因和「重试」，原生视图从工具条下方开始量取。
 - 侧栏网页入口支持拖动排序（写入 `sidebarPages`）；侧栏网页里的 `target=_blank` / `window.open` 不再弹独立小窗，统一在主窗口新标签打开，右键链接也可选择「在标签页打开链接」。
@@ -385,7 +385,7 @@ start-footnote   操作提示、导入导出设置
 - 书签迁移：书签中心底部「导入 HTML / 导出 HTML」，格式与 Chrome / Edge 的 bookmarks.html 互通，导入保留文件夹。
 - 站点信息：地址栏左端锁 / 地球图标，显示 host 与 HTTPS / HTTP 状态，可只清除该站点的 Cookie 与存储，或跳到站点权限设置。
 - 页面输出：Ctrl+P 打印当前页；命令面板「另存为 PDF」把当前页存成 PDF（文件名默认取页面标题）。
-- 设置 → 通用 → 默认浏览器：先把拾字登记进系统「默认应用」（StartMenuInternet + Capabilities + RegisteredApplications + ProgId），再打开系统设置；Win11 直达拾字页面（`registeredAppUser`），Win10 打开总页面。
+- 设置 → 通用 → 默认浏览器：先把流光登记进系统「默认应用」（StartMenuInternet + Capabilities + RegisteredApplications + ProgId），再打开系统设置；Win11 直达流光页面（`registeredAppUser`），Win10 打开总页面。
 - 默认状态读 `UrlAssociationshttp|httpsUserChoice`，显示系统当前默认浏览器（Edge / Chrome …），不再用会误报的 `isDefaultProtocolClient`；从系统设置回来后窗口获得焦点即自动刷新。
 - 设为默认浏览器后，冷启动（`process.argv`）与二次启动（`second-instance`）都会打开传入的链接；登记逻辑集中在 `main/defaultBrowser.ts`。
 - URL 展示：`shared/url.ts` 的 `compactUrl()`（去协议、`www.`、末尾斜杠；保留 query，去掉 hash）。

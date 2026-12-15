@@ -1,7 +1,7 @@
-# 拾字 / Shizi
+# 流光 / Shizi
 
 <div align="center">
-  <img src="docs/banner.png" alt="拾字" width="100%" />
+  <img src="docs/banner.png" alt="流光" width="100%" />
   <p><b>B 站字幕 → 语音转录 → AI 笔记 → 本地库。</b></p>
   <p>浏览器插件 + Windows 桌面端；本地优先，数据留在自己电脑。</p>
 </div>
@@ -29,11 +29,11 @@
 
 > 非官方项目，与哔哩哔哩无关联。自有代码 MIT；内置 FFmpeg core 按 GPL 分发，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-当前版本：**桌面 0.238.0 / 插件 2.20.17**。
+当前版本：**桌面 0.239.0 / 插件 2.20.18**。
 
 ## 为什么做这个
 
-B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理成一份能用的笔记通常要来回切换工具。拾字把它们收进一个地方：
+B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理成一份能用的笔记通常要来回切换工具。流光把它们收进一个地方：
 
 - 有官方字幕就直接抓，没有就**语音转录**；
 - 转写后可以 AI 校对、翻译、断句、生成章节和总结；
@@ -45,8 +45,8 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 ### 桌面端（推荐）
 
 1. 从 [Releases](https://github.com/Universe366/shizi/releases) 下载：
-   - 安装版 `shizi-setup-0.238.0.exe`
-   - 绿色版 `shizi-0.238.0-win-x64-green.zip`
+   - 安装版 `liuguang-setup-0.239.0.exe`
+   - 绿色版 `liuguang-0.239.0-win-x64-green.zip`
 2. 打开「设置 → AI 与模型」：选择平台、填写 Base URL、模型和 API Key，点「测试连接」。
 3. 打开 B 站视频，在侧栏抓字幕、总结、对话；没有字幕就点「转写」。
 
@@ -54,9 +54,9 @@ B 站视频的字幕、音轨、评论和简介散在不同接口里，想整理
 
 ### 浏览器插件
 
-1. 下载 `shizi-extension-v2.20.17.zip` 并解压。
+1. 下载 `liuguang-extension-v2.20.18.zip` 并解压。
 2. Chrome / Edge 打开 `chrome://extensions`，开启「开发者模式」→「加载已解压的扩展程序」。
-3. 打开 B 站视频，右侧出现「拾字」面板；设置都在侧边栏完成。
+3. 打开 B 站视频，右侧出现「流光」面板；设置都在侧边栏完成。
 
 ### 插件 + 桌面一起用
 
@@ -259,8 +259,8 @@ shizi-extension/
 
 ## 版本
 
-- 桌面端：**0.238.0**（2026-12-15）
-- 插件：**2.20.17**
+- 桌面端：**0.239.0**（2026-12-15）
+- 插件：**2.20.18**
 - 变更记录：[desktop/CHANGELOG.md](desktop/CHANGELOG.md)、[shizi-extension/CHANGELOG.md](shizi-extension/CHANGELOG.md)
 
 ## License

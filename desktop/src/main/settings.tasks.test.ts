@@ -178,16 +178,19 @@ describe('任务槽位 / 用量设置', () => {
     settings.general.customCss = '';
     saveSettings(settings);
     const fallback = loadSettings();
-    expect(fallback.general.accentColor).toBe('#22637a');
+    expect(fallback.general.accentColor).toBe('#4f5bff');
     expect(fallback.general.customCss).toBe('');
   });
 
-  it('外观：旧默认海盐蓝迁移到新默认', () => {
+  it('外观：旧默认海盐蓝与暖纸青绿迁移到流光默认', () => {
     const settings = loadSettings();
     settings.general.accentColor = '#4f6f8f';
     settings.general.colorScheme = 'custom';
     saveSettings(settings);
-    expect(loadSettings().general.accentColor).toBe('#22637a');
+    expect(loadSettings().general.accentColor).toBe('#4f5bff');
+    settings.general.accentColor = '#22637a';
+    saveSettings(settings);
+    expect(loadSettings().general.accentColor).toBe('#4f5bff');
   });
 
   it('删除中间的额外 Key 不会串位', () => {

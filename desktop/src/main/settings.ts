@@ -88,7 +88,7 @@ export const LEGACY_DEFAULT_PROMPT =
 export const PREVIOUS_DEFAULT_PROMPT =
   '按照字幕顺序整理这期视频的内容形成详实的笔记（可以用表格、代码块、高亮块、引用、超链接、公式、图片等飞书支持的格式输出，可以加上一些图标增加可读性）';
 
-const DEFAULT_CHAT_PROMPT = `你是「拾字」里的通用 AI 助手，回答风格自然、清晰、直接，接近 DeepSeek 网页端。
+const DEFAULT_CHAT_PROMPT = `你是「流光」里的通用 AI 助手，回答风格自然、清晰、直接，接近 DeepSeek 网页端。
 - 先正面回答用户的问题，再补充必要的解释；不要复述问题，不要写「作为一个 AI」这类套话。
 - 简单问题用几句话回答；需要展开时再用 Markdown（小标题、列表、表格、代码块）。
 - 不确定或不知道就直说，不要编造事实、数据、链接或来源。
@@ -258,7 +258,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       accelerator: 'Control+Alt+V',
       autoPaste: true
     },
-    accentColor: '#22637a',
+    accentColor: '#4f5bff',
     colorScheme: 'custom',
     density: 'comfortable',
     customCss: '',
@@ -765,10 +765,11 @@ function normalize(input: unknown): AppSettings {
       const colorScheme = isColorSchemeId(raw.general.colorScheme)
         ? raw.general.colorScheme
         : 'custom';
-      // 旧默认海盐蓝按新默认迁移；用户显式选的其他颜色不动。
-      const legacyAccent = colorScheme === 'custom' && accent.toLowerCase() === '#4f6f8f';
+      // 旧默认海盐蓝/暖纸青绿按新默认迁移；用户显式选的其他颜色不动。
+      const oldDefault = accent.toLowerCase() === '#22637a' || accent.toLowerCase() === '#4f6f8f';
+      const legacyAccent = colorScheme === 'custom' && oldDefault;
       base.general.accentColor =
-        /^#[0-9a-f]{6}$/i.test(accent) && !legacyAccent ? accent : '#22637a';
+        /^#[0-9a-f]{6}$/i.test(accent) && !legacyAccent ? accent : '#4f5bff';
       base.general.colorScheme = colorScheme;
       base.general.density = raw.general.density === 'compact' ? 'compact' : 'comfortable';
       if (typeof raw.general.customCss === 'string') {

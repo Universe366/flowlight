@@ -108,7 +108,7 @@
 
 ```json
 {
-  "ok": true, "app": "shizi", "name": "拾字",
+  "ok": true, "app": "shizi", "name": "流光",
   "protocol": 2, "minProtocol": 2,
   "version": "0.161.0",
   "instanceId": "uuid",

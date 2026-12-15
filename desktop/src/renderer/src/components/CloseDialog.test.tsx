@@ -15,14 +15,14 @@ describe('CloseDialog', () => {
   it('显示时通知主进程取消「弹窗没出来」的兜底计时', () => {
     const api = installBsub();
     render(<CloseDialog open onChoose={() => {}} />);
-    expect(screen.getByText('要关闭拾字吗？')).toBeTruthy();
+    expect(screen.getByText('要关闭流光吗？')).toBeTruthy();
     expect(api.closeShown).toHaveBeenCalledTimes(1);
   });
 
   it('关闭状态下不渲染也不通知', () => {
     const api = installBsub();
     render(<CloseDialog open={false} onChoose={() => {}} />);
-    expect(screen.queryByText('要关闭拾字吗？')).toBeNull();
+    expect(screen.queryByText('要关闭流光吗？')).toBeNull();
     expect(api.closeShown).not.toHaveBeenCalled();
   });
 

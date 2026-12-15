@@ -892,7 +892,7 @@ export async function transcribe(
       }
       if (!candidates.length && isDouyin) {
         throw new Error(
-          `没有捕获到这个抖音视频的音频请求（拾字 v${app.getVersion()}）。请先在页面里播放几秒，再点转写；如果已经播放过仍失败，请把这条错误发我。`
+          `没有捕获到这个抖音视频的音频请求（流光 v${app.getVersion()}）。请先在页面里播放几秒，再点转写；如果已经播放过仍失败，请把这条错误发我。`
         );
       }
       // 依次尝试最近捕获的音频/视频直链；过期或某一条 403 时还能换下一条。
@@ -932,7 +932,7 @@ export async function transcribe(
       }
       if (!audio && isDouyin) {
         throw new Error(
-          `音频下载失败（拾字 v${app.getVersion()}）：${mediaFailure.error?.message || '没有可用音频地址'}。请稍后重试；如果持续失败，请把这条错误发我。`,
+          `音频下载失败（流光 v${app.getVersion()}）：${mediaFailure.error?.message || '没有可用音频地址'}。请稍后重试；如果持续失败，请把这条错误发我。`,
           { cause: mediaFailure.error }
         );
       }

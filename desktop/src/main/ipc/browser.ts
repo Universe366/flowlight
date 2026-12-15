@@ -98,7 +98,7 @@ export function registerBrowserIpc(ctx: IpcContext): void {
       const win = new BrowserWindow({
         width: 1280,
         height: 820,
-        title: '拾字 · 独立窗口',
+        title: '流光 · 独立窗口',
         webPreferences: {
           session: session.defaultSession,
           contextIsolation: true,

@@ -1,6 +1,6 @@
 /* ---------- 设计变量 ----------
    全站唯一的颜色 / 字号 / 间距 / 圆角 / 阴影 / 层级来源。
-   2026-12：暖中性色 + 海盐青强调色 + 12/13/14 字号刻度。
+   2026-12：冷中性色 + 流光靛蓝强调色 + 12/13/14 字号刻度。
    约定：组件里不要再写十六进制色值，颜色一律引用这里的语义变量。 */
 
 :root {
@@ -12,26 +12,26 @@
   --font-display: "Segoe UI Variable Display", "Segoe UI", "Microsoft YaHei UI",
     "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
 
-  /* 中性色：偏暖的纸白，避免冷灰的“后台系统”感 */
-  --bg: #f6f5f1;
+  /* 中性色：清冷的现代灰白，配合流光的蓝紫光感 */
+  --bg: #f5f6fb;
   --surface: #ffffff;
-  --surface-2: #f1efe9;
-  --surface-3: #e7e4dc;
+  --surface-2: #eef0f7;
+  --surface-3: #e2e5ef;
   --surface-soft: var(--surface-2);
-  --border: #e7e4dc;
-  --border-strong: #d4d0c5;
-  --text: #1b1c19;
-  --muted: #5b5f59;
-  --faint: #73776f;
+  --border: #e3e6ef;
+  --border-strong: #cdd2e0;
+  --text: #14161d;
+  --muted: #5c6373;
+  --faint: #7c8496;
 
-  /* 品牌色：海盐青（与 2026-12 新图标一致）；只用在图标 / 品牌标 / 极少量记忆点 */
-  --brand: #2a7f86;
-  --brand-soft: #e3f1f2;
+  /* 品牌色：流光紫（与 2026-12 新图标一致）；只用在图标 / 品牌标 / 极少量记忆点 */
+  --brand: #7c5cff;
+  --brand-soft: #efebff;
   --brand-ink: #ffffff;
 
-  /* 强调色：海盐青（默认 custom；配色预设会覆写） */
-  --accent: #22637a;
-  --accent-soft: #e6f1f4;
+  /* 强调色：流光靛蓝（默认 custom；配色预设会覆写） */
+  --accent: #4f5bff;
+  --accent-soft: #eceeff;
   --accent-ink: #ffffff;
   --on-accent: var(--accent-ink);
 
@@ -121,23 +121,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12110f;
-    --surface: #1a1816;
-    --surface-2: #23201d;
-    --surface-3: #2d2925;
-    --border: #332f2a;
-    --border-strong: #464039;
-    --text: #f0ece6;
-    --muted: #b4aca2;
-    --faint: #857d73;
+    --bg: #090c14;
+    --surface: #121622;
+    --surface-2: #1a1f2e;
+    --surface-3: #242b3e;
+    --border: #2a3145;
+    --border-strong: #3c4560;
+    --text: #f2f4fa;
+    --muted: #aeb5c8;
+    --faint: #7f879d;
 
-    --brand: #8ac6da;
-    --brand-soft: #12313a;
-    --brand-ink: #061114;
+    --brand: #b18cff;
+    --brand-soft: #2a2148;
+    --brand-ink: #12091f;
 
-    --accent: #8ac6da;
-    --accent-soft: #12313a;
-    --accent-ink: #061114;
+    --accent: #8f93ff;
+    --accent-soft: #1d2142;
+    --accent-ink: #060714;
     --on-accent: var(--accent-ink);
 
     --ok: #7ec8a3;

@@ -24,7 +24,7 @@ PowerShell：
 
 ### 现象：打包/更新时报 EBUSY 或 app.asar 被占用
 
-先退出正在运行的「拾字」和 release/win-unpacked/拾字.exe，再重新打包或安装。
+先退出正在运行的「流光」和 release/win-unpacked/流光.exe，再重新打包或安装。
 
 ### 现象：绿色版双击没反应
 

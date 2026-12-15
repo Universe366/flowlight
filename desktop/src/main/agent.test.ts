@@ -177,7 +177,7 @@ describe('Agent 网关', () => {
     });
     const result = called.result as { isError: boolean; content: Array<{ text: string }> };
     expect(result.isError).toBe(false);
-    expect(result.content[0].text).toContain('拾字');
+    expect(result.content[0].text).toContain('流光');
   });
 
   it('审计日志落在数据目录', () => {

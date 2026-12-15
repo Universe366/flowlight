@@ -5,7 +5,7 @@
 !include "TextFunc.nsh"
 
 ; 安装目录：浏览/输入一个已存在的父目录后，立刻把输入框补成
-; 「父目录\拾字」，不用等到安装阶段。
+; 「父目录\流光」，不用等到安装阶段。
 ; 目录页默认是「输入变化时校验」，所以 .onVerifyInstDir 能拿到刚选中的目录。
 ; 输入 $R0，输出 $R0：去掉末尾反斜杠，并补上程序文件夹（如果还没有）。
 Function bsubNormalizeDir
@@ -46,10 +46,32 @@ Function .onVerifyInstDir
 bsubVerifyDone:
 FunctionEnd
 
+!macro customWelcomePage
+  Page custom bsubWelcomePageShow
+  Function bsubWelcomePageShow
+    !insertmacro MUI_HEADER_TEXT "安装 流光" "网页、字幕与笔记的随身工作台"
+    nsDialogs::Create 1018
+    Pop $0
+    ${If} $0 == error
+      Abort
+    ${EndIf}
+
+    File /oname=$PLUGINSDIR\liuguang-welcome.bmp "${BUILD_RESOURCES_DIR}\installerWelcome.bmp"
+    ${NSD_CreateBitmap} 0 0 100% 68u ""
+    Pop $0
+    ${NSD_SetImage} $0 "$PLUGINSDIR\liuguang-welcome.bmp" $1
+
+    ${NSD_CreateLabel} 0 76u 100% 40u "点击「下一步」选择安装位置。数据默认保存在安装目录下的 data 文件夹；安装程序不会删除你已有的个人数据，也不会改动原有设置。"
+    Pop $0
+
+    nsDialogs::Show
+  FunctionEnd
+!macroend
+
 !macro customUnWelcomePage
   Var DeleteAppData
   Function un.bsubDeleteDataPageShow
-    !insertmacro MUI_HEADER_TEXT "卸载 拾字" "选择是否保留本地数据"
+    !insertmacro MUI_HEADER_TEXT "卸载 流光" "选择是否保留本地数据"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
@@ -82,9 +104,11 @@ FunctionEnd
   DeleteRegKey HKCU "Software\Classes\Shizi"
 
   ; Electron 开机启动可能写入 Run / StartupApproved，一并清理。
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "流光"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "拾字"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "shizi"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Shizi"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "流光"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "拾字"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "shizi"
 
@@ -193,6 +217,11 @@ FunctionEnd
   Delete "$APPDATA\shizi-cleanup.txt"
   Delete "$APPDATA\bsub-desktop-cleanup.txt"
   Delete "$APPDATA\shizi-uninstall-paths.txt"
+  ; 旧品牌快捷方式与旧安装目录数据残留（换名升级时一并清理快捷方式）。
+  Delete "$DESKTOP\拾字.lnk"
+  Delete "$DESKTOP\流光.lnk"
+  Delete "$SMPROGRAMS\拾字.lnk"
+  Delete "$SMPROGRAMS\流光.lnk"
   ; 分类存储位置配置文件本身。
   Delete "$INSTDIR\locations.txt"
   Delete "$APPDATA\shizi\locations.txt"

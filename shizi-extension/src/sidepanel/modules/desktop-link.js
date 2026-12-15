@@ -68,7 +68,7 @@ function emit() {
     try {
       fn(linkStatus());
     } catch (err) {
-      console.error('[拾字] 桌面端状态回调异常', err);
+      console.error('[流光] 桌面端状态回调异常', err);
     }
   }
 }

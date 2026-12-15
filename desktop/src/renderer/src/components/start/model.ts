@@ -534,7 +534,7 @@ export function parseStartBackup(text: string): ParsedBackup {
   }
   if (!raw || typeof raw !== 'object') return { ok: false, error: '文件内容不是对象' };
   const source = raw as Record<string, unknown>;
-  if (source.app !== 'shizi-start') return { ok: false, error: '不是拾字起始页的备份文件' };
+  if (source.app !== 'shizi-start') return { ok: false, error: '不是流光起始页的备份文件' };
   const list = Array.isArray(source.shortcuts) ? source.shortcuts : [];
   const shortcuts: StartShortcut[] = [];
   const seen = new Set<string>();

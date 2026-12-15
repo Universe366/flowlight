@@ -43,7 +43,7 @@ describe('外观应用', () => {
 
   it('非法颜色回退默认值', () => {
     applyAppearance({ accentColor: 'red', density: 'comfortable' });
-    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#22637a');
+    expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#4f5bff');
   });
 
   it('自定义 CSS 注入并可清空', () => {

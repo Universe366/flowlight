@@ -25,7 +25,7 @@ import {
   type CommandRunner
 } from './defaultBrowser';
 
-const EXE = 'C:\\Program Files\\拾字\\拾字.exe';
+const EXE = 'C:\\Program Files\\流光\\流光.exe';
 
 function userChoiceKey(protocol: string): string {
   return `HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\${protocol}\\UserChoice`;
@@ -80,8 +80,8 @@ describe('friendlyBrowserName', () => {
     expect(friendlyBrowserName('BraveHTML')).toBe('Brave');
   });
 
-  it('把拾字自己的 ProgId 显示成中文名', () => {
-    expect(friendlyBrowserName(BROWSER_PROG_ID)).toBe('拾字');
+  it('把流光自己的 ProgId 显示成中文名', () => {
+    expect(friendlyBrowserName(BROWSER_PROG_ID)).toBe('流光');
   });
 
   it('未知 ProgId 原样返回，空值返回空串', () => {
@@ -134,7 +134,7 @@ describe('reg 输出解析', () => {
 });
 
 describe('windowsDefaultBrowserStatus', () => {
-  it('UserChoice 都是拾字时判定为默认', async () => {
+  it('UserChoice 都是流光时判定为默认', async () => {
     const output = new Map<string, string>([
       [userChoiceKey('http'), regLine('ProgId', BROWSER_PROG_ID)],
       [userChoiceKey('https'), regLine('ProgId', BROWSER_PROG_ID)],
@@ -145,7 +145,7 @@ describe('windowsDefaultBrowserStatus', () => {
       platform: 'win32',
       isDefault: true,
       registered: true,
-      currentDefault: '拾字',
+      currentDefault: '流光',
       currentProgId: BROWSER_PROG_ID,
       canAutoSet: false
     });
@@ -213,7 +213,7 @@ describe('windowsCleanupLegacyKeys', () => {
 });
 
 describe('defaultAppsSettingsUri', () => {
-  it('Win11 跳到拾字自己的默认应用页，Win10 打开总页面', () => {
+  it('Win11 跳到流光自己的默认应用页，Win10 打开总页面', () => {
     expect(defaultAppsSettingsUri(22631)).toBe(
       'ms-settings:defaultapps?registeredAppUser=Shizi'
     );

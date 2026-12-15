@@ -53,14 +53,14 @@ fs.writeFileSync(
     '## 安装',
     '',
     '### 桌面端',
-    `- 安装版：下载 \`shizi-setup-${desktopVersion}.exe\`，运行后可选安装目录。`,
-    `- 绿色版：下载 \`shizi-${desktopVersion}-win-x64-green.zip\`，解压后双击 \`拾字.exe\`。`,
-    '- 数据默认在 `%APPDATA%\\shizi`（旧版 `bsub-desktop` 首次启动自动迁移）；卸载页默认保留数据，勾选后才会删除。',
+    `- 安装版：下载 \`liuguang-setup-${desktopVersion}.exe\`，运行后可选安装目录。`,
+    `- 绿色版：下载 \`liuguang-${desktopVersion}-win-x64-green.zip\`，解压后双击 \`流光.exe\`。`,
+    '- 数据默认在 `<安装目录>\\data`（安装目录不可写时回退用户目录；旧版 `bsub-desktop` 首次启动自动迁移）；卸载页默认彻底清理，取消勾选才保留个人数据。',
     '- 未签名，首次运行可能被 SmartScreen 拦截，选择「更多信息 → 仍要运行」。',
     '- 自动更新只对安装版有效，并依赖本 Release 的 `latest.yml`；绿色版请手动替换。',
     '',
     '### 浏览器插件',
-    `- 下载 \`shizi-extension-v${extVersion}.zip\`，解压。`,
+    `- 下载 \`liuguang-extension-v${extVersion}.zip\`，解压。`,
     '- 打开 `chrome://extensions` 或 `edge://extensions`，开启开发者模式，加载解压后的 `shizi-extension/` 目录。',
     '- 更新后请在扩展页点刷新，并刷新所有已打开的 B 站页面。',
     ''
@@ -72,9 +72,9 @@ console.log(`tag=${tag}`);
 console.log(`desktop=${desktopVersion} extension=${extVersion}`);
 console.log(`notes=${path.relative(desktop, notesFile)}`);
 console.log(
-  `assets=release/shizi-setup-${desktopVersion}.exe release/latest.yml ` +
-    `release/shizi-${desktopVersion}-win-x64-green.zip ` +
-    `release/shizi-extension-v${extVersion}.zip`
+  `assets=release/liuguang-setup-${desktopVersion}.exe release/latest.yml ` +
+    `release/liuguang-${desktopVersion}-win-x64-green.zip ` +
+    `release/liuguang-extension-v${extVersion}.zip`
 );
 console.log('\n--- release notes ---\n');
 console.log(desktopBody);

@@ -9,7 +9,7 @@ interface Props {
   onChange: (patch: Partial<TtsSettings>) => void;
 }
 
-const SAMPLE = '这是一段朗读测试：拾字可以把字幕、总结和回答读出来。';
+const SAMPLE = '这是一段朗读测试：流光可以把字幕、总结和回答读出来。';
 
 /** 这些平台都提供 OpenAI 兼容的 /audio/speech，只是地址/模型不同。 */
 const OPENAI_TTS_PRESETS = [

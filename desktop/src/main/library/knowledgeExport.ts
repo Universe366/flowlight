@@ -40,7 +40,7 @@ export function buildKnowledgeExport(format: KnowledgeExportFormat): {
 
   if (format === 'json') {
     return {
-      filename: `拾字知识库-${fileStamp()}.json`,
+      filename: `流光知识库-${fileStamp()}.json`,
       content: JSON.stringify(
         {
           exportedAt: new Date().toISOString(),
@@ -71,7 +71,7 @@ export function buildKnowledgeExport(format: KnowledgeExportFormat): {
   }
 
   const lines: string[] = [
-    '# 拾字知识库',
+    '# 流光知识库',
     '',
     `> 导出时间：${new Date().toLocaleString('zh-CN')} · ${payload.length} 篇文档`,
     ''
@@ -103,5 +103,5 @@ export function buildKnowledgeExport(format: KnowledgeExportFormat): {
     }
   });
 
-  return { filename: `拾字知识库-${fileStamp()}.md`, content: lines.join('\n') };
+  return { filename: `流光知识库-${fileStamp()}.md`, content: lines.join('\n') };
 }

@@ -3,10 +3,10 @@ import { languageLabel, tokenizeCode } from './memoCode';
 
 describe('代码块轻量高亮', () => {
   it('识别 JS 的关键字、字符串、数字与注释', () => {
-    const tokens = tokenizeCode('const answer = 42; // 注释\nconst name = "拾字";', 'js');
+    const tokens = tokenizeCode('const answer = 42; // 注释\nconst name = "流光";', 'js');
     expect(tokens.find((token) => token.text === 'const')?.kind).toBe('keyword');
     expect(tokens.find((token) => token.text === '42')?.kind).toBe('number');
-    expect(tokens.find((token) => token.kind === 'string')?.text).toBe('"拾字"');
+    expect(tokens.find((token) => token.kind === 'string')?.text).toBe('"流光"');
     expect(tokens.find((token) => token.kind === 'comment')?.text).toContain('注释');
   });
 

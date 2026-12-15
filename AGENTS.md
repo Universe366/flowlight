@@ -5,7 +5,7 @@
 
 ## 1. 项目是什么
 
-**拾字 / Shizi**：一个 B 站字幕与 AI 笔记工具，包含两个独立产品：
+**流光 / Liuguang**：一个 B 站字幕与 AI 笔记工具，包含两个独立产品：
 
 | 产品 | 目录 | 技术栈 |
 |---|---|---|
@@ -14,8 +14,8 @@
 
 插件可以独立运行；桌面端复用插件的 `page-bridge.js`，但面板层是两套实现。
 
-当前版本：**桌面 0.238.0 / 插件 2.20.17**
-最新 Release：`v0.238.0`
+当前版本：**桌面 0.239.0 / 插件 2.20.18**
+最新 Release：`v0.239.0`
 `appId`：`com.shizi.desktop`  
 仓库：`Universe366/shizi`
 
@@ -61,7 +61,7 @@ node bundle.js && node panel-test.js
 | Node | 24.x；`node:sqlite` 需要 Node 22+ |
 | `ELECTRON_RUN_AS_NODE` | 本机可能全局为 `1`，启动 Electron 前必须 `unset`，否则会以 Node 模式运行并报错 |
 | Electron 分发 | 本机打包用 `--config.electronDist=node_modules/electron/dist`，否则可能证书校验失败 |
-| `win-unpacked` 锁 | 应用运行时不能重打包；先结束 `release/win-unpacked/拾字.exe` 进程 |
+| `win-unpacked` 锁 | 应用运行时不能重打包；先结束 `release/win-unpacked/流光.exe` 进程 |
 | 安装包 | 未签名，SmartScreen 会提示；这是已知状态，不是 bug |
 | Git 凭证 | 本机已配置，可 push；不要打印 token |
 

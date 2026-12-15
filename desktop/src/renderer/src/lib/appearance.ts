@@ -50,7 +50,7 @@ function applyColors(): void {
   const accent = custom
     ? /^#[0-9a-f]{6}$/i.test(String(current.accentColor || ''))
       ? String(current.accentColor)
-      : '#22637a'
+      : '#4f5bff'
     : isDark()
       ? scheme.dark.accent
       : scheme.light.accent;

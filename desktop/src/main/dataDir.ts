@@ -202,6 +202,21 @@ export function defaultInstallDataDir(): string {
   return path.join(path.dirname(app.getPath('exe')), DATA_DIR_NAME);
 }
 
+/** 品牌从「拾字」更名为「流光」后，升级时从同级旧安装目录的 data 迁移数据。 */
+function migrateLegacyInstallData(installData: string): void {
+  if (hasUsableData(installData)) return;
+  const parent = path.dirname(path.dirname(installData));
+  for (const name of ['拾字', 'shizi', 'Shizi']) {
+    const legacy = path.join(parent, name, DATA_DIR_NAME);
+    if (samePath(legacy, installData) || !hasUsableData(legacy)) continue;
+    const failed = copyDir(legacy, installData);
+    if (!hasUsableData(installData)) continue;
+    console.log('[data] migrated legacy install data', legacy, '->', installData);
+    if (failed === 0) rememberOldDataDir(legacy);
+    return;
+  }
+}
+
 /** 检测旧版本数据并返回待迁移信息；真正的迁移在 app ready 之后弹窗确认。 */
 export function pendingDataMigration(): { from: string; to: string } | null {
   return pendingMigration ? { ...pendingMigration } : null;
@@ -303,6 +318,8 @@ export function applyDataDirOverride(): string | null {
       setDataRoot(original);
       return original;
     }
+    // 旧「拾字」安装目录里的数据先迁移到新目录；失败则保留旧数据并继续原有回退逻辑。
+    migrateLegacyInstallData(installData);
     const choice = chooseDataRoot({
       installHasData: hasUsableData(installData),
       originalHasData: hasUsableData(original),

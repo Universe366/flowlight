@@ -370,7 +370,7 @@ export async function maybeOfferSettingsMigration() {
     showChoiceDialog(shared);
   } catch (err) {
     // 桌面端没配置/读取失败都不阻塞使用，下次连接再试。
-    console.warn('[拾字] 设置迁移检查失败', err && err.message);
+    console.warn('[流光] 设置迁移检查失败', err && err.message);
   } finally {
     offering = false;
   }

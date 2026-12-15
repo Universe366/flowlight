@@ -3,7 +3,7 @@ import { asJsonObject, readArray, readBoolean, readNumber, readObject, readStrin
 
 describe('JSON 边界读取器', () => {
   const source = {
-    title: '拾字',
+    title: '流光',
     count: 42,
     enabled: true,
     tags: ['a', 'b'],
@@ -11,7 +11,7 @@ describe('JSON 边界读取器', () => {
   };
 
   it('读取基础类型', () => {
-    expect(readString(source, 'title')).toBe('拾字');
+    expect(readString(source, 'title')).toBe('流光');
     expect(readNumber(source, 'count')).toBe(42);
     expect(readBoolean(source, 'enabled')).toBe(true);
     expect(readString(source, 'missing')).toBeUndefined();

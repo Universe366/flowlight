@@ -199,7 +199,7 @@ export function toJson(lines, video, cfg = {}) {
         url: video.url || ''
       },
       meta: {
-        generator: '拾字',
+        generator: '流光',
         exportedAt: new Date().toISOString(),
         format: 'json',
         template: cfg.template || 'timed',

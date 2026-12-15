@@ -46,9 +46,9 @@ export function GeneralGroup({ value, onChange }: Props) {
       }
       setDefaultBrowser(response.data.status);
       if (response.data.status.isDefault) {
-        setDefaultNotice('拾字已是默认浏览器');
+        setDefaultNotice('流光已是默认浏览器');
       } else if (response.data.settingsOpened) {
-        setDefaultNotice('已登记到「默认应用」，请在打开的设置里选中「拾字」');
+        setDefaultNotice('已登记到「默认应用」，请在打开的设置里选中「流光」');
       } else {
         setDefaultNotice('已登记到「默认应用」，但没能自动打开系统设置');
       }
@@ -72,7 +72,7 @@ export function GeneralGroup({ value, onChange }: Props) {
       }
       setDefaultNotice(
         response.data.opened
-          ? '已打开系统「默认应用」，选中「拾字」即可'
+          ? '已打开系统「默认应用」，选中「流光」即可'
           : '没能自动打开系统设置，请手动打开「设置 → 应用 → 默认应用」'
       );
       refreshDefaultBrowser();
@@ -84,16 +84,16 @@ export function GeneralGroup({ value, onChange }: Props) {
   const statusText = !defaultBrowser
     ? '检测中…'
     : defaultBrowser.isDefault
-      ? '拾字已是默认浏览器'
+      ? '流光已是默认浏览器'
       : defaultBrowser.currentDefault
         ? `系统当前默认：${defaultBrowser.currentDefault}`
-        : '拾字还不是默认浏览器';
+        : '流光还不是默认浏览器';
 
   return (
     <>
     <SettingsSection title="启动与主页" defaultOpen>
       <div className="settings-group-desc">
-        启动拾字时打开什么，以及地址栏「主页」按钮去哪里。启动行为下次启动生效。
+        启动流光时打开什么，以及地址栏「主页」按钮去哪里。启动行为下次启动生效。
       </div>
       <div className="settings-inline">
         <select
@@ -170,7 +170,7 @@ export function GeneralGroup({ value, onChange }: Props) {
           checked={value.autoStart === true}
           onChange={(event) => onChange({ autoStart: event.target.checked })}
         />
-        开机自动启动拾字
+        开机自动启动流光
       </label>
       <label className="settings-check">
         <input
@@ -185,8 +185,8 @@ export function GeneralGroup({ value, onChange }: Props) {
 
     <SettingsSection title="默认浏览器" defaultOpen>
       <div className="settings-group-desc">
-        Windows 10/11 不允许程序直接修改默认浏览器，只能先把拾字登记到系统「默认应用」，
-        再打开设置由你确认。点下面的按钮后，在列表里选中「拾字」并「设为默认」即可。
+        Windows 10/11 不允许程序直接修改默认浏览器，只能先把流光登记到系统「默认应用」，
+        再打开设置由你确认。点下面的按钮后，在列表里选中「流光」并「设为默认」即可。
       </div>
       <div className="settings-inline">
         <span className="settings-hint">{statusText}</span>
@@ -210,7 +210,7 @@ export function GeneralGroup({ value, onChange }: Props) {
       </div>
       {defaultNotice && <div className="settings-hint">{defaultNotice}</div>}
       <div className="settings-hint">
-        从系统设置回来后状态会自动刷新；如果列表里没有「拾字」，再点一次「设为默认浏览器」重新登记。
+        从系统设置回来后状态会自动刷新；如果列表里没有「流光」，再点一次「设为默认浏览器」重新登记。
       </div>
     </SettingsSection>
 

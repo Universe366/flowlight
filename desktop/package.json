@@ -1,8 +1,8 @@
 {
   "name": "shizi",
-  "version": "0.238.0",
+  "version": "0.239.0",
   "private": true,
-  "description": "B站字幕助手桌面端",
+  "description": "流光 · 网页、字幕与笔记的随身工作台",
   "author": "bsub",
   "main": "./out/main/index.js",
   "scripts": {
@@ -67,7 +67,7 @@
   },
   "build": {
     "appId": "com.shizi.desktop",
-    "productName": "拾字",
+    "productName": "流光",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -125,8 +125,8 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "shizi-setup-${version}.${ext}",
-      "shortcutName": "拾字",
+      "artifactName": "liuguang-setup-${version}.${ext}",
+      "shortcutName": "流光",
       "include": "build/installer.nsh",
       "deleteAppDataOnUninstall": false,
       "installerLanguages": [

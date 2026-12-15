@@ -14,7 +14,7 @@ function closeDeps(overrides: Partial<CloseFlowDeps<Settings>> = {}) {
     saveSettings: vi.fn((settings) => saved.push(settings)),
     setChoicePending: vi.fn(),
     setQuitting: vi.fn(),
-    windowTitle: '拾字',
+    windowTitle: '流光',
     ...overrides
   };
   return { deps, saved };

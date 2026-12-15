@@ -927,7 +927,7 @@ export const BILIBILI_PIP_SCRIPT = `(() => {
         navigator.mediaSession.metadata = new MediaMetadata({
           title,
           artist: artist || '哔哩哔哩',
-          album: '拾字',
+          album: '流光',
           artwork: cover ? [{ src: cover, sizes: '512x512' }] : []
         });
       }

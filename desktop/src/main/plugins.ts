@@ -538,7 +538,7 @@ async function runPluginMethod(
   switch (method) {
     case 'app.info':
       return {
-        name: '拾字',
+        name: '流光',
         version: app.getVersion(),
         platform: process.platform,
         electron: process.versions.electron,

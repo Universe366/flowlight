@@ -158,7 +158,7 @@ export async function backupData(
   fs.writeFileSync(
     path.join(target, 'README.txt'),
     [
-      '拾字 数据备份',
+      '流光 数据备份',
       '',
       '包含 settings.json（不含 API Key / 桥 Token）、library.db（字幕、总结、笔记、历史）、',
         'chat.db（对话历史与工具调用）与 usage.db（用量统计，存在时）。',
@@ -201,7 +201,7 @@ export async function restoreData(): Promise<{ canceled: boolean; restored?: boo
     source = result.filePaths[0];
   }
   const manifestFile = path.join(source, 'manifest.json');
-  if (!fs.existsSync(manifestFile)) throw new Error('所选目录不是拾字备份（缺少 manifest.json）');
+  if (!fs.existsSync(manifestFile)) throw new Error('所选目录不是流光备份（缺少 manifest.json）');
   let data: BackupManifest | null = null;
   try {
     data = JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as BackupManifest;

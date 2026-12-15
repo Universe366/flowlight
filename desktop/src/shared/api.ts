@@ -747,7 +747,7 @@ export interface BsubApi extends TransferApi {
   setDefaultBrowser(): Promise<
     Result<{ status: DefaultBrowserStatus; settingsOpened: boolean }>
   >;
-  /** 只打开系统「默认应用」设置（会先登记，保证列表里有拾字） */
+  /** 只打开系统「默认应用」设置（会先登记，保证列表里有流光） */
   openDefaultApps?(): Promise<Result<{ opened: boolean; registered: boolean }>>;
   /** 打开系统文件选择框（本地 ASR 选 exe/模型用） */
   pickFile?(options?: {

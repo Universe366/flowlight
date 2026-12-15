@@ -1104,7 +1104,7 @@ export function CompanionWindow() {
       {dockState.hidden ? <div className="companion-edge" aria-hidden /> : null}
       <header className="companion-bar">
         <span className="companion-grip" title="按住这里拖动窗口" aria-hidden />
-        <span className="companion-title">拾字 · 随身</span>
+        <span className="companion-title">流光 · 随身</span>
         <div className="companion-tabs">
           {topViews.map((id, index) => {
             const meta = VIEW_META[id];

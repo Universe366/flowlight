@@ -22,7 +22,7 @@ src/shared/      三端共享的类型/品牌/预设；平台化：extensions / 
 
 ## 2. 数据与迁移
 
-- 默认 userData：`%APPDATA%\shizi`；旧 `bsub-desktop` 首次启动自动迁移。
+- 默认数据目录：安装版使用 `<安装目录>\data`（安装目录不可写时回退用户目录）；旧 `bsub-desktop` / 旧品牌安装目录首次启动自动迁移。
 - 数据库：`library.db`，`PRAGMA user_version` 迁移链在 `src/main/migrations.ts`。
 - 改 schema 必须新增 migration，并更新 `LATEST_SCHEMA_VERSION`；不要只改 `SCHEMA`。
 - 自定义数据目录：`shizi-location.txt`，仍在 `dataDir.ts`。
@@ -42,7 +42,7 @@ npm run pack                     # build + 同步插件 + NSIS，不发布
 
 - `pack` 已带 `--config.electronDist=node_modules/electron/dist`；
 - 不要直接 `npx electron-builder`，否则可能跳过 `prebuild`，安装包里插件还是旧版；
-- `release/win-unpacked/拾字.exe` 运行时不能重打包，先杀进程；
+- `release/win-unpacked/流光.exe` 运行时不能重打包，先杀进程；
 - 安装包未签名，SmartScreen 提示是已知的。
 
 ### 3.1 打包体积约束（0.220.x 起）

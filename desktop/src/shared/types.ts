@@ -153,7 +153,7 @@ export interface SidebarPage {
 
 /** 用户安装的 Chrome/Edge 扩展（解压目录形态）。 */
 export interface BrowserExtensionItem {
-  /** 拾字生成的稳定 id，与 Chromium 扩展 id 无关。 */
+  /** 流光生成的稳定 id，与 Chromium 扩展 id 无关。 */
   id: string;
   name: string;
   version: string;
@@ -1962,9 +1962,9 @@ export interface BridgeStatus {
 /** 系统默认浏览器状态（Windows 读 UserChoice，其它平台走 Electron）。 */
 export interface DefaultBrowserStatus {
   platform: string;
-  /** 拾字当前是不是系统默认浏览器 */
+  /** 流光当前是不是系统默认浏览器 */
   isDefault: boolean;
-  /** 是否已登记进系统「默认应用」列表；没登记时用户在列表里选不到拾字 */
+  /** 是否已登记进系统「默认应用」列表；没登记时用户在列表里选不到流光 */
   registered: boolean;
   /** 系统当前默认浏览器的显示名；读不到时为空串 */
   currentDefault: string;

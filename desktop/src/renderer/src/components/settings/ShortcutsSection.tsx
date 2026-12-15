@@ -184,7 +184,7 @@ export function ShortcutsSection({ value, onChange }: ShortcutsSectionProps) {
       <div className="settings-group">
         <div className="settings-group-title">全局快捷键</div>
         <div className="settings-group-desc">
-          即使焦点不在拾字窗口里也能触发；如果和别的软件冲突，可以在这里关掉。
+          即使焦点不在流光窗口里也能触发；如果和别的软件冲突，可以在这里关掉。
         </div>
 
         <label className="settings-check">

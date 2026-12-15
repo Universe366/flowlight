@@ -32,7 +32,7 @@ Origin: chrome-extension://<扩展 ID>
 {
   "ok": true,
   "app": "shizi",
-  "name": "拾字",
+  "name": "流光",
   "protocol": 2,
   "minProtocol": 1,
   "version": "0.161.0",

@@ -9,9 +9,9 @@ export interface ColorScheme {
 export const COLOR_SCHEMES: ColorScheme[] = [
   {
     id: 'slate',
-    label: '海盐蓝',
-    light: { accent: '#22637a', soft: '#e6f1f4' },
-    dark: { accent: '#8ac6da', soft: '#12313a' }
+    label: '流光蓝',
+    light: { accent: '#4f5bff', soft: '#eceeff' },
+    dark: { accent: '#8f93ff', soft: '#1d2142' }
   },
   {
     id: 'forest',
@@ -58,8 +58,8 @@ export const COLOR_SCHEMES: ColorScheme[] = [
   {
     id: 'custom',
     label: '自定义',
-    light: { accent: '#22637a', soft: '#e6f1f4' },
-    dark: { accent: '#8ac6da', soft: '#12313a' }
+    light: { accent: '#4f5bff', soft: '#eceeff' },
+    dark: { accent: '#8f93ff', soft: '#1d2142' }
   }
 ];
 

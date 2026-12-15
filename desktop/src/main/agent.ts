@@ -142,7 +142,7 @@ const TOOLS: AgentTool[] = [
     scope: 'read',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     run: async () => ({
-      name: '拾字',
+      name: '流光',
       version: app.getVersion(),
       platform: process.platform,
       electron: process.versions.electron,

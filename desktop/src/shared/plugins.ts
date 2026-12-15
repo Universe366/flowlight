@@ -75,7 +75,7 @@ export interface PluginMarketEntry {
   zip: string;
   /** 插件包 sha256（64 位十六进制）；为空表示市场没提供校验值 */
   sha256: string;
-  /** 最低要求的拾字版本；为空表示不限制 */
+  /** 最低要求的流光版本；为空表示不限制 */
   minAppVersion: string;
   homepage: string;
   tags: string[];

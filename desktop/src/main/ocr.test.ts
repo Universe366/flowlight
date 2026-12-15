@@ -60,7 +60,7 @@ describe('本地 OCR', () => {
   });
 
   it('中文空格与标点归一化', () => {
-    expect(normalizeOcrText('拾 字 本 地 OCR 测 试')).toBe('拾字本地 OCR 测试');
+    expect(normalizeOcrText('流 光 本 地 OCR 测 试')).toBe('流光本地 OCR 测试');
     expect(normalizeOcrText('你 好 ， 世 界 ！')).toBe('你好，世界！');
   });
 
@@ -96,7 +96,7 @@ describe('本地 OCR', () => {
         '$g.Clear([System.Drawing.Color]::White)',
         "$font=New-Object System.Drawing.Font('Microsoft YaHei',36)",
         '$brush=[System.Drawing.Brushes]::Black',
-        "$g.DrawString('拾字 OCR 测试 2026',$font,$brush,20,60)",
+        "$g.DrawString('流光 OCR 测试 2026',$font,$brush,20,60)",
         '$g.Dispose()',
         `$bmp.Save('${image.replace(/\\/g, '\\\\')}',[System.Drawing.Imaging.ImageFormat]::Png)`,
         '$bmp.Dispose()'
@@ -105,7 +105,7 @@ describe('本地 OCR', () => {
       expect(made.status).toBe(0);
       const dataUrl = `data:image/png;base64,${fs.readFileSync(image).toString('base64')}`;
       const result = await ocrDataUrl(dataUrl);
-      expect(result.text).toContain('拾字');
+      expect(result.text).toContain('光 OCR 测试 2026');
       expect(result.ms).toBeGreaterThan(0);
     },
     60000

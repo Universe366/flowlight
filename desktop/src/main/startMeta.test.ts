@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseSiteMeta, probeSiteMeta } from './startMeta';
 
 const HTML = `<!doctype html><html><head>
-<title>拾字 · 字幕工具</title>
+<title>流光 · 字幕工具</title>
 <meta name="description" content="把视频字幕变成笔记 &amp; 知识库">
-<meta property="og:title" content="拾字 Shizi">
+<meta property="og:title" content="流光 Shizi">
 <link rel="icon" href="/static/icon.png">
 </head><body>hi</body></html>`;
 
@@ -15,7 +15,7 @@ afterEach(() => {
 describe('parseSiteMeta', () => {
   it('优先 og:title，解析描述与相对图标', () => {
     const meta = parseSiteMeta(HTML, 'https://example.com/a/b');
-    expect(meta.title).toBe('拾字 Shizi');
+    expect(meta.title).toBe('流光 Shizi');
     expect(meta.description).toBe('把视频字幕变成笔记 & 知识库');
     expect(meta.icon).toBe('https://example.com/static/icon.png');
   });
@@ -34,7 +34,7 @@ describe('probeSiteMeta', () => {
       vi.fn(async () => new Response(HTML, { status: 200, headers: { 'content-type': 'text/html' } }))
     );
     const meta = await probeSiteMeta('https://probe-a.example.com/');
-    expect(meta.title).toBe('拾字 Shizi');
+    expect(meta.title).toBe('流光 Shizi');
     expect(meta.description).toContain('笔记');
   });
 

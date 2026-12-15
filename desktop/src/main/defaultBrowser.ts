@@ -22,8 +22,8 @@ const execFileAsync = promisify(execFile);
 
 export const BROWSER_PROG_ID = 'ShiziHTML';
 export const BROWSER_REG_NAME = 'Shizi';
-export const BROWSER_DISPLAY_NAME = '拾字';
-export const BROWSER_DESCRIPTION = '拾字 · 字幕、笔记与随身 AI 工作台';
+export const BROWSER_DISPLAY_NAME = '流光';
+export const BROWSER_DESCRIPTION = '流光 · 字幕、笔记与随身 AI 工作台';
 
 const CLASSES_KEY = `HKCU\\Software\\Classes\\${BROWSER_PROG_ID}`;
 const INTERNET_KEY = `HKCU\\Software\\Clients\\StartMenuInternet\\${BROWSER_REG_NAME}`;
@@ -310,7 +310,7 @@ export async function registerBrowser(options: RegisterOptions = {}): Promise<bo
   return windowsRegisterBrowser(run, exePath, appPath);
 }
 
-/** 打开系统「默认应用」设置：Win11 跳转到拾字自己的页面。 */
+/** 打开系统「默认应用」设置：Win11 跳转到流光自己的页面。 */
 export async function openDefaultAppsSettings(): Promise<boolean> {
   if (process.platform !== 'win32') return false;
   try {

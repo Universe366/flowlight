@@ -92,18 +92,18 @@ jobs:
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $dir = 'release/win-unpacked'
           @"
-          拾字 $version 绿色版
+          流光 $version 绿色版
 
-          1. 进入本目录，双击 拾字.exe。
-          2. 数据保存在 %APPDATA%\shizi（旧版 bsub-desktop 自动迁移）。
+          1. 进入本目录，双击 流光.exe。
+          2. 数据保存在本目录的 data 文件夹（不可写时回退用户目录；旧版 bsub-desktop 自动迁移）。
           "@ | Set-Content -Path "$dir/README.txt" -Encoding UTF8
-          Compress-Archive -Path "$dir/*" -DestinationPath "release/shizi-$version-win-x64-green.zip" -Force
+          Compress-Archive -Path "$dir/*" -DestinationPath "release/liuguang-$version-win-x64-green.zip" -Force
 
       - name: Package browser extension
         shell: pwsh
         run: |
           $extVersion = (Get-Content ../shizi-extension/manifest.json -Raw | ConvertFrom-Json).version
-          Compress-Archive -Path ../shizi-extension -DestinationPath "release/shizi-extension-v$extVersion.zip" -Force
+          Compress-Archive -Path ../shizi-extension -DestinationPath "release/liuguang-extension-v$extVersion.zip" -Force
           Write-Output "extension=$extVersion"
 
       - run: npm run release:notes
@@ -115,9 +115,9 @@ jobs:
           name: 桌面端 + 插件 ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', inputs.version) }}
           body_path: desktop/release/release-notes.md
           files: |
-            desktop/release/shizi-setup-*.exe
-            desktop/release/shizi-*.zip
-            desktop/release/shizi-extension-*.zip
+            desktop/release/liuguang-setup-*.exe
+            desktop/release/liuguang-*.zip
+            desktop/release/liuguang-extension-*.zip
             desktop/release/latest.yml
             desktop/release/*.blockmap
           draft: false

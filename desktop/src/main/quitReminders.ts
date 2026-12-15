@@ -176,7 +176,7 @@ export async function runReminderHelper(file: string): Promise<void> {
         .filter((item) => item && typeof item === 'object')
         .map((item) => ({
           at: Number((item as QuitReminder).at),
-          title: String((item as QuitReminder).title || '拾字提醒'),
+          title: String((item as QuitReminder).title || '流光提醒'),
           body: String((item as QuitReminder).body || '')
         }))
         .filter((item) => Number.isFinite(item.at) && item.at > 0);

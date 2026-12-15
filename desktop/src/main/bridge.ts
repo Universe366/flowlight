@@ -368,7 +368,7 @@ function createHandler(win: BrowserWindow, token: string) {
           {
             ok: true,
             app: 'shizi',
-            name: '拾字',
+            name: '流光',
             protocol: BRIDGE_PROTOCOL,
             minProtocol: 1,
             version: app.getVersion(),
