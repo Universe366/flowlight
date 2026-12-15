@@ -124,6 +124,7 @@ export function CompanionWindow() {
     at: 0
   });
   const [memoRequest, setMemoRequest] = useState<{ at: number; create?: boolean; id?: number } | null>(null);
+  const [whiteboardRequest, setWhiteboardRequest] = useState<{ at: number; boardId?: string } | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [input, setInput] = useState('');
@@ -1035,6 +1036,14 @@ export function CompanionWindow() {
     setTab('tasks');
     setAgendaRequest({ mode: item.kind, at: Date.now(), editId: item.id });
   };
+  const handlePaletteUrl = (url: string) => {
+    setTab('web');
+    void window.bsub.companionTabNew?.(url);
+  };
+  const handlePaletteWhiteboard = (id: string) => {
+    setTab('whiteboard');
+    setWhiteboardRequest({ boardId: id, at: Date.now() });
+  };
 
   const startShortcuts = shortcuts
     .filter((item) => !pages.some((page) => originOf(page.url) === originOf(item.url)))
@@ -1938,7 +1947,7 @@ export function CompanionWindow() {
         <CompanionMemos request={memoRequest ?? undefined} />
       ) : tab === 'whiteboard' ? (
         <div className="companion-embedded">
-          <WhiteboardWindow embedded />
+          <WhiteboardWindow embedded request={whiteboardRequest ?? undefined} />
         </div>
       ) : tab === 'transfer' ? (
         <div className="companion-embedded">
@@ -1959,6 +1968,8 @@ export function CompanionWindow() {
           onAction={handlePaletteAction}
           onMemo={handlePaletteMemo}
           onAgenda={handlePaletteAgenda}
+          onUrl={handlePaletteUrl}
+          onWhiteboard={handlePaletteWhiteboard}
         />
       ) : null}
       {addPageOpen && (

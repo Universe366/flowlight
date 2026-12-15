@@ -110,7 +110,7 @@ async function compressImageDataUrl(dataUrl: string, maxSide = 1800): Promise<st
   });
 }
 
-export function WhiteboardWindow({ embedded = false }: { embedded?: boolean }) {
+export function WhiteboardWindow({ embedded = false, request }: { embedded?: boolean; request?: { at: number; boardId?: string } }) {
   const [boards, setBoards] = useState<WhiteboardMeta[]>([]);
   const [boardId, setBoardId] = useState('');
   const [boardName, setBoardName] = useState('未命名白板');
@@ -149,6 +149,7 @@ export function WhiteboardWindow({ embedded = false }: { embedded?: boolean }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const statusTimerRef = useRef<number | null>(null);
+  const handledWhiteboardRequestRef = useRef(0);
 
   elementsRef.current = elements;
   viewRef.current = view;
@@ -814,6 +815,14 @@ export function WhiteboardWindow({ embedded = false }: { embedded?: boolean }) {
     if (res?.ok && res.data) applyRecord(res.data);
     setReady(true);
   }, [applyRecord, persist]);
+
+  // 来自快捷命令面板的白板打开请求。
+  useEffect(() => {
+    if (!request?.boardId || !ready || handledWhiteboardRequestRef.current === request.at) return;
+    if (!boards.some((item) => item.id === request.boardId)) return;
+    handledWhiteboardRequestRef.current = request.at;
+    if (request.boardId !== boardIdRef.current) void switchBoard(request.boardId);
+  }, [boards, ready, request, switchBoard]);
 
   const removeBoard = useCallback(async () => {
     const id = boardIdRef.current;

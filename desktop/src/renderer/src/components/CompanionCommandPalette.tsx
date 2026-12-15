@@ -3,10 +3,12 @@ import type { ComponentType } from 'react';
 import {
   FolderArchive, Globe2, House, ListChecks, MessageSquare, Pencil, Pin, Plus, Search, Settings, StickyNote, Timer, Wrench
 } from 'lucide-react';
-import type { AgendaItem, CompanionViewId, MemoItem } from '../../../shared/types';
+import type { AgendaItem, Bookmark, CompanionViewId, HistoryEntry, MemoItem, WhiteboardMeta } from '../../../shared/types';
+import { COMPANION_ACTION_DEFS, type CompanionActionId } from '../../../shared/companionActions';
+import { buildObjectLink } from '../../../shared/objectLinks';
 import { memoPreviewText } from '../lib/memoMarkdown';
 
-export type PaletteAction = 'new-note' | 'new-task' | 'new-countdown' | 'new-chat' | 'main-window' | 'toggle-pin' | 'open-settings';
+export type PaletteAction = CompanionActionId;
 
 interface PaletteView {
   id: CompanionViewId;
@@ -22,6 +24,8 @@ interface Props {
   onAction: (action: PaletteAction) => void;
   onMemo: (id: number) => void;
   onAgenda: (item: AgendaItem) => void;
+  onUrl: (url: string) => void;
+  onWhiteboard: (id: string) => void;
 }
 
 interface PaletteItem {
@@ -45,12 +49,15 @@ const VIEW_ICONS: Record<CompanionViewId, ComponentType<{ size?: number }>> = {
 
 /** 随身窗口的快捷命令面板（Ctrl+K）：切视图、新建、搜索笔记/任务，一处完成。 */
 export function CompanionCommandPalette({
-  open, pinned, views, onClose, onView, onAction, onMemo, onAgenda
+  open, pinned, views, onClose, onView, onAction, onMemo, onAgenda, onUrl, onWhiteboard
 }: Props) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const [memos, setMemos] = useState<MemoItem[]>([]);
   const [agenda, setAgenda] = useState<AgendaItem[]>([]);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [whiteboards, setWhiteboards] = useState<WhiteboardMeta[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -60,10 +67,19 @@ export function CompanionCommandPalette({
     setActive(0);
     const timer = window.setTimeout(() => inputRef.current?.focus(), 30);
     let alive = true;
-    void Promise.all([window.bsub.memoList?.(), window.bsub.agendaList?.()]).then(([memoRes, agendaRes]) => {
+    void Promise.all([
+      window.bsub.memoList?.(),
+      window.bsub.agendaList?.(),
+      window.bsub.listBookmarks?.(),
+      window.bsub.listBrowseHistory?.('', 40),
+      window.bsub.whiteboardList?.()
+    ]).then(([memoRes, agendaRes, bookmarkRes, historyRes, whiteboardRes]) => {
       if (!alive) return;
       if (memoRes?.ok) setMemos(memoRes.data);
       if (agendaRes?.ok) setAgenda(agendaRes.data);
+      if (bookmarkRes?.ok) setBookmarks(bookmarkRes.data);
+      if (historyRes?.ok) setHistory(historyRes.data);
+      if (whiteboardRes?.ok) setWhiteboards(whiteboardRes.data);
     });
     return () => {
       alive = false;
@@ -86,23 +102,24 @@ export function CompanionCommandPalette({
         run: () => onView(view.id)
       });
     });
-    const actions: Array<{ id: PaletteAction; label: string; hint: string; icon: ComponentType<{ size?: number }> }> = [
-      { id: 'new-note', label: '新建笔记', hint: '打开一篇空白笔记', icon: Plus },
-      { id: 'new-task', label: '新建任务', hint: '安排一个时间段', icon: ListChecks },
-      { id: 'new-countdown', label: '新建倒计时', hint: '到点提醒', icon: Timer },
-      { id: 'new-chat', label: '新建对话', hint: '开始一段新的随身对话', icon: MessageSquare },
-      { id: 'toggle-pin', label: pinned ? '取消窗口置顶' : '窗口置顶', hint: '让随身窗口总在最前', icon: Pin },
-      { id: 'open-settings', label: '打开设置', hint: '完整设置中心', icon: Settings },
-      { id: 'main-window', label: '打开主窗口', hint: '资料库 / 设置 / 插件', icon: House }
-    ];
-    actions.forEach((action) => {
-      if (!matches(action.label + ' ' + action.hint)) return;
+    const ACTION_ICONS: Record<PaletteAction, ComponentType<{ size?: number }>> = {
+      'new-note': Plus,
+      'new-task': ListChecks,
+      'new-countdown': Timer,
+      'new-chat': MessageSquare,
+      'toggle-pin': Pin,
+      'open-settings': Settings,
+      'main-window': House
+    };
+    COMPANION_ACTION_DEFS.forEach((action) => {
+      const label = action.label(pinned);
+      if (!matches(label + ' ' + action.hint + ' ' + action.keywords.join(' '))) return;
       list.push({
         key: 'action-' + action.id,
         group: '快捷操作',
-        label: action.label,
+        label,
         hint: action.hint,
-        icon: action.icon,
+        icon: ACTION_ICONS[action.id],
         run: () => onAction(action.id)
       });
     });
@@ -112,7 +129,7 @@ export function CompanionCommandPalette({
         .slice(0, 6);
       noteHits.forEach((memo) => {
         list.push({
-          key: 'memo-' + memo.id,
+          key: buildObjectLink('memo', memo.id),
           group: '笔记',
           label: memo.title.trim() || '未命名笔记',
           hint: memoPreviewText(memo.content) || '空白笔记',
@@ -125,7 +142,7 @@ export function CompanionCommandPalette({
         .slice(0, 6);
       agendaHits.forEach((item) => {
         list.push({
-          key: 'agenda-' + item.id,
+          key: buildObjectLink('agenda', item.id),
           group: '任务与倒计时',
           label: item.title || (item.kind === 'task' ? '未命名任务' : '未命名倒计时'),
           hint: (item.kind === 'task' ? '任务' : '倒计时') + (item.done ? ' · 已完成' : '') + (item.group ? ' · @' + item.group : ''),
@@ -133,9 +150,42 @@ export function CompanionCommandPalette({
           run: () => onAgenda(item)
         });
       });
+      const boardHits = whiteboards
+        .filter((board) => (board.name || '').toLowerCase().includes(needle))
+        .slice(0, 6);
+      boardHits.forEach((board) => {
+        list.push({
+          key: buildObjectLink('whiteboard', board.id),
+          group: '白板',
+          label: board.name || '未命名白板',
+          hint: '白板 · 打开画布',
+          icon: Pencil,
+          run: () => onWhiteboard(board.id)
+        });
+      });
+      const seenUrls = new Set<string>();
+      const urlHits = [
+        ...bookmarks.map((item) => ({ url: item.url, title: item.title, source: '书签' })),
+        ...history.map((item) => ({ url: item.url, title: item.title, source: '历史' }))
+      ].filter((item) => {
+        if (!item.url || seenUrls.has(item.url)) return false;
+        if (!(item.title + ' ' + item.url).toLowerCase().includes(needle)) return false;
+        seenUrls.add(item.url);
+        return true;
+      }).slice(0, 8);
+      urlHits.forEach((item) => {
+        list.push({
+          key: buildObjectLink('web', item.url),
+          group: '书签与历史',
+          label: item.title || item.url,
+          hint: item.source + ' · ' + item.url,
+          icon: Globe2,
+          run: () => onUrl(item.url)
+        });
+      });
     }
     return list;
-  }, [agenda, memos, onAction, onAgenda, onMemo, onView, pinned, query, views]);
+  }, [agenda, bookmarks, history, memos, onAction, onAgenda, onMemo, onUrl, onView, onWhiteboard, pinned, query, views, whiteboards]);
 
   useEffect(() => {
     if (active >= items.length) setActive(items.length ? items.length - 1 : 0);
@@ -169,7 +219,7 @@ export function CompanionCommandPalette({
           <input
             ref={inputRef}
             value={query}
-            placeholder="搜索视图、命令、笔记、任务…"
+            placeholder="搜索视图、命令、笔记、任务、白板、书签…"
             aria-label="搜索命令"
             spellCheck={false}
             onChange={(event) => {
