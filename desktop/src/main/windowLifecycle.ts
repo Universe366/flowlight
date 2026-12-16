@@ -28,7 +28,7 @@ export interface CloseChoice {
   remember: boolean;
 }
 
-export interface CloseFlowDeps<S extends { general: { closeToTray?: boolean } }> {
+export interface CloseFlowDeps<S extends { general: { closeToTray?: boolean; closeRemembered?: boolean } }> {
   settings: S;
   /** 由渲染进程弹自定义确认框；返回 null 表示放弃（窗口保持打开）。 */
   askClose?: () => Promise<CloseChoice | null>;
@@ -46,19 +46,26 @@ export interface CloseFlowDeps<S extends { general: { closeToTray?: boolean } }>
 
 /**
  * 返回 'allowed'：不拦截，窗口照常关闭；
+ * 返回 'hidden'：已记住“缩到托盘”，拦截关闭并隐藏窗口；
  * 返回 'asked'：已 preventDefault，异步弹窗决定最小化/退出；弹窗失败时状态复位。
  */
-export function handleCloseRequest<S extends { general: { closeToTray?: boolean } }>(
+export function handleCloseRequest<S extends { general: { closeToTray?: boolean; closeRemembered?: boolean } }>(
   event: { preventDefault: () => void },
   state: CloseState,
   deps: CloseFlowDeps<S>
-): 'allowed' | 'asked' {
+): 'allowed' | 'hidden' | 'asked' {
   const decision = closeAction({
     isQuitting: state.isQuitting,
     closeToTray: deps.settings.general.closeToTray,
+    closeRemembered: deps.settings.general.closeRemembered,
     choicePending: state.choicePending
   });
   if (decision === 'allow') return 'allowed';
+  if (decision === 'hide') {
+    event.preventDefault();
+    deps.hideWindow();
+    return 'hidden';
+  }
   if (decision === 'pending') {
     // 已经有一个关闭确认在等用户选择：拦下这次，避免重复弹窗/直接关窗。
     event.preventDefault();
@@ -93,6 +100,7 @@ export function handleCloseRequest<S extends { general: { closeToTray?: boolean 
     if (result.remember) {
       const settings = deps.loadSettings();
       settings.general.closeToTray = result.choice === 'tray';
+      settings.general.closeRemembered = true;
       deps.saveSettings(settings);
     }
     if (result.choice === 'tray') {

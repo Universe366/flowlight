@@ -143,6 +143,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     theme: 'system',
     alwaysOnTop: false,
     closeToTray: true,
+    closeRemembered: false,
     suspendMinutes: 5,
     cacheSubtitles: true,
     subtitleCacheDays: 30,
@@ -535,6 +536,7 @@ function normalize(input: unknown): AppSettings {
       base.general.theme = THEME_MODES.includes(theme) ? theme : 'system';
       base.general.alwaysOnTop = raw.general.alwaysOnTop === true;
       base.general.closeToTray = raw.general.closeToTray !== false;
+      base.general.closeRemembered = raw.general.closeRemembered === true;
       base.general.cacheSubtitles = raw.general.cacheSubtitles !== false;
       const cacheDays = Number(raw.general.subtitleCacheDays);
       if (Number.isFinite(cacheDays)) {

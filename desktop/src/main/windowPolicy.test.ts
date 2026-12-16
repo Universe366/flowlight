@@ -160,6 +160,22 @@ describe('关闭窗口策略', () => {
   it('默认询问最小化还是退出', () => {
     expect(closeAction({ isQuitting: false, choicePending: false })).toBe('ask');
     expect(closeAction({ isQuitting: false, closeToTray: true, choicePending: false })).toBe('ask');
+    expect(
+      closeAction({
+        isQuitting: false,
+        closeToTray: true,
+        closeRemembered: true,
+        choicePending: false
+      })
+    ).toBe('hide');
+    expect(
+      closeAction({
+        isQuitting: false,
+        closeToTray: false,
+        closeRemembered: true,
+        choicePending: false
+      })
+    ).toBe('allow');
   });
 
   it('对话框按钮映射：0 托盘 / 1 退出 / 其他取消', () => {

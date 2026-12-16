@@ -139,7 +139,7 @@ export function shouldRestoreSession(
   return settings?.general?.restoreSession !== false;
 }
 
-export type CloseAction = 'allow' | 'ask' | 'pending';
+export type CloseAction = 'allow' | 'hide' | 'ask' | 'pending';
 
 /**
  * 关闭窗口时：'ask' 表示要 preventDefault 并弹「最小化/退出」对话框，
@@ -148,11 +148,13 @@ export type CloseAction = 'allow' | 'ask' | 'pending';
 export function closeAction(input: {
   isQuitting: boolean;
   closeToTray?: boolean;
+  closeRemembered?: boolean;
   choicePending: boolean;
 }): CloseAction {
   if (input.isQuitting) return 'allow';
-  if (input.closeToTray === false) return 'allow';
   if (input.choicePending) return 'pending';
+  if (input.closeRemembered === true) return input.closeToTray === false ? 'allow' : 'hide';
+  if (input.closeToTray === false) return 'allow';
   return 'ask';
 }
 

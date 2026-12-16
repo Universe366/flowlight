@@ -1,3 +1,13 @@
+## 0.244.4（2026-12-16）
+
+### 修复任务栏图标/名称、倒计时通知误开 Electron 默认窗口、关闭确认“记住我的选择”失效
+
+- **任务栏图标/名称与倒计时窗口**：安装器创建桌面/开始菜单快捷方式时写入 AppUserModelId `com.shizi.desktop`，并清理旧的同 AppUserModelId 的 `Electron.lnk`（桌面、开始菜单与任务栏固定项）。此前旧 `Electron.lnk` 指向仓库里的 `electron.exe` 且占用了 `com.shizi.desktop`，导致任务栏显示 Electron 图标/名称，点击倒计时通知时 Windows 通过该快捷方式启动 Electron 默认示例窗口；
+- **关闭确认“记住我的选择”**：新增 `general.closeRemembered` 设置。勾选记住后：选择“最小化到托盘”则以后关闭直接缩到托盘，选择“退出应用”则以后直接退出，不再重复弹窗；旧配置默认未记住；
+- **开机自启动**：Windows 改为直接写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `流光`（命令 `"<exe>" --autostart`，并同步写入 StartupApproved 启用状态），清理旧 `electron.app.流光` / `com.shizi.desktop` 残留；开发态命令自动带上 app 路径，不再出现指向 `electron.exe` 的无效开机项；
+- 验证：`npm run check`（231 文件 / 1248 用例通过，1 跳过）；安装 0.244.4 后确认快捷方式 AUMID 指向流光、旧 Electron 快捷方式已清理、任务栏按钮显示流光；关闭确认记住托盘后再次关闭不再弹窗；开机项值为 `流光` 且 StartupApproved 为启用，手动执行 `--autostart` 启动成功；
+- 未验证：真实重启登录后的开机自启动、不同 Windows 主题/语言下的任务栏图标缓存刷新（旧固定项可能需要取消固定后重新固定）、真实等待倒计时到点后的通知点击（通过 AUMID 解析验证根因）。
+
 ## 0.244.3（2026-12-16）
 
 ### 修复覆盖安装时安装目录文件仍被占用

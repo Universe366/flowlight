@@ -162,6 +162,116 @@ namespace FlowlightInstallerUi
             type.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "流光 — 网页、字幕与笔记的随身工作台" });
             type.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath + ",0" });
             type.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+            SetShortcutAppUserModelId(linkPath, "com.shizi.desktop");
+        }
+
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPropertyStore
+        {
+            void GetCount(out uint cProps);
+            void GetAt(uint iProp, out PROPERTYKEY pkey);
+            void GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+            void SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+            void Commit();
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROPERTYKEY
+        {
+            public Guid fmtid;
+            public uint pid;
+        }
+
+        [StructLayout(LayoutKind.Explicit)]
+        private struct PROPVARIANT
+        {
+            [FieldOffset(0)] public ushort vt;
+            [FieldOffset(8), MarshalAs(UnmanagedType.LPWStr)] public string pwszVal;
+        }
+
+        private static readonly Guid PKEY_AppUserModel_ID = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
+        private static extern IPropertyStore SHGetPropertyStoreFromParsingName(
+            [MarshalAs(UnmanagedType.LPWStr)] string pszPath,
+            IntPtr pbc,
+            uint flags,
+            [In] ref Guid riid);
+
+        private static void SetShortcutAppUserModelId(string linkPath, string appId)
+        {
+            try
+            {
+                if (!File.Exists(linkPath) || string.IsNullOrEmpty(appId)) return;
+                var iid = typeof(IPropertyStore).GUID;
+                var store = SHGetPropertyStoreFromParsingName(linkPath, IntPtr.Zero, 2, ref iid);
+                if (store == null) return;
+                try
+                {
+                    var key = new PROPERTYKEY { fmtid = PKEY_AppUserModel_ID, pid = 5 };
+                    var value = new PROPVARIANT { vt = 31, pwszVal = appId };
+                    store.SetValue(ref key, ref value);
+                    store.Commit();
+                }
+                finally
+                {
+                    try { Marshal.ReleaseComObject(store); } catch { }
+                }
+            }
+            catch { }
+        }
+
+        private static string GetShortcutAppUserModelId(string linkPath)
+        {
+            try
+            {
+                if (!File.Exists(linkPath)) return null;
+                var iid = typeof(IPropertyStore).GUID;
+                var store = SHGetPropertyStoreFromParsingName(linkPath, IntPtr.Zero, 0, ref iid);
+                if (store == null) return null;
+                try
+                {
+                    var key = new PROPERTYKEY { fmtid = PKEY_AppUserModel_ID, pid = 5 };
+                    PROPVARIANT value;
+                    store.GetValue(ref key, out value);
+                    if (value.vt == 31) return value.pwszVal;
+                    return null;
+                }
+                finally
+                {
+                    try { Marshal.ReleaseComObject(store); } catch { }
+                }
+            }
+            catch { return null; }
+        }
+
+        internal static void RemoveStaleAppShortcuts()
+        {
+            try
+            {
+                var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                var pinned = Path.Combine(appData, @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+                var links = new[]
+                {
+                    Path.Combine(desktop, "Electron.lnk"),
+                    Path.Combine(programs, "Electron.lnk"),
+                    Path.Combine(pinned, "Electron.lnk"),
+                    Path.Combine(desktop, "拾字.lnk"),
+                    Path.Combine(programs, "拾字.lnk"),
+                    Path.Combine(pinned, "拾字.lnk")
+                };
+                foreach (var link in links)
+                {
+                    if (!File.Exists(link)) continue;
+                    if (string.Equals(GetShortcutAppUserModelId(link), "com.shizi.desktop", StringComparison.OrdinalIgnoreCase))
+                    {
+                        TryDelete(link);
+                    }
+                }
+            }
+            catch { }
         }
 
         internal static void TryDelete(string path)
@@ -298,6 +408,7 @@ namespace FlowlightInstallerUi
             var startMenu = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "流光.lnk");
             EnsureShortcut(desktop, appExe);
             EnsureShortcut(startMenu, appExe);
+            RemoveStaleAppShortcuts();
             TryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "拾字.lnk"));
             TryDelete(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "拾字.lnk"));
             if (progress != null) progress("安装完成");

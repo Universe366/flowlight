@@ -125,6 +125,8 @@ npm run dist                      # NSIS + 绿色包 + latest.yml
 - **tag 用桌面版本号**（如 `v0.163.23`），不要再用 `v2.18.x`；GitHub 会按 semver 把高版本旧 release 当作 Latest，自动更新会读错。发布后确认 `/releases/latest` 指向当前桌面版本。
 - CI 是 `.github/workflows/desktop-release.yml`；构建必须带 `--publish never`，由 workflow 自己创建 Release，否则 electron-builder 会抢先自动发布。
 - 发布工作流在 `npm run pack` 与 `npm run build:installer-ui` 之后会执行 `node scripts/rewrite-latest.mjs`，把 `latest.yml` 与 `path` 指向带 WPF 界面的 `flowlight-installer-<version>.exe`。自 0.244.0 起，界面安装器不再内嵌/释放 NSIS 安装器，而是直接安装应用文件；发布资产也不再上传 `liuguang-setup-*.exe`。不要把 `latest.yml` 改回指向标准 NSIS 向导。
+- **Windows 任务栏/通知身份**：`appId=com.shizi.desktop` 同时是 AUMID；安装器创建的桌面/开始菜单快捷方式必须写入 AUMID（`IPropertyStore` 的 `System.AppUserModel.ID`），并清理旧的同 AUMID 的 `Electron.lnk`。否则任务栏会显示 Electron 图标/名称，点击倒计时等系统通知会通过旧快捷方式启动 Electron 默认示例窗口。
+- **开机自启动**：Windows 由 `src/main/autoStart.ts` 直接写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `流光`（并同步 StartupApproved），不要改回只依赖 `app.setLoginItemSettings` 的值名；开发态命令必须带 app 路径，否则登录后只会弹出 Electron 默认窗口。
 - CI 在 smoke 前必须先 `npm run build`。`desktop/out/` 不入库；漏掉构建时 Electron 没有可加载的主进程，smoke 只会报“等待 Electron CDP 超时”。
 - workflow 会校验 tag（去掉 `v`）与 `desktop/package.json` 版本一致，不一致直接失败；发布 workflow 也配置为串行，避免同一 tag 并发构建。
 - 自动更新读取最新 Release 里 `latest.yml` 指向的 **ASCII 文件名**；`artifactName` 和 `latest.yml` 必须一致（当前 `shizi-setup-${version}.exe`）。

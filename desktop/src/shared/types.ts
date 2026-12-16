@@ -1553,6 +1553,8 @@ export interface AppSettings {
     compactLayoutVersion?: number;
 
     closeToTray: boolean;
+    /** 用户在关闭确认框里勾选“记住我的选择”后为 true；之后按 closeToTray 直接执行，不再弹窗 */
+    closeRemembered: boolean;
     suspendMinutes: number;
     cacheSubtitles: boolean;
     /** 字幕正文缓存天数（0 = 不缓存） */

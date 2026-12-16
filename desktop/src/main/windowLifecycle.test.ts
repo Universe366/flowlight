@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bootstrapRenderer, handleCloseRequest, type CloseFlowDeps } from './windowLifecycle';
 
-type Settings = { general: { closeToTray?: boolean; theme?: string } };
+type Settings = { general: { closeToTray?: boolean; closeRemembered?: boolean; theme?: string } };
 
 function closeDeps(overrides: Partial<CloseFlowDeps<Settings>> = {}) {
   const saved: Settings[] = [];
@@ -91,7 +91,7 @@ describe('handleCloseRequest', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(saved).toHaveLength(1);
-    expect(saved[0].general).toEqual({ theme: 'dark', closeToTray: true });
+    expect(saved[0].general).toEqual({ theme: 'dark', closeToTray: true, closeRemembered: true });
   });
 
   it('对话框失败时复位 pending，不退出', async () => {
@@ -245,7 +245,18 @@ describe('handleCloseRequest（渲染进程弹窗）', () => {
     expect(askClose).toHaveBeenCalledTimes(1);
     expect(deps.showMessageBox).not.toHaveBeenCalled();
     expect(saved.at(-1)?.general.closeToTray).toBe(false);
+    expect(saved.at(-1)?.general.closeRemembered).toBe(true);
     expect(deps.quit).toHaveBeenCalled();
+  });
+
+  it('记住“缩到托盘”后直接隐藏窗口，不再弹窗', async () => {
+    const { deps } = closeDeps({ settings: { general: { closeToTray: true, closeRemembered: true } } });
+    const e = event();
+    expect(handleCloseRequest(e, { isQuitting: false, choicePending: false }, deps)).toBe('hidden');
+    expect(e.preventDefault).toHaveBeenCalledTimes(1);
+    expect(deps.hideWindow).toHaveBeenCalledTimes(1);
+    expect(deps.showMessageBox).not.toHaveBeenCalled();
+    expect(deps.askClose).toBeUndefined();
   });
 
   it('取消时保持窗口打开', async () => {
