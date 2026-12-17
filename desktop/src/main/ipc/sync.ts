@@ -1,13 +1,13 @@
 import { dialog, ipcMain } from 'electron';
 import type { IpcContext } from './shared';
-import { failure } from './shared';
+import { dialogParent, failure } from './shared';
 import { settingsSnapshot } from '../settings';
 import { pullSettingsFrom, pushSettingsTo, syncStatus } from '../sync';
 
 /** 云同步（文件夹版）：选择目录、上传、下载、状态。 */
 export function registerSyncIpc(ctx: IpcContext): void {
-  ipcMain.handle('sync:choose', async () => {
-    const result = await dialog.showOpenDialog(ctx.win, {
+  ipcMain.handle('sync:choose', async (event) => {
+    const result = await dialog.showOpenDialog(dialogParent(ctx, event), {
       title: '选择同步文件夹',
       properties: ['openDirectory', 'createDirectory']
     });

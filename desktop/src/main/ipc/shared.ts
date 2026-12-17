@@ -1,4 +1,5 @@
-import type { BrowserWindow } from 'electron';
+import { BrowserWindow } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
 import type { Result } from '../../shared/types';
 import type { TabManager } from '../tabs';
 
@@ -10,14 +11,25 @@ export interface IpcContext {
   sidebarWeb?: import('../sidebarWeb').SidebarWebManager;
   /** 主标签页 / 侧栏网页共用的页面控制入口。 */
   pageControl?: import('../pageControl').PageControl;
-  /** 向渲染进程广播事件（窗口已销毁时自动忽略）。 */
+  /** 只发给主窗口（窗口已销毁时自动忽略）；settings:changed 等公共事件会自动广播。 */
   send: (channel: string, payload?: unknown) => void;
+  /** 发给所有存活窗口：独立设置窗口/随身窗口也要收到进度与状态事件。 */
+  broadcast: (channel: string, payload?: unknown) => void;
   /** 长任务取消句柄；ai:cancel 与 collection:summarize 共用。 */
   aiControllers: Map<string, AbortController>;
 }
 
 export function failure<T>(error: unknown): Result<T> {
   return { ok: false, error: (error as Error)?.message || String(error) };
+}
+
+/**
+ * 对话框的父窗口：优先用发起这次调用的窗口。
+ * 设置已经搬到独立窗口，继续挂到 ctx.win（主窗口可能没加载/没显示）会让对话框失去焦点甚至看不见。
+ */
+export function dialogParent(ctx: IpcContext, event?: IpcMainInvokeEvent): BrowserWindow {
+  const sender = event ? BrowserWindow.fromWebContents(event.sender) : null;
+  return sender && !sender.isDestroyed() ? sender : ctx.win;
 }
 
 // 任务记录是旁路能力：写库失败不能把总结/转录本身带崩。

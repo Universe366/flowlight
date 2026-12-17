@@ -4,7 +4,7 @@ import type {
   BrowserExtensionStatus,
   Result
 } from '../../shared/types';
-import { failure, type IpcContext } from './shared';
+import { dialogParent, failure, type IpcContext } from './shared';
 import {
   addBrowserExtension,
   addBrowserExtensionFromArchive,
@@ -32,9 +32,9 @@ export function registerExtensionsIpc(ctx: IpcContext): void {
 
   ipcMain.handle(
     'extensions:add',
-    async (): Promise<Result<BrowserExtensionStatus | null>> => {
+    async (event): Promise<Result<BrowserExtensionStatus | null>> => {
       try {
-        const picked = await dialog.showOpenDialog(ctx.win, {
+        const picked = await dialog.showOpenDialog(dialogParent(ctx, event), {
           title: '选择解压后的扩展目录',
           buttonLabel: '添加扩展',
           properties: ['openDirectory']
@@ -49,9 +49,9 @@ export function registerExtensionsIpc(ctx: IpcContext): void {
 
   ipcMain.handle(
     'extensions:add-archive',
-    async (): Promise<Result<BrowserExtensionStatus | null>> => {
+    async (event): Promise<Result<BrowserExtensionStatus | null>> => {
       try {
-        const picked = await dialog.showOpenDialog(ctx.win, {
+        const picked = await dialog.showOpenDialog(dialogParent(ctx, event), {
           title: '选择扩展包（.zip / .crx）',
           buttonLabel: '安装扩展',
           filters: [{ name: 'Chrome 扩展包', extensions: ['crx', 'zip'] }],

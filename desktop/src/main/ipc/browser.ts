@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import { showMainWindow } from '../mainWindowShow';
 import type {
   Bookmark,
   BookmarkFolder,
@@ -81,7 +82,13 @@ export function registerBrowserIpc(ctx: IpcContext): void {
   ipcMain.handle('group:close', (_event, id: string) => {
     ctx.tabs.closeGroup(String(id));
   });
-  ipcMain.handle('tab:new', (_event, url?: string) => ctx.tabs.create(url));
+  // 独立设置窗口、随身窗口也会调用它（“获取 API Key / 官网”等链接按钮）。
+  // 标签建在主窗口的 TabManager 里，不把主窗口叫出来就等于什么都没发生。
+  ipcMain.handle('tab:new', async (_event, url?: string) => {
+    const id = await ctx.tabs.create(url);
+    showMainWindow();
+    return id;
+  });
 
   // 独立窗口：普通 BrowserWindow（不走 WebContentsView 合成路径），
   // 用于绕开某些页面在视图里的合成卡顿。

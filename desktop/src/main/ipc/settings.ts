@@ -68,7 +68,7 @@ import { listLibrary } from '../library';
 import { fetchWebPage } from '../web/fetch';
 import { clearPlanCache } from '../web/service';
 import { clearSearchCache } from '../search';
-import { failure, type IpcContext } from './shared';
+import { dialogParent, failure, type IpcContext } from './shared';
 import { showMainWindow } from '../mainWindowShow';
 import {
   applyPetSettings,
@@ -203,9 +203,9 @@ export function registerSettingsIpc(ctx: IpcContext): void {
     }
   );
 
-  ipcMain.handle('download:pick-dir', async (): Promise<Result<string | null>> => {
+  ipcMain.handle('download:pick-dir', async (event): Promise<Result<string | null>> => {
     try {
-      const result = await dialog.showOpenDialog(ctx.win, {
+      const result = await dialog.showOpenDialog(dialogParent(ctx, event), {
         title: '选择下载保存目录',
         properties: ['openDirectory', 'createDirectory']
       });
@@ -218,14 +218,14 @@ export function registerSettingsIpc(ctx: IpcContext): void {
   ipcMain.handle(
     'dialog:pick-file',
     async (
-      _event,
+      event,
       options?: {
         title?: string;
         filters?: Array<{ name: string; extensions: string[] }>;
       }
     ): Promise<Result<string | null>> => {
       try {
-        const result = await dialog.showOpenDialog(ctx.win, {
+        const result = await dialog.showOpenDialog(dialogParent(ctx, event), {
           title: options?.title || '选择文件',
           properties: ['openFile'],
           filters: options?.filters?.length ? options.filters : undefined
@@ -277,6 +277,9 @@ export function registerSettingsIpc(ctx: IpcContext): void {
           extensions: before.extensions,
           plugins: before.plugins
         });
+        // 开机启动项是独立于界面的系统副作用：落盘后立刻写，别让后面的标签/桥接刷新
+        // 之类的异常把它跳过（否则设置里显示“已开启”，系统里却没写入）。
+        applyAutoStart(saved.general.autoStart === true);
         // MCP 配置变了（删除/改地址/改命令）就断开旧会话，避免继续用旧连接。
         for (const old of before.mcp.servers) {
           const current = saved.mcp.servers.find((item) => item.id === old.id);
@@ -295,7 +298,6 @@ export function registerSettingsIpc(ctx: IpcContext): void {
         ctx.tabs.setSuspendMinutes(saved.general.suspendMinutes);
         ctx.tabs.refreshMediaState();
         ctx.tabs.refreshShortcuts();
-        applyAutoStart(saved.general.autoStart === true);
         await applyProxy(saved);
         applyDictation(saved);
         applyPetSettings();
@@ -325,6 +327,8 @@ export function registerSettingsIpc(ctx: IpcContext): void {
         saveSettings(settings);
         const snapshot = settingsSnapshot();
         ctx.send('settings:changed', snapshot);
+        // “重新显示引导”在独立设置窗口里点：引导在主窗口里，记得把主窗口叫出来。
+        if (done !== true) showMainWindow();
         return { ok: true, data: snapshot };
       } catch (error) {
         return failure(error);
@@ -334,9 +338,9 @@ export function registerSettingsIpc(ctx: IpcContext): void {
 
   ipcMain.handle(
     'settings:export',
-    async (): Promise<Result<{ canceled: boolean; path?: string }>> => {
+    async (event): Promise<Result<{ canceled: boolean; path?: string }>> => {
       try {
-        const result = await dialog.showSaveDialog(ctx.win, {
+        const result = await dialog.showSaveDialog(dialogParent(ctx, event), {
           title: '导出设置',
           defaultPath: path.join(app.getPath('documents'), 'bsub-settings.json'),
           filters: [{ name: 'JSON', extensions: ['json'] }]
@@ -353,11 +357,11 @@ export function registerSettingsIpc(ctx: IpcContext): void {
 
   ipcMain.handle(
     'settings:import',
-    async (): Promise<
+    async (event): Promise<
       Result<{ canceled: boolean; snapshot?: ReturnType<typeof settingsSnapshot> }>
     > => {
       try {
-        const result = await dialog.showOpenDialog(ctx.win, {
+        const result = await dialog.showOpenDialog(dialogParent(ctx, event), {
           title: '导入设置',
           properties: ['openFile'],
           filters: [{ name: 'JSON', extensions: ['json'] }]
@@ -390,9 +394,9 @@ export function registerSettingsIpc(ctx: IpcContext): void {
 
   ipcMain.handle(
     'bridge:install-extension',
-    async (): Promise<Result<{ path: string; browser: string; opened: boolean }>> => {
+    async (event): Promise<Result<{ path: string; browser: string; opened: boolean }>> => {
       try {
-        return { ok: true, data: await installBrowserExtension(ctx.win) };
+        return { ok: true, data: await installBrowserExtension(dialogParent(ctx, event)) };
       } catch (error) {
         return failure<{ path: string; browser: string; opened: boolean }>(error);
       }

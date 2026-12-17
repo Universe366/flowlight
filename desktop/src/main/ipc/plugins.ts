@@ -1,7 +1,7 @@
 import { dialog, ipcMain } from 'electron';
 import type { Result } from '../../shared/types';
 import type { PluginInfo, PluginListState } from '../../shared/plugins';
-import { failure, type IpcContext } from './shared';
+import { dialogParent, failure, type IpcContext } from './shared';
 import type { PluginMarketResult } from '../../shared/plugins';
 import {
   fetchPluginMarket,
@@ -27,9 +27,9 @@ export function registerPluginsIpc(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle('plugins:install', async (): Promise<Result<PluginInfo | null>> => {
+  ipcMain.handle('plugins:install', async (event): Promise<Result<PluginInfo | null>> => {
     try {
-      const picked = await dialog.showOpenDialog(ctx.win, {
+      const picked = await dialog.showOpenDialog(dialogParent(ctx, event), {
         title: '选择插件目录（包含 manifest.json）',
         buttonLabel: '安装插件',
         properties: ['openDirectory']
@@ -43,9 +43,9 @@ export function registerPluginsIpc(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle('plugins:install-archive', async (): Promise<Result<PluginInfo | null>> => {
+  ipcMain.handle('plugins:install-archive', async (event): Promise<Result<PluginInfo | null>> => {
     try {
-      const picked = await dialog.showOpenDialog(ctx.win, {
+      const picked = await dialog.showOpenDialog(dialogParent(ctx, event), {
         title: '选择插件包（.zip）',
         buttonLabel: '安装插件',
         filters: [{ name: '插件包', extensions: ['zip'] }],

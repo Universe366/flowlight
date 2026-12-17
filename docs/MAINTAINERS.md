@@ -127,6 +127,8 @@ npm run dist                      # NSIS + 绿色包 + latest.yml
 - 发布工作流在 `npm run pack` 与 `npm run build:installer-ui` 之后会执行 `node scripts/rewrite-latest.mjs`，把 `latest.yml` 与 `path` 指向带 WPF 界面的 `flowlight-installer-<version>.exe`。自 0.244.0 起，界面安装器不再内嵌/释放 NSIS 安装器，而是直接安装应用文件；发布资产也不再上传 `liuguang-setup-*.exe`。不要把 `latest.yml` 改回指向标准 NSIS 向导。
 - **Windows 任务栏/通知身份**：`appId=com.shizi.desktop` 同时是 AUMID；安装器创建的桌面/开始菜单快捷方式必须写入 AUMID（`IPropertyStore` 的 `System.AppUserModel.ID`），并清理旧的同 AUMID 的 `Electron.lnk`。否则任务栏会显示 Electron 图标/名称，点击倒计时等系统通知会通过旧快捷方式启动 Electron 默认示例窗口。
 - **开机自启动**：Windows 由 `src/main/autoStart.ts` 直接写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的值 `流光`（并同步 StartupApproved），不要改回只依赖 `app.setLoginItemSettings` 的值名；开发态命令必须带 app 路径，否则登录后只会弹出 Electron 默认窗口。
+- **独立设置窗口**：`settingsWindow` 是普通 BrowserWindow，不是主窗口。设置页里 `window.bsub.on*` 订阅的进度/状态事件必须用 `ctx.broadcast`（或遍历 `BrowserWindow.getAllWindows()`）发给所有窗口，不能只 `ctx.send` 给主窗口；需要弹系统对话框的 IPC 用 `dialogParent(ctx, event)` 挂到发起窗口；打开主窗口标签/向导等动作要 `showMainWindow()`。`settingsWindow.events.test.ts` 会在只发主窗口时失败。
+- **开机自启动写入顺序**：`settings:set` 落盘后要立刻调用 `applyAutoStart`（不能排在标签/桥接刷新之后被异常跳过）；`applyAutoStart` 返回写入是否成功，并会回读校验、失败写 `startup.log`；`startup.log` 的 `autostart wanted=... applied=... flag=...` 行可判断某次启动是否来自 `--autostart`。`BSUB_USER_DATA` 隔离运行（smoke/探针）时 `applyAutoStart` 直接返回，绝不能用测试默认值删掉本机真实的 `流光` 启动项。
 - CI 在 smoke 前必须先 `npm run build`。`desktop/out/` 不入库；漏掉构建时 Electron 没有可加载的主进程，smoke 只会报“等待 Electron CDP 超时”。
 - workflow 会校验 tag（去掉 `v`）与 `desktop/package.json` 版本一致，不一致直接失败；发布 workflow 也配置为串行，避免同一 tag 并发构建。
 - 自动更新读取最新 Release 里 `latest.yml` 指向的 **ASCII 文件名**；`artifactName` 和 `latest.yml` 必须一致（当前 `shizi-setup-${version}.exe`）。

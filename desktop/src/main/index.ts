@@ -600,7 +600,13 @@ app
       startSurface: loadSettings().general.startSurface === 'companion' ? 'companion' : 'main'
     });
     restoreMcpSubscriptions(loadSettings().mcp.servers);
-    applyAutoStart(loadSettings().general.autoStart === true);
+    const autoStartWanted = loadSettings().general.autoStart === true;
+    const autoStartApplied = applyAutoStart(autoStartWanted);
+    // 记录本次启动是否带 --autostart、启动项是否写入成功，便于排查“开机没起来”。
+    writeLog(
+      'startup.log',
+      `autostart wanted=${autoStartWanted} applied=${autoStartApplied} flag=${process.argv.includes('--autostart')}`
+    );
     void applyProxy(loadSettings());
     let externalFullscreen = false;
     let lastExternalCheck = 0;

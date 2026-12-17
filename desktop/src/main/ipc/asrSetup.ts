@@ -18,7 +18,8 @@ const controllers = new Map<string, AbortController>();
 
 function progressSender(ctx: IpcContext, key: string) {
   return (progress: DownloadProgress) => {
-    ctx.send('asr:download-progress', { ...progress, key });
+    // 设置窗口里也有本地模型/运行组件的下载进度条，必须广播给所有窗口。
+    ctx.broadcast('asr:download-progress', { ...progress, key });
   };
 }
 

@@ -54,7 +54,7 @@ export function registerLocalModelsIpc(ctx: IpcContext): void {
         return ok(
           await pullOllamaEmbedding(
             { baseUrl: String(payload?.baseUrl || ''), model },
-            (progress) => ctx.send('local:pull-progress', progress),
+            (progress) => ctx.broadcast('local:pull-progress', progress),
             controller.signal
           )
         );
@@ -85,7 +85,7 @@ export function registerLocalModelsIpc(ctx: IpcContext): void {
     try {
       return ok(
         await downloadLocalEmbedding(
-          (progress) => ctx.send('local:builtin-progress', progress),
+          (progress) => ctx.broadcast('local:builtin-progress', progress),
           controller.signal
         )
       );

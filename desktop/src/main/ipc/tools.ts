@@ -55,17 +55,17 @@ import { testSearch } from '../search';
 import { isMaskedSecret, loadSettings } from '../settings';
 import { applyCorrectionToText } from '../correction';
 
-import { failure, type IpcContext } from './shared';
+import { dialogParent, failure, type IpcContext } from './shared';
 
 /** MCP / Skills / 搜索测试 / 校对规则 / 字幕质量与章节 相关 IPC。 */
 export function registerToolsIpc(ctx: IpcContext): void {
   setMcpNotificationSink((server, method, params) => {
     if (method === 'notifications/tools/list_changed') {
-      ctx.send('mcp:server-changed', { serverId: server.id, kind: 'tools' });
+      ctx.broadcast('mcp:server-changed', { serverId: server.id, kind: 'tools' });
       return;
     }
     if (method === 'notifications/prompts/list_changed') {
-      ctx.send('mcp:server-changed', { serverId: server.id, kind: 'prompts' });
+      ctx.broadcast('mcp:server-changed', { serverId: server.id, kind: 'prompts' });
       return;
     }
     if (method === 'notifications/resources/updated') {
@@ -73,7 +73,7 @@ export function registerToolsIpc(ctx: IpcContext): void {
       if (!uri) return;
       void readMcpResource(server, uri)
         .then((content) => {
-          ctx.send('mcp:resource-updated', {
+          ctx.broadcast('mcp:resource-updated', {
             serverId: server.id,
             uri,
             content: content.slice(0, 4000),
@@ -142,9 +142,9 @@ export function registerToolsIpc(ctx: IpcContext): void {
     }
   );
 
-  ipcMain.handle('skills:import', async (): Promise<Result<SkillItem | null>> => {
+  ipcMain.handle('skills:import', async (event): Promise<Result<SkillItem | null>> => {
     try {
-      const picked = await dialog.showOpenDialog(ctx.win, {
+      const picked = await dialog.showOpenDialog(dialogParent(ctx, event), {
         title: '导入 SKILL.md',
         properties: ['openFile'],
         filters: [{ name: 'Skill', extensions: ['md'] }]
@@ -357,9 +357,9 @@ export function registerToolsIpc(ctx: IpcContext): void {
     }
   });
 
-  ipcMain.handle('skills:import-folder', async (): Promise<Result<SkillItem[]>> => {
+  ipcMain.handle('skills:import-folder', async (event): Promise<Result<SkillItem[]>> => {
     try {
-      const picked = await dialog.showOpenDialog(ctx.win, {
+      const picked = await dialog.showOpenDialog(dialogParent(ctx, event), {
         title: '导入技能文件夹（读取其中的 SKILL.md）',
         properties: ['openDirectory']
       });
