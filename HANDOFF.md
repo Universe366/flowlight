@@ -6,7 +6,7 @@
 > 当前发布基线：tag `v0.244.9`
 > 最新 Release：`v0.244.9`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.242.0 发布提交（白板 / 图表工作室 / 独立设置窗口 / 起始页与体验优化）
+> 工作区：0.244.9 发布提交（桌面 0.244.9 / 插件 2.20.18）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -17,6 +17,18 @@
 1. 现在项目处于什么状态；
 2. 下一个接手的人/AI 应该先做什么；
 3. 哪些事不要碰。
+
+---
+
+## 0.244.5 – 0.244.9（2026-12-17，独立设置窗口 / 随身起始页 / 窗口越界白区 修复）
+
+- **0.244.5 独立设置窗口补漏**：`tab:new`（设置里的「获取 API Key / 官网 / 模型发布页」）建好标签后要 `showMainWindow()`——此前主窗口没加载，点了没反应；`settings:wizard` 的「重新显示引导」也要把主窗口叫出来；设置页订阅的 `asr:download-progress`、`local:pull-progress`、`local:builtin-progress`、`mcp:server-changed`、`mcp:resource-updated` 改为 `ctx.broadcast`（新增 `IpcContext.broadcast`）；设置窗口发起的文件对话框用 `dialogParent(ctx, event)` 挂到发起窗口；`applyAutoStart` 提到 `settings:set` 落盘后立刻执行 + reg 退出码检查 + 回读校验 + `startup.log` 写 `autostart wanted=… applied=… flag=…`；`BSUB_USER_DATA` 隔离运行不再改真实 HKCU Run（此前 `npm run smoke` 会删掉本机开机项）。回归：`settingsWindow.events.test.ts`、`ipc/shared.test.ts`、`autoStart.test.ts`；
+- **0.244.6 随身小窗口起始页**：`sc-compact` 的「侧栏网页」列表原来是 `nowrap` + 隐藏滚动条，窄窗口后面入口被裁掉 → 改成 `flex-wrap: wrap`。回归：`start-clean.test.ts`；
+- **0.244.7 窗口越界露白**：主窗口停在屏幕外（现场 bottom 比屏幕多出 500+px）时，Chromium 的 ANGLE blt present 按桌面边界裁剪，往屏幕里拖时被裁掉的那块会露窗口底色（浅色主题下是白色、越拖越大）。新增 `clampWindowToWorkArea()`（`windowPolicy.ts`），交互结束后把窗口钳回工作区；
+- **0.244.8 安装器访问被拒绝**：写 `chrome_100_percent.pak` 时偶发“访问被拒绝”（payload 第一个文件，多半是刚退出/后台残留占用）。安装器文件写入重试 10s → 30s，每 3s 再调一次 Restart Manager；错误信息带异常类型并提示再点一次「安装」；
+- **0.244.9 重要教训**：0.244.7/0.244.8 曾在 `mainWindow.on('move', …)` 里 `setBounds` 钳窗口，会和 Windows 原生移动循环互相拉扯 → 一贴边拖就疯狂抖动；已撤回 `move` 监听，只在 `moved` / `resized` / `show` 时钳一次。**不要在拖动过程中（move）setBounds 改窗口几何**；
+- 验证：`npm run check`（235 文件 / 1265 用例通过，1 跳过）、`npm run smoke` 20/20；探针：主窗口未加载时从设置窗口 newTab 会拉起主窗口、404px 随身窗口 10/10 侧栏网页可见、`window.moveTo` 越界后被钳回；0.244.7/0.244.8 静默安装 `exit=0`；
+- 未验证：真实重启登录的 autostart、真实鼠标贴边拖拽的逐帧手感、真实 UI 下安装器占用重试；
 
 ---
 
