@@ -417,7 +417,10 @@ namespace FlowlightInstallerUi
         private static void ExtractEntryWithRetry(ZipArchiveEntry entry, string destination, string installDir)
         {
             Exception last = null;
-            for (var attempt = 0; attempt < 20; attempt += 1)
+            // 流光刚退出时，主进程/GPU 子进程可能还短暂攥着 chrome_100_percent.pak 的内存映射，
+            // 此时覆盖会报“访问被拒绝”。原来只等 10 秒就放弃；改成最多等 30 秒，并且每隔
+            // 几秒就再次用 Restart Manager 强制关闭占用者，避免一次偶发占用就直接安装失败。
+            for (var attempt = 0; attempt < 60; attempt += 1)
             {
                 try
                 {
@@ -435,22 +438,24 @@ namespace FlowlightInstallerUi
                 catch (IOException ex)
                 {
                     last = ex;
-                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
                     last = ex;
-                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
                 }
+                if (attempt % 6 == 0) CloseProcessesUsingInstallFiles(installDir);
                 System.Threading.Thread.Sleep(500);
             }
-            throw new InvalidOperationException("无法写入安装文件（可能正在被流光占用或目录没有写入权限）：" + destination + (last == null ? "" : "；" + last.Message), last);
+            throw new InvalidOperationException(
+                "无法写入安装文件（可能正在被流光占用或目录没有写入权限）：" + destination +
+                (last == null ? "" : "；" + last.GetType().Name + ": " + last.Message) +
+                "。可以直接再点一次「安装」重试；仍失败请先完全退出流光（含托盘图标），或重启电脑后再装。", last);
         }
 
         private static void WriteResourceWithRetry(string resourceSuffix, string destination, string installDir)
         {
             Exception last = null;
-            for (var attempt = 0; attempt < 20; attempt += 1)
+            for (var attempt = 0; attempt < 60; attempt += 1)
             {
                 try
                 {
@@ -464,16 +469,15 @@ namespace FlowlightInstallerUi
                 catch (IOException ex)
                 {
                     last = ex;
-                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
                 }
                 catch (UnauthorizedAccessException ex)
                 {
                     last = ex;
-                    if (attempt == 0) CloseProcessesUsingInstallFiles(installDir);
                 }
+                if (attempt % 6 == 0) CloseProcessesUsingInstallFiles(installDir);
                 System.Threading.Thread.Sleep(500);
             }
-            throw new InvalidOperationException("无法写入卸载程序（可能正在被占用或目录没有写入权限）：" + destination + (last == null ? "" : "；" + last.Message), last);
+            throw new InvalidOperationException("无法写入卸载程序（可能正在被占用或目录没有写入权限）：" + destination + (last == null ? "" : "；" + last.GetType().Name + ": " + last.Message) + "。请再点一次「安装」重试。", last);
         }
 
         private static string DetectExistingDirForSilent()
