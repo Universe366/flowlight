@@ -1762,13 +1762,10 @@ body.sc-dragging {
 }
 
 .start-clean.sc-compact .sc-sidebar-pages-list {
-  flex-wrap: nowrap;
+  /* 小窗口里不要藏成横向滚动条：换行铺开，所有侧栏网页都看得见、点得到。 */
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-
-.start-clean.sc-compact .sc-sidebar-pages-list::-webkit-scrollbar { display: none; }
 
 .start-clean.sc-compact .sc-sidebar-page {
   flex: none;
