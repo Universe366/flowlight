@@ -296,7 +296,9 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
   mainWindow.setAlwaysOnTop(loadSettings().general.alwaysOnTop === true);
 
   // 窗口不允许停在屏幕外：Chromium 对超出桌面的部分不会呈现，再拖回来会露出白色窗口底色。
-  // 拖动/缩放结束（以及从托盘显示）时把窗口钳回所在显示器的工作区。
+  // 只在拖动/缩放**结束**（以及从托盘显示）时钳回工作区一次。
+  // 注意：不能在 'move'（拖动过程中）里 setBounds——那会和 Windows 原生移动循环互相拉扯，
+  // 表现为窗口一贴到屏幕边缘就疯狂抖动；也不能在 resize 过程中改尺寸。
   const keepMainWindowOnScreen = (): void => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
     if (mainWindow.isMaximized() || mainWindow.isMinimized() || mainWindow.isFullScreen()) return;
@@ -312,7 +314,6 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
     }
   };
   mainWindow.on('moved', keepMainWindowOnScreen);
-  mainWindow.on('move', keepMainWindowOnScreen);
   mainWindow.on('resized', keepMainWindowOnScreen);
   mainWindow.on('show', keepMainWindowOnScreen);
 
