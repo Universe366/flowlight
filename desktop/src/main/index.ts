@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, Tray, nativeTheme, session } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, screen, Tray, nativeTheme, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { TabManager } from './tabs';
@@ -69,6 +69,7 @@ import {
 import { foregroundFullscreen } from './ipc/petTools';
 import {
   buildUserAgent,
+  clampWindowToWorkArea,
   launchUrlFromArgv,
   resolveStartUrl,
   shortcutAction,
@@ -293,6 +294,27 @@ function createWindow(options: { deferLoad?: boolean } = {}): void {
 
   // 置顶状态在重启后保留；窗口重建（activate/二开）时也要恢复。
   mainWindow.setAlwaysOnTop(loadSettings().general.alwaysOnTop === true);
+
+  // 窗口不允许停在屏幕外：Chromium 对超出桌面的部分不会呈现，再拖回来会露出白色窗口底色。
+  // 拖动/缩放结束（以及从托盘显示）时把窗口钳回所在显示器的工作区。
+  const keepMainWindowOnScreen = (): void => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMaximized() || mainWindow.isMinimized() || mainWindow.isFullScreen()) return;
+    const bounds = mainWindow.getBounds();
+    const next = clampWindowToWorkArea(bounds, screen.getDisplayMatching(bounds).workArea);
+    if (
+      next.x !== bounds.x ||
+      next.y !== bounds.y ||
+      next.width !== bounds.width ||
+      next.height !== bounds.height
+    ) {
+      mainWindow.setBounds(next);
+    }
+  };
+  mainWindow.on('moved', keepMainWindowOnScreen);
+  mainWindow.on('move', keepMainWindowOnScreen);
+  mainWindow.on('resized', keepMainWindowOnScreen);
+  mainWindow.on('show', keepMainWindowOnScreen);
 
   mainWindow.on('show', () => recordUsage('main.open'));
   mainWindow.once('ready-to-show', () => {

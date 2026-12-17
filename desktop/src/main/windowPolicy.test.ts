@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildUserAgent,
+  clampWindowToWorkArea,
   closeAction,
   closeChoiceFromDialog,
   launchUrlFromArgv,
@@ -10,6 +11,49 @@ import {
   shouldRestoreSession,
   windowFrameOptions
 } from './windowPolicy';
+
+describe('clampWindowToWorkArea —— 主窗口不能停在屏幕外', () => {
+  const area = { x: 0, y: 0, width: 2048, height: 1104 };
+
+  it('在工作区内的窗口原样返回', () => {
+    expect(clampWindowToWorkArea({ x: 100, y: 80, width: 1200, height: 800 }, area)).toEqual({
+      x: 100,
+      y: 80,
+      width: 1200,
+      height: 800
+    });
+  });
+
+  it('从底部拖出屏幕的窗口会被钳回工作区内（拖回来露白的根因）', () => {
+    expect(
+      clampWindowToWorkArea({ x: 0, y: 541, width: 1803, height: 1153 }, area)
+    ).toEqual({ x: 0, y: 0, width: 1803, height: 1104 });
+  });
+
+  it('左右超出也会钳回', () => {
+    expect(clampWindowToWorkArea({ x: 1000, y: 0, width: 1200, height: 800 }, area).x).toBe(848);
+    expect(clampWindowToWorkArea({ x: -200, y: 0, width: 1200, height: 800 }, area).x).toBe(0);
+  });
+
+  it('比工作区还大的窗口会先缩到工作区大小', () => {
+    expect(clampWindowToWorkArea({ x: 50, y: 50, width: 3000, height: 2000 }, area)).toEqual({
+      x: 0,
+      y: 0,
+      width: 2048,
+      height: 1104
+    });
+  });
+
+  it('工作区不在 (0,0) 时也按工作区原点计算', () => {
+    const shifted = { x: 100, y: 50, width: 1280, height: 720 };
+    expect(clampWindowToWorkArea({ x: 0, y: 0, width: 800, height: 600 }, shifted)).toEqual({
+      x: 100,
+      y: 50,
+      width: 800,
+      height: 600
+    });
+  });
+});
 
 describe('shortcutAction', () => {
   it('只处理 keyDown', () => {

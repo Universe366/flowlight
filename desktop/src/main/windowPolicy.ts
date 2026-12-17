@@ -160,6 +160,34 @@ export function closeAction(input: {
 
 export type CloseChoice = 'tray' | 'quit' | 'cancel';
 
+export interface WindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 把主窗口矩形钳制到显示器工作区内。
+ *
+ * Windows 上 Chromium 的 GPU 呈现（ANGLE 的 blt swapchain）只会把帧送进
+ * 桌面边界内的重定向表面：窗口停在屏幕外的那部分内容不会进 DWM，再往上
+ * 拖进屏幕时就会显示成窗口底色（浅色主题下是白的一块，而且越拖越大）。
+ * 所以窗口移动/缩放结束后必须回到工作区内——不允许停在屏幕外。
+ */
+export function clampWindowToWorkArea(bounds: WindowBounds, workArea: WindowBounds): WindowBounds {
+  const width = Math.min(bounds.width, workArea.width);
+  const height = Math.min(bounds.height, workArea.height);
+  const maxX = workArea.x + workArea.width - width;
+  const maxY = workArea.y + workArea.height - height;
+  return {
+    x: Math.min(Math.max(bounds.x, workArea.x), maxX),
+    y: Math.min(Math.max(bounds.y, workArea.y), maxY),
+    width,
+    height
+  };
+}
+
 /** 对话框按钮：0=最小化到托盘，1=退出，2/其他=取消。 */
 export function closeChoiceFromDialog(result: { response: number }): CloseChoice {
   if (result.response === 0) return 'tray';
