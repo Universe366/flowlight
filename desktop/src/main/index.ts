@@ -16,7 +16,7 @@ import { registerIpc } from './ipc';
 import { setMainWindowMessenger, setMainWindowShower } from './mainWindowShow';
 import { flushUsageStats, initUsageStats, recordUsage } from './usageStats';
 import { hydrateMetrics } from './web';
-import { applyAutoStart } from './autoStart';
+import { applyAutoStart, logonTaskExists } from './autoStart';
 import { applyProxy } from './proxy';
 import { disposeMcpClients } from './mcp';
 import { disposeMcpSubscriptions, restoreMcpSubscriptions } from './mcpSubscriptions';
@@ -142,6 +142,9 @@ if (!hasSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
+    // 登录时 Run 键和计划任务可能各拉起一次：第二个 --autostart 实例静默退出，
+    // 不要把主窗口叫出来。
+    if (argv.includes('--autostart')) return;
     const url = argv.find((arg) => /^https?:\/\//i.test(arg));
     if (url) {
       runWhenMainReady(() => {
@@ -628,7 +631,7 @@ app
     // 记录本次启动是否带 --autostart、启动项是否写入成功，便于排查“开机没起来”。
     writeLog(
       'startup.log',
-      `autostart wanted=${autoStartWanted} applied=${autoStartApplied} flag=${process.argv.includes('--autostart')}`
+      `autostart wanted=${autoStartWanted} applied=${autoStartApplied} flag=${process.argv.includes('--autostart')} task=${logonTaskExists()}`
     );
     void applyProxy(loadSettings());
     let externalFullscreen = false;

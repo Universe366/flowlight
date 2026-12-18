@@ -24,6 +24,11 @@ const APPROVED_KEY =
 
 const originalPlatform = process.platform;
 
+function powershellScript(args: string[]): string {
+  const index = args.indexOf('-EncodedCommand');
+  return index >= 0 ? Buffer.from(args[index + 1], 'base64').toString('utf16le') : '';
+}
+
 describe('开机自启动（Windows 注册表）', () => {
   beforeEach(() => {
     spawnSyncMock.mockReset();
@@ -48,8 +53,17 @@ describe('开机自启动（Windows 注册表）', () => {
     const addApproved = calls.find((args) => args[0] === 'add' && args[1] === APPROVED_KEY);
     expect(addApproved).toContain('REG_BINARY');
     expect(addApproved).toContain('020000000000000000000000');
-    // 最后一次 reg.exe 调用应该是 query 回读校验。
-    expect(calls.at(-1)?.[0]).toBe('query');
+    // reg.exe 的最后一次调用应该是 query 回读校验。
+    const regCalls = calls.filter((args) => args[0] !== '-NoProfile');
+    expect(regCalls.at(-1)?.[0]).toBe('query');
+    // 开启时还会注册一个登录计划任务（Run 键在某些 Win11 上“显示已启用但不执行”）。
+    const ps = calls.find((args) => args.includes('-EncodedCommand'));
+    expect(ps).toBeTruthy();
+    const script = powershellScript(ps as string[]);
+    expect(script).toContain('Register-ScheduledTask');
+    expect(script).toContain('Flowlight Autostart');
+    expect(script).toContain('AtLogOn');
+    expect(script).toContain('--autostart');
   });
 
   it('写注册表失败时返回 false 且记录失败日志（不能假装成功）', () => {
@@ -84,6 +98,9 @@ describe('开机自启动（Windows 注册表）', () => {
       calls.some((args) => args[0] === 'delete' && args[1] === APPROVED_KEY && args.includes('流光'))
     ).toBe(true);
     expect(calls.some((args) => args[0] === 'query')).toBe(false);
+    const ps = calls.find((args) => args.includes('-EncodedCommand'));
+    expect(ps).toBeTruthy();
+    expect(powershellScript(ps as string[])).toContain('Unregister-ScheduledTask');
   });
 
   it('autoStartEnabled 以 reg query 的退出码为准', () => {

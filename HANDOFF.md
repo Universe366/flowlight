@@ -1,12 +1,12 @@
 # HANDOFF —— 当前状态与交接说明
 
 > 更新日期：2026-12-17
-> 最新发布：0.244.9（撤回 move 中即时 setBounds 钳制，修复主窗口贴边拖动疯狂抖动）
-> 适用版本：桌面 **0.244.9** / 插件 **2.20.18**
-> 当前发布基线：tag `v0.244.9`
-> 最新 Release：`v0.244.9`
+> 最新发布：0.244.10（开机自启加登录计划任务 Flowlight Autostart，解决 Win11 Run 键显示启用但不执行）
+> 适用版本：桌面 **0.244.10** / 插件 **2.20.18**
+> 当前发布基线：tag `v0.244.10`
+> 最新 Release：`v0.244.10`
 > 历史验收：[docs/archive/ACCEPTANCE-0.37.7.md](docs/archive/ACCEPTANCE-0.37.7.md)（仅作历史参考，不再维护）
-> 工作区：0.244.9 发布提交（桌面 0.244.9 / 插件 2.20.18）
+> 工作区：0.244.10 发布提交（桌面 0.244.10 / 插件 2.20.18）
 
 本轮新增/重做的维护入口：
 [TRANSFER-HUB.md](desktop/docs/TRANSFER-HUB.md)、[COLOR-CARD.md](desktop/docs/COLOR-CARD.md)、
@@ -17,6 +17,15 @@
 1. 现在项目处于什么状态；
 2. 下一个接手的人/AI 应该先做什么；
 3. 哪些事不要碰。
+
+---
+
+## 0.244.10（2026-12-18，开机自启动：加登录计划任务）
+
+- Windows 11 的 Explorer Run 启动队列不可靠：任务管理器「启动应用」显示已启用，但重启登录后没进程，`startup.log` 里 0.244.5+ 的启动都是 `flag=false`（从未由 `--autostart` 拉起）；
+- `autoStart.ts` 现在在写 `HKCU\...\Run` + StartupApproved 之外，再用当前用户 Interactive/Limited 令牌注册一个 **AtLogOn 计划任务 `Flowlight Autostart`**（PowerShell ScheduledTasks `Register-ScheduledTask`，非提权可做）；关闭自启动会 Unregister；卸载器 `DeleteLogonTask()` 会 `schtasks /delete`；
+- `startup.log` 增加 `task=true/false`；`second-instance` 收到 `--autostart` 时静默忽略（Run 键和计划任务同时拉起时不弹主窗口）；
+- 验证：注册后 `Start-ScheduledTask -TaskName 'Flowlight Autostart'` 立即拉起 0.244.9，startup.log `flag=true`；**未验证**：真实重启登录（下次重启看 startup.log 是否出现 flag=true）；
 
 ---
 

@@ -187,6 +187,28 @@ namespace FlowlightUninstallerUi
                 }
             }
             catch { }
+            DeleteLogonTask();
+        }
+
+        private static void DeleteLogonTask()
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "schtasks.exe"),
+                    Arguments = "/delete /tn \"Flowlight Autostart\" /f",
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                };
+                using (var proc = Process.Start(psi))
+                {
+                    if (proc != null) proc.WaitForExit(5000);
+                }
+            }
+            catch { }
         }
 
         private static void DeleteUserData(string installDir)

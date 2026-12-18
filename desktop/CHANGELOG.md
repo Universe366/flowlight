@@ -1,3 +1,12 @@
+## 0.244.10（2026-12-18）
+
+### 修复 Windows 11 重启登录后不执行开机自启（增加登录计划任务）
+
+- 现象：任务管理器「启动应用」里能看到流光且是「已启用」，但重启登录后既没有窗口也没有后台进程；`startup.log` 里所有 0.244.5+ 的启动记录都是 `flag=false`（没有一次是 `--autostart` 拉起的）。也就是说 Windows 11 的 Explorer Run 启动队列只是显示已启用，实际没执行我们的 Run 值；
+- 修复：`autoStart.ts` 在照旧写 `HKCU\...\Run` + StartupApproved 的同时，为当前用户注册一个 **AtLogOn 计划任务 `Flowlight Autostart`**（PowerShell ScheduledTasks 的 `Register-ScheduledTask`，Interactive/Limited，不需 UAC）；关闭自启动会注销该任务；卸载器也会清理它。`startup.log` 增加 `task=true/false`（计划任务是否存在）；`flag=true` 仍表示本次启动是 `--autostart` 拉起的。若 Run 键和计划任务同时拉起，第二个 `--autostart` 实例会被 `second-instance` 静默忽略，不会把主窗口弹出来；
+- 验证：本机 `Register-ScheduledTask` 注册 `Flowlight Autostart` 后 `Start-ScheduledTask` 立即拉起 0.244.9，`startup.log` 出现 `flag=true`；`npm run check`；`npm run smoke`；
+- 未验证：下一次真实重启登录后的自动启动（已用开始计划任务验证同一个任务能拉起应用）。
+
 ## 0.244.9（2026-12-17）
 
 ### 修复主窗口贴边拖动时疯狂抖动（撤回 move 中的即时钳制）

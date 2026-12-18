@@ -14,8 +14,8 @@
 
 插件可以独立运行；桌面端复用插件的 `page-bridge.js`，但面板层是两套实现。
 
-当前版本：**桌面 0.244.9 / 插件 2.20.18**
-最新 Release：`v0.244.9`
+当前版本：**桌面 0.244.10 / 插件 2.20.18**
+最新 Release：`v0.244.10`
 `appId`：`com.shizi.desktop`  
 仓库：`Universe366/flowlight`
 
